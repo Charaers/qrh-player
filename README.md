@@ -4,7 +4,7 @@
 
 **在线试用**：<https://charaers.github.io/qrh-player/> · [GitHub Releases](https://github.com/Charaers/qrh-player/releases)
 
-**题库标准（QBF 1.0）+ 独立播放器**：题库可以被大模型、脚本或老师批量生成，播放器只负责导入、判题、复习与统计。两边通过一份严格、可校验、可导出的 JSON 标准解耦——换播放器、换生成工具、换设备，题库都不用改。
+**题库标准（QBF 1.0）+ 独立播放器**：题库可以被大模型、脚本批量生成，播放器只负责导入、判题、复习与统计。两边通过一份严格、可校验、可导出的 JSON 标准解耦——换播放器、换生成工具、换设备，题库都不用改。
 
 ![首页](_preview/home.png)
 
