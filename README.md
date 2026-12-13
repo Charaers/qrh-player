@@ -4,7 +4,9 @@
 
 **在线试用**：<https://charaers.github.io/qrh-player/> · [GitHub Releases](https://github.com/Charaers/qrh-player/releases)
 
-**题库标准（QBF 1.0）+ 独立播放器**：题库可以被大模型、脚本批量生成，播放器只负责导入、判题、复习与统计。两边通过一份严格、可校验、可导出的 JSON 标准解耦——换播放器、换生成工具、换设备，题库都不用改。
+**QRH（Quick Review Helper）是一个可导入自定义题库的本地刷题工具。** 把 QBF / JSON / CSV 题库拖进来，就能按章节、题型、知识点练习，自动整理错题、安排复习并统计掌握度；支持浏览器、离线 PWA 和 Android APK，数据只保存在本机。
+
+QRH 同时提供 **QBF 1.0（Question Bank Format）** 开放题库标准：题库可以由大模型、脚本或题库作者批量生成，播放器只负责导入、判题、复习与统计，换播放器、换生成工具、换设备都不用改题库。
 
 ![首页](_preview/home.png)
 
