@@ -1,0 +1,1083 @@
+/*!
+ * QRH · Quick Review Helper · 界面冒烟测试（需要本机安装 Chrome / Edge）
+ *
+ * 用 Chrome DevTools Protocol 打开页面、模拟点击与键盘操作，检查：
+ *   - 首页 / 练习页 / 答题反馈 / 统计 是否正常渲染
+ *   - 键盘选答与提交
+ *   - 粘贴导入 CSV
+ *   - 移动端宽度下是否横向溢出
+ * 同时把关键界面截图保存到 _preview/。
+ *
+ * 运行：node tests/ui-smoke.js
+ */
+const { spawn } = require("node:child_process");
+const fs = require("node:fs");
+const os = require("node:os");
+const path = require("node:path");
+const Standalone = require("../tools/standalone.js");
+
+const CHROME =
+  process.env.CHROME_PATH ||
+  [
+    "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe",
+    "C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe"
+  ].find((p) => fs.existsSync(p));
+
+const root = path.join(__dirname, "..");
+const previewDir = path.join(root, "_preview");
+const url = "file:///" + path.join(root, "index.html").replace(/\\/g, "/") + "?demo=1";
+const plainUrl = "file:///" + path.join(root, "index.html").replace(/\\/g, "/");
+const PORT = 9200 + Math.floor(Math.random() * 300);
+const profile = fs.mkdtempSync(path.join(os.tmpdir(), "qf-cdp-"));
+
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+let passed = 0;
+let failed = 0;
+let server = null;
+const consoleErrors = [];
+
+function check(name, condition, detail) {
+  if (condition) {
+    passed += 1;
+    console.log("  ok  " + name);
+  } else {
+    failed += 1;
+    console.error("  FAIL " + name + (detail ? "\n       " + detail : ""));
+  }
+}
+
+async function waitFor(fn, label, timeout = 10000) {
+  const start = Date.now();
+  let lastError = null;
+  while (Date.now() - start < timeout) {
+    try {
+      const value = await fn();
+      if (value) return value;
+    } catch (error) {
+      lastError = error;
+    }
+    await sleep(120);
+  }
+  throw new Error("等待超时：" + label + (lastError ? "（" + lastError.message + "）" : ""));
+}
+
+async function openPageTarget() {
+  return waitFor(async () => {
+    const response = await fetch(`http://127.0.0.1:${PORT}/json/list`);
+    const targets = await response.json();
+    return targets.find((t) => t.type === "page" && t.webSocketDebuggerUrl);
+  }, "DevTools 页面目标");
+}
+
+function connect(ws) {
+  let seq = 0;
+  const pending = new Map();
+  ws.addEventListener("message", (event) => {
+    const message = JSON.parse(event.data);
+    if (message.id && pending.has(message.id)) {
+      const task = pending.get(message.id);
+      pending.delete(message.id);
+      if (message.error) task.reject(new Error(message.error.message));
+      else task.resolve(message.result);
+      return;
+    }
+    if (message.method === "Runtime.exceptionThrown") {
+      const detail = message.params.exceptionDetails || {};
+      consoleErrors.push("未捕获异常：" + (detail.exception ? detail.exception.description : detail.text));
+    }
+    if (message.method === "Runtime.consoleAPICalled" && message.params.type === "error") {
+      consoleErrors.push(
+        "console.error：" +
+          (message.params.args || [])
+            .map((a) => a.value || a.description || "")
+            .join(" ")
+      );
+    }
+  });
+  return function send(method, params) {
+    const id = ++seq;
+    return new Promise((resolve, reject) => {
+      pending.set(id, { resolve, reject });
+      ws.send(JSON.stringify({ id, method, params: params || {} }));
+    });
+  };
+}
+
+(async function main() {
+  if (!CHROME) {
+    console.error("找不到 Chrome / Edge，可通过 CHROME_PATH 环境变量指定。");
+    process.exitCode = 1;
+    return;
+  }
+  fs.mkdirSync(previewDir, { recursive: true });
+
+  const chrome = spawn(
+    CHROME,
+    [
+      "--headless=new",
+      "--disable-gpu",
+      "--no-first-run",
+      "--no-default-browser-check",
+      "--disable-extensions",
+      "--hide-scrollbars",
+      "--remote-debugging-port=" + PORT,
+      "--user-data-dir=" + profile,
+      "--window-size=1280,1000",
+      "about:blank"
+    ],
+    { stdio: "ignore" }
+  );
+
+  try {
+    const target = await openPageTarget();
+    const ws = new WebSocket(target.webSocketDebuggerUrl);
+    await new Promise((resolve, reject) => {
+      ws.addEventListener("open", resolve);
+      ws.addEventListener("error", reject);
+    });
+    const send = connect(ws);
+
+    await send("Page.enable");
+    await send("Runtime.enable");
+    await send("Log.enable");
+
+    const evaluate = async (expression) => {
+      const result = await send("Runtime.evaluate", {
+        expression,
+        returnByValue: true,
+        awaitPromise: true,
+        userGesture: true
+      });
+      if (result.exceptionDetails) {
+        throw new Error("页面脚本报错：" + (result.exceptionDetails.exception || {}).description);
+      }
+      return result.result.value;
+    };
+
+    const screenshot = async (name) => {
+      const shot = await send("Page.captureScreenshot", { format: "png" });
+      fs.writeFileSync(path.join(previewDir, name + ".png"), Buffer.from(shot.data, "base64"));
+    };
+
+    const go = async (targetUrl) => {
+      await send("Page.navigate", { url: targetUrl });
+      await waitFor(() => evaluate('document.readyState === "complete"'), "页面加载");
+      await sleep(350);
+    };
+
+    const click = async (selector) => {
+      const ok = await evaluate(
+        "(function(){var el=document.querySelector(" + JSON.stringify(selector) + "); if(!el) return false; if(el.focus) el.focus(); el.click(); return true;})()"
+      );
+      if (!ok) throw new Error("找不到元素：" + selector);
+      await sleep(180);
+    };
+
+    const backHome = async () => {
+      await click('[data-act="back-home"]');
+      if (await evaluate('!!document.querySelector("#dlgExit[open]")')) {
+        await click('[data-act="exit-save"]');
+      }
+      await sleep(160);
+    };
+
+    console.log("\n首页");
+    await go(url);
+    check("标题渲染", (await evaluate("document.querySelector('.hero h1') && document.querySelector('.hero h1').textContent")).indexOf("计算机网络基础") >= 0);
+    check("六种练习方式", (await evaluate("document.querySelectorAll('.mode-card').length")) === 6);
+    check("题库下拉已填充", (await evaluate("document.querySelectorAll('#bankSelect option').length")) === 2);
+    check("章节筛选已填充", (await evaluate("document.querySelectorAll('.chapter-chip').length")) === 6);
+    check("没有横向溢出", (await evaluate("document.documentElement.scrollWidth <= window.innerWidth + 1")) === true);
+    await screenshot("home");
+
+    console.log("\n多题库切换");
+    await evaluate(
+      "(function(){var s=document.querySelector('#bankSelect'); s.value=s.options[1].value; s.dispatchEvent(new Event('change',{bubbles:true}));})()"
+    );
+    await sleep(220);
+    check("切换到判断题题库", (await evaluate("document.querySelector('.hero h1').textContent")) === "生活常识·判断题");
+    check("题量显示 12 题", (await evaluate("document.querySelector('.hero-sub').textContent")).indexOf("12 道题") >= 0);
+    await click('[data-act="mode"][data-mode="all"]');
+    check("判断题只有两个选项", (await evaluate("document.querySelectorAll('.option').length")) === 2);
+    check(
+      "判断题选项为正确 / 错误",
+      (await evaluate("document.querySelectorAll('.option .opt-text')[0].textContent")) === "正确" &&
+        (await evaluate("document.querySelectorAll('.option .opt-text')[1].textContent")) === "错误"
+    );
+    await backHome();
+    await evaluate(
+      "(function(){var s=document.querySelector('#bankSelect'); s.value=s.options[0].value; s.dispatchEvent(new Event('change',{bubbles:true}));})()"
+    );
+    await sleep(220);
+    check("切回网络题库", (await evaluate("document.querySelector('.hero h1').textContent")) === "计算机网络基础");
+
+    console.log("\n总题库 / 子题库切换");
+    check("范围切换面板出现", (await evaluate("!!document.querySelector('.scope-panel')")) === true);
+    check("默认是总题库", (await evaluate("document.querySelector('.segmented button.active').textContent")) === "总题库");
+    check("总题库模式没有子题库标签", (await evaluate("document.querySelectorAll('.subbank-tab').length")) === 0);
+    await click('[data-act="scope-mode"][data-mode="sub"]');
+    check("切换到子题库模式", (await evaluate("document.querySelectorAll('.subbank-tab').length")) === 5);
+    check("子题库模式隐藏章节筛选", (await evaluate("!!document.querySelector('.chapter-picker')")) === false);
+    await click(".subbank-tab:nth-child(4)");
+    check("子题库可多选", (await evaluate("document.querySelectorAll('.subbank-tab.active').length")) === 2);
+    await click(".subbank-tab:nth-child(1)");
+    check("取消概述后只剩传输层", (await evaluate("document.querySelectorAll('.subbank-tab.active').length")) === 1);
+    check("选中传输层子题库", (await evaluate("document.querySelector('.hero h1').textContent")).indexOf("传输层") >= 0);
+    check("子题库题量收窄", (await evaluate("document.querySelector('.hero-sub').textContent")).indexOf("5 道题") >= 0);
+    check("子题库模式卡片同步", (await evaluate("document.querySelector('.mode-card .mode-count').textContent")) === "5");
+    check("子题库智能推荐同步", (await evaluate("document.querySelector('.smart-side b').textContent")).indexOf("推荐 5 题") >= 0);
+    await click(".subbank-tab:nth-child(3)");
+    check("子题库多选数量正确", (await evaluate("document.querySelectorAll('.subbank-tab.active').length")) === 2);
+    check("多选子题库题量为并集", (await evaluate("document.querySelector('.hero-sub').textContent")).indexOf("12 道题") >= 0);
+    check(
+      "多选子题库提示",
+      (await evaluate("document.querySelector('.scope-hint').textContent")).indexOf("已选 2 / 5") >= 0
+    );
+    await screenshot("sub-bank-multi");
+    await click(".subbank-tab:nth-child(3)");
+    await click(".subbank-tab:nth-child(4)");
+    await sleep(100);
+    check(
+      "至少保留一个子题库提示",
+      (await evaluate("document.getElementById('toasts').textContent")).indexOf("至少保留一个子题库") >= 0
+    );
+    await screenshot("sub-bank");
+    await click('[data-act="scope-mode"][data-mode="all"]');
+    check("切回总题库", (await evaluate("document.querySelector('.hero-sub').textContent")).indexOf("27 道题") >= 0);
+    check("总题库恢复章节筛选", (await evaluate("!!document.querySelector('.chapter-picker')")) === true);
+    check("章节标签共 6 个", (await evaluate("document.querySelectorAll('.chapter-chip').length")) === 6);
+
+    console.log("\n章节多选");
+    check("默认全部章节", (await evaluate("document.querySelector('.chapter-chip[data-act=\"all-chapters\"]').classList.contains('active')")) === true);
+    await click('.chapter-chip[data-act="toggle-chapter"][data-chapter="传输层"]');
+    check(
+      "选中传输层章节",
+      Number(await evaluate("document.querySelector('.filter-note b').textContent")) === 5
+    );
+    check("章节可多选前状态", (await evaluate("document.querySelectorAll('.chapter-chip.active').length")) === 1);
+    await click('.chapter-chip[data-act="toggle-chapter"][data-chapter="网络层"]');
+    check(
+      "多选章节题量为并集",
+      Number(await evaluate("document.querySelector('.filter-note b').textContent")) === 12
+    );
+    check("两个章节同时激活", (await evaluate("document.querySelectorAll('.chapter-chip.active').length")) === 2);
+    check("多选章节模式卡片同步", (await evaluate("document.querySelector('.mode-card .mode-count').textContent")) === "12");
+    await evaluate("document.getElementById('toasts').innerHTML=''");
+    await screenshot("chapter-multi");
+    await click('.chapter-chip[data-act="toggle-chapter"][data-chapter="网络层"]');
+    await click('.chapter-chip[data-act="toggle-chapter"][data-chapter="传输层"]');
+    await sleep(100);
+    check(
+      "至少保留一个章节提示",
+      (await evaluate("document.getElementById('toasts').textContent")).indexOf("至少保留一个章节") >= 0
+    );
+    await click('[data-act="all-chapters"]');
+    check(
+      "全部章节恢复 27 题",
+      Number(await evaluate("document.querySelector('.filter-note b').textContent")) === 27
+    );
+
+    console.log("\n题型选择");
+    check("默认选中全部 5 种题型", (await evaluate("document.querySelectorAll('.type-chip.active').length")) === 5);
+    check("题型按钮共 5 个", (await evaluate("document.querySelectorAll('.type-chip').length")) === 5);
+    await click('.type-chip[data-type="single"]');
+    check("取消单选后剩 4 种", (await evaluate("document.querySelectorAll('.type-chip.active').length")) === 4);
+    check(
+      "取消单选后题量减少",
+      Number(await evaluate("document.querySelector('.filter-note b').textContent")) < 27
+    );
+    await click('.type-chip[data-type="multiple"]');
+    await click('.type-chip[data-type="fill"]');
+    await click('.type-chip[data-type="short"]');
+    check("只保留判断题型", (await evaluate("document.querySelectorAll('.type-chip.active').length")) === 1);
+    check(
+      "判断题标签仍激活",
+      (await evaluate("document.querySelector('.type-chip[data-type=\"judge\"]').classList.contains('active')")) === true
+    );
+    const judgeCount = Number(
+      await evaluate("document.querySelector('.type-chip[data-type=\"judge\"] .type-count').textContent")
+    );
+    check(
+      "题量等于判断题数量",
+      Number(await evaluate("document.querySelector('.filter-note b').textContent")) === judgeCount,
+      "judge=" + judgeCount
+    );
+    const noteCounts = await evaluate(
+      "Array.prototype.map.call(document.querySelectorAll('.filter-note b'), function(b){return Number(b.textContent);})"
+    );
+    check("重点计数不超过筛选题量", noteCounts.length < 2 || noteCounts[1] <= noteCounts[0], JSON.stringify(noteCounts));
+    await click('.type-chip[data-type="judge"]');
+    await sleep(100);
+    check(
+      "至少保留一种题型提示",
+      (await evaluate("document.getElementById('toasts').textContent")).indexOf("至少保留一种题型") >= 0
+    );
+    check("最后一种题型不能取消", (await evaluate("document.querySelectorAll('.type-chip.active').length")) === 1);
+    await screenshot("type-filter");
+    await click('[data-act="mode"][data-mode="all"]');
+    check("只练判断题进入练习", (await evaluate("document.querySelector('.badge-brand').textContent")) === "判断题");
+    check(
+      "判断题模式题量正确",
+      (await evaluate("document.querySelector('.practice-title span').textContent")).indexOf("1 / " + judgeCount) >= 0
+    );
+    await backHome();
+    await click('[data-act="all-types"]');
+    check("全选恢复 5 种题型", (await evaluate("document.querySelectorAll('.type-chip.active').length")) === 5);
+    check(
+      "全选题量恢复 27",
+      Number(await evaluate("document.querySelector('.filter-note b').textContent")) === 27
+    );
+
+    console.log("\n练习与判题");
+    await click('[data-act="mode"][data-mode="all"]');
+    check("进入练习页", (await evaluate("!!document.querySelector('.practice')")) === true);
+    check("第一题是单选题", (await evaluate("document.querySelector('.badge-brand').textContent")) === "单选题");
+    check("进度显示 1 / 27", (await evaluate("document.querySelector('.practice-title span').textContent")).indexOf("1 / 27") >= 0);
+    check(
+      "单选显示点击即作答提示",
+      (await evaluate("document.querySelector('.answer-tip') && document.querySelector('.answer-tip').textContent")).indexOf("点击选项即作答") >= 0
+    );
+    const firstStem = await evaluate("document.querySelector('.q-stem').textContent");
+
+    await evaluate(
+      "document.dispatchEvent(new KeyboardEvent('keydown',{key:'b',bubbles:true,cancelable:true}))"
+    );
+    await sleep(200);
+    check("单选点击/按键即提交", (await evaluate("!!document.querySelector('.feedback')")) === true);
+    check("单选不再显示提交按钮", (await evaluate("!!document.querySelector('[data-act=\"submit\"]')")) === false);
+    check("反馈为答对样式", (await evaluate("document.querySelector('.feedback').className")).indexOf("ok") >= 0);
+    check("展示了解析", (await evaluate("document.querySelector('.fb-exp') && document.querySelector('.fb-exp').textContent.length > 10")) === true);
+    check("答题卡记录 1 题", (await evaluate("document.querySelectorAll('.qmap .correct').length")) === 1);
+    check(
+      "答题卡当前题高亮不被裁切",
+      (await evaluate(
+        "(function(){var m=document.querySelector('.qmap');var b=document.querySelector('.qmap button.current');return getComputedStyle(m).paddingTop==='6px' && getComputedStyle(b).boxShadow.indexOf('inset')>=0;})()"
+      )) === true
+    );
+    await screenshot("answered");
+
+    await click('[data-act="next"]');
+    check("下一题题干已变化", (await evaluate("document.querySelector('.q-stem').textContent")) !== firstStem);
+    check("进度显示 2 / 27", (await evaluate("document.querySelector('.practice-title span').textContent")).indexOf("2 / 27") >= 0);
+
+    await backHome();
+    check("返回首页", (await evaluate("!!document.querySelector('.hero h1')")) === true);
+    check(
+      "统计已更新",
+      (await evaluate("document.querySelector('.accuracy-text').textContent")).indexOf("累计作答 1 次") >= 0
+    );
+    check("正确率 100%", (await evaluate("document.querySelector('.ring strong').textContent")) === "100%");
+    check("错题本为空", (await evaluate("document.querySelector('.mini-stat b').textContent")) === "0");
+
+    console.log("\n五种题型");
+    await click('[data-act="mode"][data-mode="all"]');
+    await click('[data-act="jump"][data-idx="4"]');
+    check("填空题渲染输入框", (await evaluate("!!document.querySelector('#answerInput.text-input')")) === true);
+    await evaluate(
+      "(function(){var el=document.querySelector('#answerInput'); el.value='bps'; el.dispatchEvent(new Event('input',{bubbles:true})); document.querySelector('[data-act=\"submit\"]').click();})()"
+    );
+    await sleep(220);
+    check("填空判题通过", (await evaluate("document.querySelector('.feedback').className")).indexOf("ok") >= 0);
+
+    await click('[data-act="jump"][data-idx="5"]');
+    check("简答题渲染文本域", (await evaluate("!!document.querySelector('textarea#answerInput')")) === true);
+    await evaluate(
+      "(function(){var el=document.querySelector('#answerInput'); el.focus(); el.dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowRight',bubbles:true,cancelable:true}));})()"
+    );
+    check(
+      "输入答案时方向键不会切换题目",
+      (await evaluate("document.querySelector('.practice-title span').textContent")).indexOf("6 / 27") >= 0
+    );
+    await evaluate(
+      "(function(){var el=document.querySelector('#answerInput'); el.value='需要建立连接并独占线路，分组交换采用存储转发和统计复用。'; el.dispatchEvent(new Event('input',{bubbles:true})); document.querySelector('[data-act=\"submit\"]').click();})()"
+    );
+    await sleep(220);
+    check("简答进入自评", (await evaluate("!!document.querySelector('[data-act=\"self-correct\"]')")) === true);
+    check(
+      "显示参考答案",
+      (await evaluate("document.querySelector('.fb-answer') && document.querySelector('.fb-answer').textContent.length > 10")) === true
+    );
+    await screenshot("short-self");
+    await click('[data-act="self-correct"]');
+    check("自评后记录答对", (await evaluate("document.querySelector('.feedback').className")).indexOf("ok") >= 0);
+
+    await click('[data-act="jump"][data-idx="2"]');
+    await click(".option");
+    check("判断题也点击即提交", (await evaluate("!!document.querySelector('.feedback')")) === true);
+    check("判断题答错反馈", (await evaluate("document.querySelector('.feedback').className")).indexOf("bad") >= 0);
+    check(
+      "错题显示「你的选择」",
+      (await evaluate("document.querySelector('.feedback').textContent")).indexOf("你的选择") >= 0
+    );
+    check(
+      "错题提供本章重练",
+      (await evaluate("!!document.querySelector('[data-act=\"practice-chapter-wrong\"]')")) === true
+    );
+    check(
+      "错题可标记掌握",
+      (await evaluate("!!document.querySelector('[data-act=\"mark-mastered\"]')")) === true
+    );
+    await screenshot("judge-wrong");
+
+    await click('[data-act="jump"][data-idx="3"]');
+    await click(".option");
+    check("多选题不会自动提交", (await evaluate("!!document.querySelector('.feedback')")) === false);
+    check(
+      "多选题仍显示提交按钮",
+      (await evaluate("!!document.querySelector('[data-act=\"submit\"]')")) === true
+    );
+
+    await backHome();
+    check("错题本计数 1", (await evaluate("document.querySelectorAll('.mini-stat b')[0].textContent")) === "1");
+    check(
+      "统计累计 4 次作答",
+      (await evaluate("document.querySelector('.accuracy-text').textContent")).indexOf("累计作答 4 次") >= 0
+    );
+    check("薄弱知识点可点击", (await evaluate("document.querySelectorAll('.chip-action').length")) >= 1);
+    await click(".chip-action");
+    check(
+      "点击薄弱知识点查看错题",
+      (await evaluate("document.querySelector('#dlgBrowseTitle').textContent")).indexOf("薄弱知识点") >= 0
+    );
+    check(
+      "薄弱知识点错题列表",
+      (await evaluate("document.querySelectorAll('.browse-item').length")) >= 1
+    );
+    check(
+      "错题列表可只练这些",
+      (await evaluate("!document.querySelector('#browsePractice').hidden")) === true
+    );
+    await click('[data-act="browse-close"]');
+    await click('.mini-stat[data-status="wrong"]');
+    check(
+      "题量卡片跳转错题本",
+      (await evaluate("document.querySelector('#dlgBrowseTitle').textContent")) === "错题本"
+    );
+    await click('[data-act="browse-close"]');
+
+    console.log("\n粘贴导入 CSV");
+    await click('[data-act="import-open"]');
+    check("导入弹窗打开", (await evaluate('document.querySelector("#dlgImport").open')) === true);
+    check(
+      "弹窗打开后焦点进入",
+      (await evaluate("!!document.activeElement.closest('#dlgImport')")) === true
+    );
+    check("AI 生成区已加入", (await evaluate("!!document.querySelector('.ai-box')")) === true);
+    const kit = await evaluate(
+      "(function(){var k=window.QBF_KIT||{};return {len:(k.text||'').length, file:k.filename, qbf:(k.text||'').indexOf('QBF 1.0')>=0};})()"
+    );
+    check("规则包已加载", kit.len > 5000 && kit.qbf === true && kit.file === "题库规则一键包.md", JSON.stringify(kit));
+    await click('[data-act="copy-kit"]');
+    await sleep(300);
+    const copyToast = await evaluate("document.getElementById('toasts').textContent");
+    check("复制规则包有反馈", copyToast.indexOf("复制") >= 0, copyToast);
+    await click('[data-act="download-kit"]');
+    await sleep(200);
+    check(
+      "下载规则包有反馈",
+      (await evaluate("document.getElementById('toasts').textContent")).indexOf("已下载") >= 0
+    );
+    await screenshot("import-dialog");
+    const csv = [
+      "题型,题干,选项A,选项B,答案,解析,章节",
+      "单选,UI 测试题：1+1=？,1,2,B,测试解析,测试章",
+      "判断,UI 测试题：地球是圆的,,,对,测试解析,测试章"
+    ].join("\n");
+    await evaluate(
+      "(function(){var a=document.querySelector('#pasteArea'); a.value=" +
+        JSON.stringify(csv) +
+        "; a.dispatchEvent(new Event('input',{bubbles:true})); document.querySelector('[data-act=\"import-paste\"]').click();})()"
+    );
+    await sleep(400);
+    check("题库数量变为 3", (await evaluate("document.querySelectorAll('#bankSelect option').length")) === 3);
+    check("新题库成为当前题库", (await evaluate("document.querySelector('.hero h1').textContent")) === "粘贴导入");
+    check("弹窗已关闭", (await evaluate('document.querySelector("#dlgImport").open')) === false);
+    check(
+      "关闭后焦点归位",
+      (await evaluate("document.activeElement && document.activeElement.dataset.act === 'import-open'")) === true
+    );
+
+    console.log("\n本轮小结");
+    await click('[data-act="mode"][data-mode="all"]');
+    check("新题库共 2 题", (await evaluate("document.querySelector('.practice-title span').textContent")).indexOf("1 / 2") >= 0);
+    await click(".option:nth-child(2)");
+    await click('[data-act="next"]');
+    await click(".option");
+    await click('[data-act="next"]');
+    check("出现本轮小结", (await evaluate("!!document.querySelector('.summary')")) === true);
+    check("小结统计 2 题", (await evaluate("document.querySelector('.summary-sub').textContent")).indexOf("共 2 题") >= 0);
+    check("小结展示答题卡", (await evaluate("document.querySelectorAll('.summary .qmap button').length")) === 2);
+    await screenshot("summary");
+    await backHome();
+
+    console.log("\nQBF 1.0 导入与导出");
+    await click('[data-act="import-open"]');
+    const qbfBank = JSON.stringify({
+      format: "qbf",
+      version: "1.0",
+      id: "bank.ui.qbf",
+      meta: { title: "QBF 测试题库", subject: "UI 测试", language: "zh-CN" },
+      questions: [
+        {
+          id: "q001",
+          type: "single",
+          stem: "QBF 题 1：1+1=？",
+          options: ["1", "2"],
+          answer: "B",
+          chapter: "UI 测试章",
+          tags: ["标签演示", "重点知识"],
+          important: true
+        },
+        {
+          id: "q002",
+          type: "judge",
+          stem: "QBF 题 2：地球是圆的。",
+          answer: true,
+          chapter: "UI 测试章",
+          tags: ["标签演示"]
+        }
+      ]
+    });
+    const qbfWrapped = "下面是生成好的题库，请查收：\n\n```json\n" + qbfBank + "\n```\n\n以上。";
+    await evaluate(
+      "(function(){var a=document.querySelector('#pasteArea'); a.value=" +
+        JSON.stringify(qbfWrapped) +
+        "; a.dispatchEvent(new Event('input',{bubbles:true})); document.querySelector('[data-act=\"import-paste\"]').click();})()"
+    );
+    await sleep(450);
+    if (await evaluate('!!document.querySelector("#dlgPreview[open]")')) {
+      await click('[data-act="preview-confirm"]');
+      await sleep(350);
+    }
+    check("QBF 题库导入成功", (await evaluate("document.querySelectorAll('#bankSelect option').length")) === 4);
+    check("代码块包裹的题库也能导入", (await evaluate("document.querySelector('.hero h1').textContent")) === "QBF 测试题库");
+    check("QBF 题库标题正确", (await evaluate("document.querySelector('.hero h1').textContent")) === "QBF 测试题库");
+    check("QBF 题库题量正确", (await evaluate("document.querySelector('.hero-sub').textContent")).indexOf("2 道题") >= 0);
+    check(
+      "管理卡片标注 QBF 标准",
+      (await evaluate("document.querySelector('.manage-meta').textContent")).indexOf("QBF 1.0") >= 0
+    );
+    const exported = await evaluate(
+      "(function(){var s=JSON.parse(localStorage.getItem('qrh.state.v1'));var b=s.banks[s.activeId];var d=window.QBF.fromBank(b);var r=window.QBF.validate(d);return {ok:r.ok, title:d.meta.title, count:d.questions.length, format:d.format};})()"
+    );
+    check("播放器能导出合法 QBF", exported.ok === true && exported.format === "qbf" && exported.count === 2, JSON.stringify(exported));
+    check("导出保留题库标题", exported.title === "QBF 测试题库", JSON.stringify(exported));
+    check(
+      "首页显示重点题数量",
+      (await evaluate("document.querySelector('.hero-sub').textContent")).indexOf("重点 1 题") >= 0
+    );
+
+    console.log("\n智能练习与掌握度");
+    check(
+      "首页有智能练习卡片",
+      (await evaluate("document.querySelector('.smart-card') && document.querySelector('.smart-card').textContent")).indexOf("智能练习") >= 0
+    );
+    check(
+      "智能练习推荐题量",
+      (await evaluate("document.querySelector('.smart-side b').textContent")).indexOf("推荐 2 题") >= 0
+    );
+    await click('[data-act="smart"]');
+    check("智能练习模式标题", (await evaluate("document.querySelector('.practice-title b').textContent")) === "智能练习");
+    check(
+      "智能练习读取全部题目",
+      (await evaluate("document.querySelector('.practice-title span').textContent")).indexOf("1 / 2") >= 0
+    );
+    check("新题显示「生题」", (await evaluate("document.querySelector('.mastery-pill').textContent")) === "生题");
+
+    await click(".option:nth-child(2)");
+    check("答对一次标记「学习中」", (await evaluate("document.querySelector('.mastery-pill').textContent")) === "学习中");
+    await backHome();
+
+    await click('[data-act="mode"][data-mode="all"]');
+    check("再次练习显示「学习中」", (await evaluate("document.querySelector('.mastery-pill').textContent")) === "学习中");
+    await click(".option:nth-child(2)");
+    check("连续两次答对标记「熟题」", (await evaluate("document.querySelector('.mastery-pill').textContent")) === "熟题");
+    check(
+      "熟题升级提示",
+      (await evaluate("document.getElementById('toasts').textContent")).indexOf("熟题") >= 0
+    );
+    await backHome();
+    check(
+      "首页掌握度分布更新",
+      (await evaluate("document.querySelector('.mastery-legend').textContent")).indexOf("熟题 1") >= 0
+    );
+
+    await evaluate(
+      "(function(){var s=document.querySelector('#fMastery'); s.value='new'; s.dispatchEvent(new Event('change',{bubbles:true}));})()"
+    );
+    await sleep(200);
+    check(
+      "按掌握度筛选生效",
+      (await evaluate("document.querySelector('.filter-note').textContent")).indexOf("当前筛选 1 题") >= 0
+    );
+    check(
+      "筛选后智能推荐同步",
+      (await evaluate("document.querySelector('.smart-side b').textContent")).indexOf("推荐 1 题") >= 0
+    );
+    await click('[data-act="mode"][data-mode="all"]');
+    check("只练生题", (await evaluate("document.querySelector('.practice-title span').textContent")).indexOf("1 / 1") >= 0);
+    await backHome();
+    await evaluate(
+      "(function(){var s=document.querySelector('#fMastery'); s.value=''; s.dispatchEvent(new Event('change',{bubbles:true}));})()"
+    );
+    await sleep(200);
+
+    console.log("\n三级标签与重点题");
+    await click('[data-act="mode"][data-mode="all"]');
+    check("一级标签显示题型", (await evaluate("document.querySelector('.badge-brand').textContent")) === "单选题");
+    check(
+      "二级标签显示知识点",
+      (await evaluate("document.querySelectorAll('.tag-key')[1].textContent")) === "知识点"
+    );
+    check(
+      "二级标签包含章节与知识点",
+      (await evaluate("document.querySelector('.q-tags').textContent")).indexOf("UI 测试章") >= 0 &&
+        (await evaluate("document.querySelector('.q-tags').textContent")).indexOf("标签演示") >= 0
+    );
+    check(
+      "重点题显示三级标签",
+      (await evaluate("document.querySelector('.badge-important').textContent")).indexOf("重点题") >= 0
+    );
+    await click('[data-act="skip"]');
+    check("非重点题不显示重点标签", (await evaluate("!!document.querySelector('.badge-important')")) === false);
+    check("第二题题型为判断题", (await evaluate("document.querySelector('.badge-brand').textContent")) === "判断题");
+    await backHome();
+
+    await click('input[data-filter="importantOnly"]');
+    check(
+      "只看重点题筛选生效",
+      (await evaluate("document.querySelector('.filter-note').textContent")).indexOf("当前筛选 1 题") >= 0
+    );
+    await click('[data-act="mode"][data-mode="all"]');
+    check(
+      "重点题模式只练 1 题",
+      (await evaluate("document.querySelector('.practice-title span').textContent")).indexOf("1 / 1") >= 0
+    );
+    check("筛选后仍显示重点标签", (await evaluate("!!document.querySelector('.badge-important')")) === true);
+    await backHome();
+
+    console.log("\n格式说明弹窗");
+    await click('[data-act="format-help"]');
+    check("格式说明打开", (await evaluate('document.querySelector("#dlgHelp").open')) === true);
+    check("包含 QBF 规则表", (await evaluate("document.querySelectorAll('.spec-table tr').length")) >= 7);
+    check(
+      "格式说明提到 QBF",
+      (await evaluate("document.querySelector('#dlgHelp').textContent")).indexOf("QBF 1.0") >= 0
+    );
+    await screenshot("format-help");
+    await click('[data-act="close-help"]');
+
+    console.log("\nDeepSeek 跳转");
+    await click('[data-act="import-open"]');
+    await evaluate(
+      "window.__deepseekUrl=null; window.__origOpen=window.open; window.open=function(url){window.__deepseekUrl=url; return {opener:null};}; true"
+    );
+    await click('[data-act="open-deepseek"]');
+    await sleep(300);
+    const deepseek = await evaluate("({url:window.__deepseekUrl, toast:document.getElementById('toasts').textContent})");
+    check(
+      "DeepSeek 链接带预填指令",
+      Boolean(deepseek.url) &&
+        deepseek.url.indexOf("https://chat.deepseek.com/?q=") === 0 &&
+        decodeURIComponent(deepseek.url).indexOf("QBF 1.0") >= 0,
+      JSON.stringify(deepseek)
+    );
+    check(
+      "DeepSeek 跳转有反馈",
+      String(deepseek.toast).indexOf("DeepSeek") >= 0,
+      JSON.stringify(deepseek)
+    );
+    await evaluate("window.open=window.__origOpen; true");
+
+    console.log("\n移动端");
+    await send("Emulation.setDeviceMetricsOverride", {
+      width: 390,
+      height: 844,
+      deviceScaleFactor: 2,
+      mobile: true
+    });
+    await go(url);
+    await evaluate(
+      "(function(){var s=document.querySelector('#bankSelect'); if(!s) return; s.value=s.options[0].value; s.dispatchEvent(new Event('change',{bubbles:true}));})()"
+    );
+    await sleep(250);
+    check("移动端没有横向溢出", (await evaluate("document.documentElement.scrollWidth <= window.innerWidth + 2")) === true);
+    check("移动端显示题库标题", (await evaluate("document.querySelector('.hero h1').textContent")) === "计算机网络基础");
+    check(
+      "练习记录已持久化",
+      (await evaluate("document.querySelector('.hero-sub').textContent")).indexOf("已练 4 题") >= 0
+    );
+    await screenshot("mobile-home");
+
+    await click('[data-act="mode"][data-mode="all"]');
+    check("移动端练习页无横向溢出", (await evaluate("document.documentElement.scrollWidth <= window.innerWidth + 2")) === true);
+    await screenshot("mobile-practice");
+
+    await send("Emulation.setDeviceMetricsOverride", {
+      width: 320,
+      height: 640,
+      deviceScaleFactor: 2,
+      mobile: true
+    });
+    await go(url);
+    check("320px 窄屏无横向溢出", (await evaluate("document.documentElement.scrollWidth <= window.innerWidth + 2")) === true);
+    await screenshot("mobile-320");
+
+    await send("Emulation.clearDeviceMetricsOverride");
+
+    console.log("\n空状态与深色模式");
+    // 先让当前页面的 setItem 失效，避免跳转时 pagehide 的自动保存把记录写回去
+    await evaluate(
+      "localStorage.removeItem('qrh.state.v1'); Storage.prototype.setItem = function(){ throw new Error('blocked'); }; true"
+    );
+    await go(plainUrl);
+    check("空状态引导页", (await evaluate("!!document.querySelector('.empty')")) === true);
+    check(
+      "空状态提示语",
+      (await evaluate("document.querySelector('.empty h1').textContent")).indexOf("题库") >= 0
+    );
+    await screenshot("empty");
+
+    await send("Emulation.setEmulatedMedia", {
+      features: [{ name: "prefers-color-scheme", value: "dark" }]
+    });
+    await go(url);
+    const bodyBg = await evaluate("getComputedStyle(document.body).backgroundColor");
+    check("深色模式生效", bodyBg === "rgb(14, 16, 22)", bodyBg);
+    await screenshot("dark-home");
+    await click('[data-act="mode"][data-mode="all"]');
+    await screenshot("dark-practice");
+
+    console.log("\n单文件离线版");
+    await send("Emulation.setEmulatedMedia", { features: [] });
+    const standaloneFile = Standalone.build({
+      bankFile: path.join(root, "standard", "examples", "networking.qbf.json"),
+      outFile: path.join(os.tmpdir(), "qf-standalone-" + Date.now() + ".html")
+    });
+    await go("file:///" + standaloneFile.replace(/\\/g, "/"));
+    check(
+      "单文件版自动加载内置题库",
+      (await evaluate("document.querySelector('.hero h1').textContent")) === "计算机网络基础"
+    );
+    check(
+      "单文件版题量正确",
+      (await evaluate("document.querySelector('.hero-sub').textContent")).indexOf("27 道题") >= 0
+    );
+    check(
+      "单文件版没有外部脚本",
+      (await evaluate("Array.prototype.every.call(document.scripts, function(s){return !s.src;})")) === true
+    );
+    check(
+      "单文件版内置规则包",
+      (await evaluate("window.QBF_KIT && window.QBF_KIT.text.length > 5000")) === true
+    );
+    const standaloneUrl = await evaluate("location.href");
+    await click(".brand");
+    await sleep(200);
+    check(
+      "单文件版点击左上角不跳转",
+      (await evaluate("location.href")) === standaloneUrl &&
+        (await evaluate("!!document.querySelector('.hero')")) === true
+    );
+    await screenshot("standalone");
+
+    console.log("\nPWA / Service Worker（HTTP）");
+    const httpPort = 9400 + Math.floor(Math.random() * 300);
+    server = spawn(process.execPath, [path.join(root, "tools", "serve.js"), String(httpPort)], { stdio: "ignore" });
+    await waitFor(
+      async () => {
+        try {
+          const response = await fetch("http://127.0.0.1:" + httpPort + "/index.html");
+          return response.ok;
+        } catch (error) {
+          return false;
+        }
+      },
+      "静态服务器启动",
+      8000
+    );
+    await go("http://127.0.0.1:" + httpPort + "/index.html?demo=1");
+    const swUrl = await evaluate(
+      "new Promise(function(resolve){var done=false;navigator.serviceWorker.ready.then(function(r){done=true;resolve(r.active?r.active.scriptURL:'');});setTimeout(function(){if(!done)resolve('TIMEOUT');},5000);})"
+    );
+    check("Service Worker 已注册", String(swUrl).indexOf("sw.js") >= 0, String(swUrl));
+    const manifest = await evaluate("fetch('./manifest.webmanifest').then(function(r){return r.json();})");
+    check("manifest 可读取", manifest && manifest.name === "QRH · Quick Review Helper", JSON.stringify(manifest));
+    check("manifest 图标齐全", Boolean(manifest && manifest.icons && manifest.icons.length >= 3));
+    const pwaKit = await evaluate("fetch('./llm-kit.js').then(function(r){return r.text();})");
+    check("PWA 包含规则包", String(pwaKit).indexOf("QBF_KIT") >= 0);
+    await screenshot("pwa-http");
+
+    console.log("\nUX 2.0：筛选 / 统计 / 计时 / 答题卡 / 编辑器");
+    await go(url);
+    await click('[data-act="toggle-advanced"]');
+    check("更多筛选可展开", (await evaluate("document.querySelector('.advanced-filters').hidden")) === false);
+    await evaluate(
+      "(function(){var s=document.querySelector('#fMastery');s.value='weak';s.dispatchEvent(new Event('change',{bubbles:true}));})()"
+    );
+    await sleep(180);
+    check(
+      "已选筛选摘要显示",
+      (await evaluate("document.querySelector('.active-filters').textContent")).indexOf("掌握度 薄弱") >= 0
+    );
+    await click('[data-act="clear-filter"][data-filter="mastery"]');
+    check(
+      "可单独清除筛选条件",
+      (await evaluate("document.querySelector('.active-filters').textContent")).indexOf("掌握度 薄弱") < 0
+    );
+
+    await click('.chapter-chip[data-act="toggle-chapter"][data-chapter="传输层"]');
+    await evaluate(
+      "(function(){var c=document.querySelector('[data-filter=\"statsFollow\"]');c.checked=true;c.dispatchEvent(new Event('change',{bubbles:true}));})()"
+    );
+    await sleep(180);
+    check(
+      "统计跟随筛选生效",
+      (await evaluate("document.querySelector('.hero-sub').textContent")).indexOf("5 道题") >= 0
+    );
+    await evaluate(
+      "(function(){var c=document.querySelector('[data-filter=\"statsFollow\"]');c.checked=false;c.dispatchEvent(new Event('change',{bubbles:true}));})()"
+    );
+    await click('[data-act="all-chapters"]');
+
+    await evaluate(
+      "(function(){var c=document.querySelector('[data-filter=\"timerEnabled\"]');c.checked=true;c.dispatchEvent(new Event('change',{bubbles:true}));})()"
+    );
+    await click('[data-act="mode"][data-mode="all"]');
+    check("答题计时显示", (await evaluate("!!document.querySelector('#practiceTimer')")) === true);
+    await click('[data-act="back-home"]');
+    check("退出练习有确认", (await evaluate('!!document.querySelector("#dlgExit[open]")')) === true);
+    await click('[data-act="exit-save"]');
+    await evaluate(
+      "(function(){var c=document.querySelector('[data-filter=\"timerEnabled\"]');c.checked=false;c.dispatchEvent(new Event('change',{bubbles:true}));})()"
+    );
+
+    await click('[data-act="mode"][data-mode="all"]');
+    check("答题卡筛选工具", (await evaluate("document.querySelectorAll('.qmap-filter').length")) >= 3);
+    await evaluate("history.back(); true");
+    await sleep(300);
+    check("浏览器返回弹出退出确认", (await evaluate('!!document.querySelector("#dlgExit[open]")')) === true);
+    await click('[data-act="exit-cancel"]');
+    check("取消退出仍在练习", (await evaluate("!!document.querySelector('.practice')")) === true);
+    await click('[data-act="back-home"]');
+    await click('[data-act="exit-save"]');
+    await click('[data-act="mode"][data-mode="all"]');
+    await evaluate(
+      "(function(){var i=document.querySelector('#qmapJump');i.value='3';document.querySelector('[data-act=\"qmap-jump\"]').click();})()"
+    );
+    await sleep(180);
+    check(
+      "答题卡跳题",
+      (await evaluate("document.querySelector('.practice-title span').textContent")).indexOf("3 / 27") >= 0
+    );
+    await click('[data-act="back-home"]');
+    await click('[data-act="exit-save"]');
+
+    await click('[data-act="mode"][data-mode="all"]');
+    const editStem = await evaluate("document.querySelector('.q-stem').textContent");
+    await click('[data-act="edit-question"]');
+    check("题目编辑器打开", (await evaluate('document.querySelector("#dlgEditor").open')) === true);
+    await screenshot("editor");
+    await evaluate(
+      "(function(){var a=document.querySelector('#editStem');a.value+='（编辑测试）';document.querySelector('[data-act=\"editor-save\"]').click();})()"
+    );
+    await sleep(250);
+    check(
+      "题目编辑保存",
+      (await evaluate("document.querySelector('.q-stem').textContent")).indexOf("（编辑测试）") >= 0
+    );
+    check("编辑后题干变化", (await evaluate("document.querySelector('.q-stem').textContent")) !== editStem);
+    await click('[data-act="back-home"]');
+    await click('[data-act="exit-save"]');
+
+    await click('[data-act="banks-open"]');
+    check("题库列表打开", (await evaluate('document.querySelector("#dlgBanks").open')) === true);
+    check("题库列表有内容", (await evaluate("document.querySelectorAll('.bank-item').length")) >= 2);
+    await screenshot("bank-list");
+    await evaluate(
+      "(function(){var i=document.querySelector('#bankSearch');i.value='生活常识';i.dispatchEvent(new Event('input',{bubbles:true}));})()"
+    );
+    await sleep(120);
+    const filteredBanks = await evaluate(
+      "Array.prototype.map.call(document.querySelectorAll('.bank-item'), function(el){return el.textContent.trim();})"
+    );
+    check("题库搜索生效", filteredBanks.length === 1, JSON.stringify(filteredBanks));
+    await click('[data-act="banks-close"]');
+
+    await click('[data-act="report-open"]');
+    check("学习报告打开", (await evaluate('document.querySelector("#dlgReport").open')) === true);
+    check("学习报告有题型统计", (await evaluate("document.querySelectorAll('.report-table').length")) >= 2);
+    await screenshot("report");
+    await click('[data-act="report-export"]');
+    await sleep(150);
+    check(
+      "学习报告可导出",
+      (await evaluate("document.getElementById('toasts').textContent")).indexOf("学习报告已导出") >= 0
+    );
+    await click('[data-act="report-close"]');
+
+    console.log("\nUX 2.0：部分导入 / 撤销删除");
+    const partialBank = JSON.stringify({
+      format: "qbf",
+      version: "1.0",
+      id: "bank.ui.partial",
+      meta: { title: "部分导入测试", subject: "UI 测试", language: "zh-CN" },
+      questions: [
+        { id: "q001", type: "judge", stem: "有效题目", answer: true },
+        { id: "q002", type: "judge", stem: "无效题目", answer: "对" }
+      ]
+    });
+    await click('[data-act="import-open"]');
+    await evaluate(
+      "(function(){var a=document.querySelector('#pasteArea');a.value=" +
+        JSON.stringify(partialBank) +
+        ";a.dispatchEvent(new Event('input',{bubbles:true}));document.querySelector('[data-act=\"import-paste\"]').click();})()"
+    );
+    await sleep(350);
+    check("部分导入预览打开", (await evaluate('!!document.querySelector("#dlgPreview[open]")')) === true);
+    check(
+      "提示只导入有效题",
+      (await evaluate("document.querySelector('#dlgPreview [data-act=\"preview-confirm\"]').textContent")).indexOf("有效题") >= 0
+    );
+    await screenshot("partial-import");
+    await click('[data-act="preview-confirm"]');
+    await sleep(300);
+    check("部分导入成功", (await evaluate("document.querySelector('.hero h1').textContent")) === "部分导入测试");
+    await click('[data-act="delete-bank"]');
+    await sleep(150);
+    check("删除后出现撤销", (await evaluate("!!document.querySelector('.toast-action button')")) === true);
+    await click(".toast-action button");
+    await sleep(200);
+    check("撤销删除恢复题库", (await evaluate("document.querySelector('.hero h1').textContent")) === "部分导入测试");
+
+    await click('[data-act="import-open"]');
+    await evaluate(
+      "(function(){var a=document.querySelector('#pasteArea');a.value=" +
+        JSON.stringify(partialBank) +
+        ";a.dispatchEvent(new Event('input',{bubbles:true}));document.querySelector('[data-act=\"import-paste\"]').click();})()"
+    );
+    await sleep(350);
+    await click('[data-act="preview-confirm"]');
+    await sleep(250);
+    check(
+      "同名题库显示差异预览",
+      (await evaluate("document.querySelector('#dlgPreviewTitle').textContent")).indexOf("同名题库") >= 0
+    );
+    await click('[data-act="preview-confirm"]');
+    await sleep(250);
+    check("同名题库确认更新", (await evaluate("document.querySelector('.hero h1').textContent")) === "部分导入测试");
+    await click('[data-act="export-scope"]');
+    await sleep(150);
+    check(
+      "导出当前范围有反馈",
+      (await evaluate("document.getElementById('toasts').textContent")).indexOf("已导出当前范围") >= 0
+    );
+    await click('[data-act="export-wrong"]');
+    await sleep(150);
+    check(
+      "空错题导出有提示",
+      (await evaluate("document.getElementById('toasts').textContent")).indexOf("错题本是空的") >= 0
+    );
+
+    console.log("\n笔记 / 浏览题库 / 标签组");
+    check("首页工具入口齐全", (await evaluate("document.querySelectorAll('.tool-card').length")) === 3);
+    await click('[data-act="browse-open"]');
+    check("浏览题库打开", (await evaluate('document.querySelector("#dlgBrowse").open')) === true);
+    check("浏览题库显示答案", (await evaluate("document.querySelector('.browse-answer').textContent")).indexOf("正确") >= 0);
+    await screenshot("browse");
+    await click('[data-act="browse-note"]');
+    check("题目笔记弹窗打开", (await evaluate('document.querySelector("#dlgNote").open')) === true);
+    await evaluate(
+      "(function(){var t=document.querySelector('#noteText');t.value='这是测试笔记';document.querySelector('[data-act=\"note-save\"]').click();})()"
+    );
+    await sleep(250);
+    check(
+      "浏览页显示笔记",
+      (await evaluate("document.querySelector('.browse-note').textContent")).indexOf("这是测试笔记") >= 0
+    );
+    await click('[data-act="browse-group"]');
+    await evaluate(
+      "(function(){var i=document.querySelector('#newGroupNameAdd');i.value='复习';document.querySelector('[data-act=\"group-create-add\"]').click();})()"
+    );
+    await sleep(200);
+    check(
+      "新建标签组并加入",
+      (await evaluate("document.querySelector('.group-pick-item.active').textContent")).indexOf("复习") >= 0
+    );
+    await screenshot("group-pick");
+    await click('[data-act="group-pick-close"]');
+    check(
+      "浏览页显示标签组",
+      (await evaluate("document.querySelector('.browse-groups').textContent")).indexOf("复习") >= 0
+    );
+    await click('[data-act="browse-close"]');
+    check(
+      "首页笔记计数",
+      (await evaluate("document.querySelectorAll('.tool-card b')[1].textContent")) === "1"
+    );
+    check(
+      "首页标签组计数",
+      (await evaluate("document.querySelectorAll('.tool-card b')[2].textContent")) === "1",
+      await evaluate("Array.prototype.map.call(document.querySelectorAll('.tool-card'), function(el){return el.textContent.trim();})")
+    );
+
+    await click('[data-act="notes-open"]');
+    check("笔记列表打开", (await evaluate("document.querySelectorAll('.note-item').length")) === 1);
+    await screenshot("notes");
+    await click('[data-act="note-open-question"]');
+    check("从笔记打开题目", (await evaluate('document.querySelector("#dlgBrowse").open')) === true);
+    await click('[data-act="browse-close"]');
+
+    await click('[data-act="groups-open"]');
+    check("标签组列表打开", (await evaluate("document.querySelectorAll('.group-item').length")) === 1);
+    await click('[data-act="group-view"]');
+    check(
+      "标签组浏览过滤",
+      (await evaluate("document.querySelector('#dlgBrowseTitle').textContent")).indexOf("复习") >= 0
+    );
+    await click('[data-act="browse-close"]');
+
+    await click('[data-act="mode"][data-mode="all"]');
+    check(
+      "做题页显示标签组",
+      (await evaluate("document.querySelector('.q-tags').textContent")).indexOf("复习") >= 0
+    );
+    check(
+      "做题页可加入标签组",
+      (await evaluate("!!document.querySelector('[data-act=\"group-pick\"]')")) === true
+    );
+    await click(".option");
+    check("答题后显示笔记入口", (await evaluate("!!document.querySelector('.note-preview')")) === true);
+    await screenshot("practice-note");
+    await click('[data-act="note-open"]');
+    check(
+      "答题页笔记内容",
+      (await evaluate("document.querySelector('#noteText').value")) === "这是测试笔记"
+    );
+    await click('[data-act="note-close"]');
+    await backHome();
+
+    check("页面无脚本异常 / console.error", consoleErrors.length === 0, consoleErrors.join("\n       "));
+
+    ws.close();
+  } catch (error) {
+    failed += 1;
+    console.error("\n测试中断：" + error.message);
+    if (consoleErrors.length) console.error(consoleErrors.join("\n"));
+  } finally {
+    if (server) {
+      server.kill();
+      await sleep(200);
+    }
+    chrome.kill();
+    await sleep(400);
+    try {
+      fs.rmSync(profile, { recursive: true, force: true });
+    } catch (error) {
+      /* 忽略清理失败 */
+    }
+  }
+
+  console.log("\n" + (failed ? "FAILED" : "PASSED") + ": " + passed + " passed, " + failed + " failed\n");
+  if (failed) process.exitCode = 1;
+})();

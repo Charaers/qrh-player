@@ -1,0 +1,158 @@
+{
+  "format": "qbf",
+  "version": "1.0",
+  "id": "bank.general-knowledge.truefalse",
+  "meta": {
+    "title": "生活常识·判断题",
+    "subject": "通识",
+    "description": "12 道判断正误的小题，用来演示纯判断题题库和多题库切换。",
+    "author": "示例题库",
+    "version": "1.0"
+  },
+  "questions": [
+    {
+      "id": "q001",
+      "type": "judge",
+      "stem": "人体最大的器官是皮肤。",
+      "answer": true,
+      "explanation": "皮肤覆盖全身，是面积最大、重量约占体重 16% 的器官。",
+      "chapter": "生物",
+      "tags": [
+        "人体"
+      ],
+      "difficulty": 1
+    },
+    {
+      "id": "q002",
+      "type": "judge",
+      "stem": "光在真空中的传播速度约为每秒 30 万公里。",
+      "answer": true,
+      "explanation": "真空光速约为 299792458 米/秒，常近似为每秒 30 万公里。",
+      "chapter": "物理",
+      "tags": [
+        "光速"
+      ],
+      "difficulty": 1
+    },
+    {
+      "id": "q003",
+      "type": "judge",
+      "stem": "在标准大气压下，水的沸点是 90 摄氏度。",
+      "answer": false,
+      "explanation": "在标准大气压（约 101.3 kPa）下，水的沸点是 100 摄氏度。",
+      "chapter": "物理",
+      "tags": [
+        "沸点"
+      ],
+      "difficulty": 1
+    },
+    {
+      "id": "q004",
+      "type": "judge",
+      "stem": "蝙蝠属于鸟类。",
+      "answer": false,
+      "explanation": "蝙蝠是哺乳动物：体表有毛、胎生哺乳，只是演化出了飞行能力。",
+      "chapter": "生物",
+      "tags": [
+        "动物分类"
+      ],
+      "difficulty": 1
+    },
+    {
+      "id": "q005",
+      "type": "judge",
+      "stem": "声音可以在真空中传播。",
+      "answer": false,
+      "explanation": "声音是机械波，需要介质才能传播，真空中没有介质，因此不能传播声音。",
+      "chapter": "物理",
+      "tags": [
+        "声波"
+      ],
+      "difficulty": 1
+    },
+    {
+      "id": "q006",
+      "type": "judge",
+      "stem": "北半球一年中白昼最长的一天是夏至。",
+      "answer": true,
+      "explanation": "夏至时太阳直射北回归线，北半球白昼最长、黑夜最短。",
+      "chapter": "地理",
+      "tags": [
+        "节气"
+      ],
+      "difficulty": 1
+    },
+    {
+      "id": "q007",
+      "type": "judge",
+      "stem": "血液中运输氧气的主要成分是红细胞。",
+      "answer": true,
+      "explanation": "红细胞中的血红蛋白负责结合并运输氧气，白细胞主要参与免疫防御。",
+      "chapter": "生物",
+      "tags": [
+        "血液"
+      ],
+      "difficulty": 1
+    },
+    {
+      "id": "q008",
+      "type": "judge",
+      "stem": "彩虹的形成与光的折射和反射有关。",
+      "answer": true,
+      "explanation": "阳光进入水滴后发生折射、反射和色散，不同颜色的光偏折角度不同，于是形成彩虹。",
+      "chapter": "物理",
+      "tags": [
+        "光学"
+      ],
+      "difficulty": 2
+    },
+    {
+      "id": "q009",
+      "type": "judge",
+      "stem": "地球是太阳系中距离太阳最近的行星。",
+      "answer": false,
+      "explanation": "距离太阳最近的行星是水星，地球是第三近的行星。",
+      "chapter": "天文",
+      "tags": [
+        "太阳系"
+      ],
+      "difficulty": 1
+    },
+    {
+      "id": "q010",
+      "type": "judge",
+      "stem": "维生素 D 可以通过适度晒太阳在人体内合成。",
+      "answer": true,
+      "explanation": "皮肤中的 7-脱氢胆固醇经紫外线照射可转化为维生素 D3，适度日晒有助于合成维生素 D。",
+      "chapter": "生物",
+      "tags": [
+        "营养"
+      ],
+      "difficulty": 2
+    },
+    {
+      "id": "q011",
+      "type": "judge",
+      "stem": "铁在潮湿的空气中比在干燥的空气中更容易生锈。",
+      "answer": true,
+      "explanation": "铁生锈需要同时接触氧气和水，潮湿环境同时满足这两个条件，腐蚀更快。",
+      "chapter": "化学",
+      "tags": [
+        "金属腐蚀"
+      ],
+      "difficulty": 1
+    },
+    {
+      "id": "q012",
+      "type": "judge",
+      "stem": "月球本身会发光。",
+      "answer": false,
+      "explanation": "月球不发光，我们看到的月光是它反射的太阳光。",
+      "chapter": "天文",
+      "tags": [
+        "月球"
+      ],
+      "difficulty": 1
+    }
+  ]
+}

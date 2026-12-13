@@ -1,0 +1,14 @@
+﻿# Build toolchain / generated assets
+.toolchain/
+mobile/www/
+node_modules/
+
+# Local backups / signing material
+dist/*备份*.zip
+*.idsig
+*.jks
+*.keystore
+
+# OS files
+.DS_Store
+Thumbs.db

@@ -1,0 +1,14 @@
+{
+  "appId": "app.qrh.reader",
+  "appName": "QRH",
+  "webDir": "www",
+  "server": {
+    "androidScheme": "https"
+  },
+  "android": {
+    "allowMixedContent": false
+  },
+  "ios": {
+    "contentInset": "automatic"
+  }
+}

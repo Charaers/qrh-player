@@ -1,0 +1,405 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <title>QRH · Quick Review Helper</title>
+    <meta
+      name="description"
+      content="QRH（Quick Review Helper）——导入 QBF / JSON / CSV 题库，按记忆曲线刷题、复习与统计。纯本地运行，数据保存在浏览器。"
+    />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%235b5bd6'/%3E%3Cpath d='M18 33l9 9 19-21' fill='none' stroke='white' stroke-width='7' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"
+    />
+    <link rel="manifest" href="manifest.webmanifest" />
+    <meta name="theme-color" content="#5b5bd6" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta name="apple-mobile-web-app-title" content="QRH" />
+    <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="topbar-inner">
+        <button class="brand" type="button" data-act="brand-home" title="回到首页">
+          <span class="brand-mark" aria-hidden="true">✓</span>
+          <span class="brand-text"><b>QRH</b><em>Quick Review Helper</em></span>
+        </button>
+        <div class="topbar-right">
+          <label class="bank-picker" hidden>
+            <span class="sr-only">切换题库</span>
+            <select id="bankSelect"></select>
+          </label>
+          <div class="topbar-actions">
+            <button class="btn btn-sm btn-ghost" type="button" data-act="install-app" id="installBtn" hidden>安装 App</button>
+            <button class="btn btn-sm" type="button" data-act="import-open"><span>＋ 导入<span class="btn-long">题库</span></span></button>
+            <button class="btn btn-sm btn-ghost" type="button" data-act="format-help">格式说明</button>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <main id="app" class="shell"></main>
+
+    <footer class="footer">
+      <span>QRH · Quick Review Helper · 离线可用</span>
+      <span>数据只保存在本机浏览器，不上传服务器</span>
+    </footer>
+
+    <!-- 导入题库 -->
+    <dialog id="dlgImport" class="dialog" aria-labelledby="dlgImportTitle">
+      <div class="dialog-head">
+        <h2 id="dlgImportTitle">导入题库</h2>
+        <button class="icon-btn" type="button" data-act="close-import" aria-label="关闭">✕</button>
+      </div>
+      <div class="dialog-body">
+        <button id="dropzone" class="dropzone" type="button" data-act="file-pick">
+          <span class="dz-icon" aria-hidden="true">📥</span>
+          <b>点击选择题库文件</b>
+          <span class="muted">支持 .qbf.json / .json / .csv，可一次选多个</span>
+        </button>
+
+        <details class="paste-box">
+          <summary>或者把题库内容粘贴进来</summary>
+          <textarea
+            id="pasteArea"
+            class="text-area"
+            spellcheck="false"
+            placeholder='{ "format": "qbf", "version": "1.0", "id": "bank.demo", "meta": { "title": "我的题库" }, "questions": [ ... ] }'
+          ></textarea>
+          <button class="btn btn-sm" type="button" data-act="import-paste">导入粘贴的内容</button>
+        </details>
+
+        <div class="ai-box">
+          <div class="ai-box-head">
+            <span class="ai-badge">AI</span>
+            <b>没有现成题库？让大模型按标准生成</b>
+          </div>
+          <p>
+            下载一键包，连同教材 / 试卷 / 笔记一起上传到 DeepSeek；生成 JSON 后拖回这里即可导入。
+          </p>
+          <div class="ai-actions">
+            <button class="btn btn-sm" type="button" data-act="download-kit">下载题库规则一键包</button>
+            <button class="btn btn-sm btn-primary" type="button" data-act="open-deepseek">去 DeepSeek 生成 →</button>
+            <button class="btn btn-ghost btn-sm" type="button" data-act="copy-kit">复制规则包</button>
+          </div>
+          <p class="ai-note">
+            「去 DeepSeek 生成」会自动打开网页并预填指令；受浏览器安全限制，一键包与资料仍需你手动上传。
+            若模型仍输出文字，直接回复「不要解释，只输出 JSON，首字符 {，末字符 }」。
+          </p>
+        </div>
+
+        <div class="dialog-foot">
+          <button class="btn btn-ghost btn-sm" type="button" data-act="import-demo">加载两个示例题库</button>
+          <button class="btn btn-ghost btn-sm" type="button" data-act="download-template">下载 CSV 模板</button>
+          <button class="btn btn-ghost btn-sm" type="button" data-act="format-help">查看格式说明</button>
+        </div>
+        <p class="hint" style="margin-top: 12px">
+          推荐 QBF 1.0 标准（大模型可直接生成）；旧版 JSON / CSV 仍然兼容。同名题库会合并更新，题目 ID 不变的练习记录会保留。也可以把文件拖到页面任意位置。
+        </p>
+      </div>
+    </dialog>
+
+    <!-- 格式说明 -->
+    <dialog id="dlgHelp" class="dialog dialog-wide" aria-labelledby="dlgHelpTitle">
+      <div class="dialog-head">
+        <h2 id="dlgHelpTitle">题库格式说明</h2>
+        <button class="icon-btn" type="button" data-act="close-help" aria-label="关闭">✕</button>
+      </div>
+      <div class="dialog-body prose">
+        <h3>QBF 1.0（推荐标准，可被大模型生成）</h3>
+        <p>
+          题库与播放器解耦：任何符合 QBF 1.0 的 JSON 都能直接导入。完整规范见
+          <code>standard/QBF-1.0.md</code>，大模型提示词见 <code>standard/llm-prompt.md</code>。
+        </p>
+        <pre><code>{
+  "format": "qbf",
+  "version": "1.0",
+  "id": "bank.networking.ch01",
+  "meta": { "title": "第一章", "subject": "计算机网络", "language": "zh-CN" },
+  "questions": [
+    {
+      "id": "q001",
+      "type": "single",
+      "stem": "TCP 属于哪一层？",
+      "options": ["应用层", "传输层", "网络层", "链路层"],
+      "answer": "B"
+    },
+    {
+      "id": "q002",
+      "type": "judge",
+      "stem": "UDP 提供可靠传输。",
+      "answer": false
+    }
+  ]
+}</code></pre>
+        <table class="spec-table">
+          <tr><th>规则</th><th>说明</th></tr>
+          <tr><td><code>type</code></td><td>必填：single / multiple / judge / fill / short，不再自动推断</td></tr>
+          <tr><td><code>id</code></td><td>题库 id 与题目 id 都必填且唯一，建议 q001、q002 顺序编号</td></tr>
+          <tr><td>选择题</td><td><code>options</code> 字符串数组（A–J），<code>answer</code> 写字母；多选写数组</td></tr>
+          <tr><td>判断题</td><td><code>answer</code> 必须是 <code>true</code> / <code>false</code></td></tr>
+          <tr><td>填空题</td><td><code>answer</code> 是可接受答案数组，如 <code>["24","/24"]</code></td></tr>
+          <tr><td>简答题</td><td><code>answer</code> 参考答案，<code>keywords</code> 只用于提示</td></tr>
+          <tr><td><code>important</code></td><td>重点题标记，默认 <code>false</code>；仅当为 <code>true</code> 时显示「重点题」</td></tr>
+        </table>
+        <p class="hint">
+          播放器按三级标签展示：题型（<code>type</code>）→ 知识点（<code>chapter</code> + <code>tags</code>）→
+          重点（<code>important</code>，非重点题不显示）。
+        </p>
+        <p class="hint">
+          生成后可用 <code>node tools/qbf-cli.js validate 题库.qbf.json</code> 校验；错误会带路径与错误码，可直接回传给大模型修复。
+        </p>
+
+        <h3>旧版 JSON（仍然兼容）</h3>
+        <p>字段更宽松，题号可省略，判断题可写「对 / 错」。新题库建议直接用 QBF。</p>
+        <pre><code>{
+  "meta": { "title": "计算机网络基础", "subject": "计算机网络" },
+  "questions": [
+    {
+      "type": "single",
+      "stem": "TCP 属于哪一层？",
+      "options": ["应用层", "传输层", "网络层", "链路层"],
+      "answer": "B",
+      "explanation": "TCP 是传输层协议。"
+    }
+  ]
+}</code></pre>
+
+        <h3>CSV / Excel（仍然兼容）</h3>
+        <p>
+          第一行是表头，列名可用中文或英文；把 Excel 另存为「CSV UTF-8」后导入即可。程序也兼容 GBK 编码和 Tab 分隔（直接从 Excel 复制粘贴）。
+        </p>
+        <pre><code>题型,题干,选项A,选项B,选项C,选项D,答案,解析,章节,标签,难度,关键词,重点
+单选,TCP 属于哪一层？,应用层,传输层,网络层,链路层,B,TCP 是传输层协议。,传输层,TCP|OSI,2,,
+判断,UDP 提供可靠传输。,,,,,错,UDP 不可靠。,传输层,UDP,1,,</code></pre>
+        <p class="hint">
+          小提示：选项请从 A 开始连续填写；填空题多个答案用 <code>|</code> 分隔（如 <code>H2O|水</code>）；标签也用
+          <code>|</code> 分隔；重点题在「重点」列填 <code>是</code>，其余留空。
+        </p>
+      </div>
+    </dialog>
+
+    <!-- 导入预览 / 同名题库更新 -->
+    <dialog id="dlgPreview" class="dialog dialog-wide" aria-labelledby="dlgPreviewTitle">
+      <div class="dialog-head">
+        <h2 id="dlgPreviewTitle">导入预览</h2>
+        <button class="icon-btn" type="button" data-act="preview-cancel" aria-label="关闭">✕</button>
+      </div>
+      <div class="dialog-body" id="previewBody"></div>
+      <div class="dialog-foot">
+        <button class="btn btn-ghost btn-sm" type="button" data-act="preview-cancel">取消</button>
+        <button class="btn btn-ghost btn-sm" type="button" data-act="copy-import-errors" id="copyErrorsBtn" hidden>复制错误</button>
+        <button class="btn btn-primary btn-sm" type="button" data-act="preview-confirm">确认导入</button>
+      </div>
+    </dialog>
+
+    <!-- 退出练习 -->
+    <dialog id="dlgExit" class="dialog" aria-labelledby="dlgExitTitle">
+      <div class="dialog-head">
+        <h2 id="dlgExitTitle">退出本轮练习？</h2>
+        <button class="icon-btn" type="button" data-act="exit-cancel" aria-label="关闭">✕</button>
+      </div>
+      <div class="dialog-body">
+        <p>练习进度已自动保存，下次可以从首页继续。</p>
+      </div>
+      <div class="dialog-foot">
+        <button class="btn btn-ghost btn-sm" type="button" data-act="exit-cancel">继续练习</button>
+        <button class="btn btn-primary btn-sm" type="button" data-act="exit-save">保存并退出</button>
+      </div>
+    </dialog>
+
+    <!-- 题目编辑器 -->
+    <dialog id="dlgEditor" class="dialog dialog-wide" aria-labelledby="dlgEditorTitle">
+      <div class="dialog-head">
+        <h2 id="dlgEditorTitle">编辑题目</h2>
+        <button class="icon-btn" type="button" data-act="editor-cancel" aria-label="关闭">✕</button>
+      </div>
+      <div class="dialog-body">
+        <div class="form-grid">
+          <label class="form-field">
+            <span>题型</span>
+            <select id="editType">
+              <option value="single">单选题</option>
+              <option value="multiple">多选题</option>
+              <option value="judge">判断题</option>
+              <option value="fill">填空题</option>
+              <option value="short">简答题</option>
+            </select>
+          </label>
+          <label class="form-field">
+            <span>章节</span>
+            <input id="editChapter" type="text" maxlength="80" placeholder="例如：传输层" />
+          </label>
+        </div>
+        <label class="form-field">
+          <span>题干</span>
+          <textarea id="editStem" class="text-area" rows="3" maxlength="5000" placeholder="题目内容"></textarea>
+        </label>
+        <label class="form-field" id="editOptionsWrap">
+          <span>选项 <em>每行一个，不要写 A. 前缀</em></span>
+          <textarea id="editOptions" class="text-area" rows="4" placeholder="选项一&#10;选项二"></textarea>
+        </label>
+        <label class="form-field">
+          <span>答案 <em id="editAnswerHint">单选填 B；多选填 A,C；判断填 对/错；填空多个答案用 | 分隔</em></span>
+          <textarea id="editAnswer" class="text-area" rows="2" placeholder="B"></textarea>
+        </label>
+        <label class="form-field">
+          <span>解析 <em>可选</em></span>
+          <textarea id="editExplanation" class="text-area" rows="2" maxlength="5000"></textarea>
+        </label>
+        <div class="form-grid">
+          <label class="form-field">
+            <span>知识点标签 <em>用 | 分隔</em></span>
+            <input id="editTags" type="text" maxlength="200" placeholder="TCP|三次握手" />
+          </label>
+          <label class="form-field">
+            <span>难度 1–5</span>
+            <input id="editDifficulty" type="number" min="1" max="5" step="1" value="2" />
+          </label>
+        </div>
+        <label class="switch switch-line">
+          <input type="checkbox" id="editImportant" />
+          <span>重点题</span>
+        </label>
+      </div>
+      <div class="dialog-foot">
+        <button class="btn btn-ghost btn-sm" type="button" data-act="editor-cancel">取消</button>
+        <button class="btn btn-primary btn-sm" type="button" data-act="editor-save">保存题目</button>
+      </div>
+    </dialog>
+
+    <!-- 题库列表 / 搜索 -->
+    <dialog id="dlgBanks" class="dialog" aria-labelledby="dlgBanksTitle">
+      <div class="dialog-head">
+        <h2 id="dlgBanksTitle">题库列表</h2>
+        <button class="icon-btn" type="button" data-act="banks-close" aria-label="关闭">✕</button>
+      </div>
+      <div class="dialog-body">
+        <input id="bankSearch" class="bank-search" type="search" placeholder="搜索题库名称 / 学科" autocomplete="off" />
+        <div id="bankList" class="bank-list"></div>
+      </div>
+    </dialog>
+
+    <!-- 学习报告 -->
+    <dialog id="dlgReport" class="dialog dialog-wide" aria-labelledby="dlgReportTitle">
+      <div class="dialog-head">
+        <h2 id="dlgReportTitle">学习报告</h2>
+        <button class="icon-btn" type="button" data-act="report-close" aria-label="关闭">✕</button>
+      </div>
+      <div class="dialog-body" id="reportBody"></div>
+      <div class="dialog-foot">
+        <button class="btn btn-ghost btn-sm" type="button" data-act="report-close">关闭</button>
+        <button class="btn btn-sm" type="button" data-act="report-export">导出 CSV</button>
+      </div>
+    </dialog>
+
+    <!-- 浏览题库 -->
+    <dialog id="dlgBrowse" class="dialog dialog-wide" aria-labelledby="dlgBrowseTitle">
+      <div class="dialog-head">
+        <h2 id="dlgBrowseTitle">浏览题库</h2>
+        <button class="icon-btn" type="button" data-act="browse-close" aria-label="关闭">✕</button>
+      </div>
+      <div class="dialog-body">
+        <div class="browse-toolbar">
+          <input id="browseSearch" class="bank-search" type="search" placeholder="搜索题干 / 章节 / 知识点" autocomplete="off" />
+          <select id="browseType" class="browse-type">
+            <option value="">全部题型</option>
+            <option value="single">单选题</option>
+            <option value="multiple">多选题</option>
+            <option value="judge">判断题</option>
+            <option value="fill">填空题</option>
+            <option value="short">简答题</option>
+          </select>
+          <span id="browseCount" class="browse-count"></span>
+          <button class="btn btn-sm btn-primary" type="button" data-act="browse-practice" id="browsePractice" hidden>只练这些</button>
+        </div>
+        <div id="browseList" class="browse-list"></div>
+      </div>
+    </dialog>
+
+    <!-- 笔记列表 -->
+    <dialog id="dlgNotes" class="dialog dialog-wide" aria-labelledby="dlgNotesTitle">
+      <div class="dialog-head">
+        <h2 id="dlgNotesTitle">我的笔记</h2>
+        <button class="icon-btn" type="button" data-act="notes-close" aria-label="关闭">✕</button>
+      </div>
+      <div class="dialog-body" id="notesList"></div>
+    </dialog>
+
+    <!-- 标签组列表 -->
+    <dialog id="dlgGroups" class="dialog" aria-labelledby="dlgGroupsTitle">
+      <div class="dialog-head">
+        <h2 id="dlgGroupsTitle">自定义标签组</h2>
+        <button class="icon-btn" type="button" data-act="groups-close" aria-label="关闭">✕</button>
+      </div>
+      <div class="dialog-body">
+        <div class="group-create">
+          <input id="newGroupName" type="text" maxlength="40" placeholder="新标签组名称，例如：易错题" />
+          <button class="btn btn-sm" type="button" data-act="group-create-manage">新建</button>
+        </div>
+        <div id="groupsList" class="group-list"></div>
+      </div>
+    </dialog>
+
+    <!-- 给题目选标签组 -->
+    <dialog id="dlgGroupPick" class="dialog" aria-labelledby="dlgGroupPickTitle">
+      <div class="dialog-head">
+        <h2 id="dlgGroupPickTitle">加入标签组</h2>
+        <button class="icon-btn" type="button" data-act="group-pick-close" aria-label="关闭">✕</button>
+      </div>
+      <div class="dialog-body">
+        <p id="groupPickStem" class="hint"></p>
+        <div id="groupPickList" class="group-list"></div>
+        <div class="group-create">
+          <input id="newGroupNameAdd" type="text" maxlength="40" placeholder="新建标签组并加入本题" />
+          <button class="btn btn-sm" type="button" data-act="group-create-add">新建并加入</button>
+        </div>
+      </div>
+    </dialog>
+
+    <!-- 记笔记 -->
+    <dialog id="dlgNote" class="dialog" aria-labelledby="dlgNoteTitle">
+      <div class="dialog-head">
+        <h2 id="dlgNoteTitle">我的笔记</h2>
+        <button class="icon-btn" type="button" data-act="note-close" aria-label="关闭">✕</button>
+      </div>
+      <div class="dialog-body">
+        <p id="noteQuestionStem" class="hint"></p>
+        <textarea id="noteText" class="text-area" rows="6" maxlength="5000" placeholder="记下易错点、解题思路、老师补充……"></textarea>
+      </div>
+      <div class="dialog-foot">
+        <button class="btn btn-ghost btn-sm btn-danger-text" type="button" data-act="note-delete" id="noteDeleteBtn" hidden>删除笔记</button>
+        <button class="btn btn-ghost btn-sm" type="button" data-act="note-close">取消</button>
+        <button class="btn btn-primary btn-sm" type="button" data-act="note-save">保存笔记</button>
+      </div>
+    </dialog>
+
+    <div id="updateBar" class="update-bar" hidden>
+      <span>发现新版本，刷新后生效。</span>
+      <button class="btn btn-sm btn-primary" type="button" data-act="reload-app">刷新</button>
+      <button class="btn btn-sm btn-ghost" type="button" data-act="dismiss-update">稍后</button>
+    </div>
+
+    <input
+      type="file"
+      id="fileInput"
+      accept=".json,.csv,.txt,.tsv,application/json,text/csv,text/plain"
+      multiple
+      hidden
+    />
+    <input type="file" id="backupInput" accept=".json,application/json" hidden />
+
+    <div class="drop-overlay" id="dropOverlay" aria-hidden="true"><div>松开鼠标，导入题库</div></div>
+    <div id="toasts" class="toasts" aria-live="polite" aria-atomic="false"></div>
+
+    <script src="core.js"></script>
+    <script src="qbf.js"></script>
+    <script src="llm-kit.js"></script>
+    <script src="samples.js"></script>
+    <script src="app.js"></script>
+  </body>
+</html>

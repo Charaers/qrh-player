@@ -1,0 +1,33 @@
+{
+  "format": "qbf",
+  "version": "1.0",
+  "id": "bank.demo.minimal",
+  "meta": {
+    "title": "最小题库",
+    "subject": "示例",
+    "language": "zh-CN"
+  },
+  "questions": [
+    {
+      "id": "q001",
+      "type": "single",
+      "stem": "1 + 1 = ?",
+      "options": ["1", "2", "3"],
+      "answer": "B",
+      "explanation": "基础算术。",
+      "chapter": "算术",
+      "tags": ["加法"],
+      "difficulty": 1
+    },
+    {
+      "id": "q002",
+      "type": "judge",
+      "stem": "地球是太阳系中距离太阳最近的行星。",
+      "answer": false,
+      "explanation": "距离太阳最近的是水星。",
+      "chapter": "天文",
+      "tags": ["太阳系"],
+      "difficulty": 1
+    }
+  ]
+}
