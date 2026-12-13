@@ -238,12 +238,12 @@ powershell -ExecutionPolicy Bypass -File tools/build-apk.ps1
 - 无账号与云同步；PWA 需要 HTTPS 才能安装到手机桌面。
 - 未内置模拟考试（计时 / 组卷 / 交卷统计），可作为下一个功能。
 - 可以继续接：大模型自动出题与解析、OCR 导入、Word / Excel 直接导入、班级 / 家长报告、Filesystem 自动备份。
+
+## 题库内容版权
+
+- 题库示例、QBF 规范文档如单独分发，建议另标来源与许可；不要默认把第三方教材/试卷内容纳入 MIT。
 - 题库版权请自行确认；分发时在 `meta.license` / `meta.source` 注明来源。
 
 ## License
 
-代码以 **MIT License** 开源，版权声明为 `Copyright (c) 2026 QRH contributors`，详见 [LICENSE](LICENSE)。
-
-- 允许复制、修改、分发、商用和闭源衍生，保留版权与许可声明即可。
-- 题库示例、QBF 规范文档如单独分发，建议另标来源与许可；不要默认把第三方教材/试卷内容纳入 MIT。
-- 如果你希望版权行使用自己的名字或 GitHub ID，改 `LICENSE` 第一段即可。
+本仓库代码以 **MIT License** 开源，版权声明为 `Copyright (c) 2026 QRH contributors`，完整法律文本见 [LICENSE](LICENSE)。MIT 只覆盖本仓库代码；第三方题库内容不在 MIT 范围内。
