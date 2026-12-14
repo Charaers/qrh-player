@@ -6,7 +6,7 @@
 
 **在线试用**：<https://charaers.github.io/qrh-player/> · [GitHub Releases](https://github.com/Charaers/qrh-player/releases)
 
-> 当前主站为 **3.0 稳定版**。3.1 Beta 与更早版本单独放在文末「历史版本与 Beta」。
+> 当前主站为 **3.0 稳定版**。**3.1 Beta 为 pre-release**，与更早版本一起单独提供，但不会作为 latest 稳定版。
 
 **QRH（Quick Review Helper）是一个可导入自定义题库的本地刷题工具。** 把 QBF / JSON / CSV 题库拖进来，就能按章节、题型、知识点练习，自动整理错题、安排复习并统计掌握度；支持浏览器、离线 PWA 和 Android APK，数据只保存在本机。
 
@@ -31,6 +31,7 @@ QRH 同时提供 **QBF 2.1（Question Bank Format）** 开放题库标准：题�
 | 浏览器 / 单文件 | 双击 `index.html`，或 `dist/*-单文件版.html` | ✅ |
 | PWA | 部署到 HTTPS 静态托管 → 手机「添加到主屏幕」 | ✅ |
 | Android APK | 直接安装 [`dist/QRH-3.0.apk`](dist/QRH-3.0.apk)（最新稳定版，含 QBF 2.1 媒体、设置页、中英文） | ✅ 稳定 |
+| 3.1 Beta | [v3.1-beta Release](https://github.com/Charaers/qrh-player/releases/tag/v3.1-beta)（pre-release，含高级智能） | 🧪 Pre-release |
 | iOS IPA | 需要 macOS + Xcode + Apple 签名 | ⛔ 暂无，见 [mobile/README.md](mobile/README.md) |
 
 APK 是 **debug 签名**，可直接侧载自用；重新构建：
@@ -92,7 +93,7 @@ API Key 只保存在本机，可选记住；不会写进备份。完整配置、
 
 ## 高级智能（Beta）
 
-高级智能只出现在 **3.1 Beta** 的设置页；3.0 稳定版不包含，默认关闭。
+高级智能只出现在 **3.1 Beta 的 pre-release** 中；3.0 稳定版不包含，默认关闭。
 
 - **总开关默认关闭**：关闭时不会发送任何数据、不会调用 API，练习判题、错题本、掌握度、智能组题与 3.0 一致
 - **明确授权页**：开启前必须阅读数据范围、第三方 API、费用和版权提示，并勾选同意
@@ -281,12 +282,11 @@ powershell -ExecutionPolicy Bypass -File tools/build-apk.ps1
 - 仓库内的示例题库仅用于功能演示，题目内容版权归各自来源所有。
 - 使用或再分发第三方题库时，请遵守原内容的授权，并在 QBF 的 `meta.source` / `meta.license` 中注明来源。
 
-## 历史版本与 Beta
+## 历史版本
 
 <details>
-<summary>展开查看 3.1 Beta、2.9 / 2.8 旧版和旧 QBF 协议</summary>
+<summary>展开查看 2.9 / 2.8 旧版和旧 QBF 协议</summary>
 
-- [3.1 Beta](https://github.com/Charaers/qrh-player/releases/tag/v3.1-beta)：包含高级智能，供测试
 - [2.8.0](https://github.com/Charaers/qrh-player/releases/tag/v2.8.0)：旧稳定版
 - [2.9.0 Beta](https://github.com/Charaers/qrh-player/releases/tag/v2.9.0-beta)：高级智能早期测试版
 - 旧题库协议：[QBF 2.0](standard/QBF-2.0.md)、[QBF 1.1](standard/QBF-1.1.md)、[QBF 1.0](standard/QBF-1.0.md)

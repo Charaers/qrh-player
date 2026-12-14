@@ -6,7 +6,7 @@
 
 **Live demo**: <https://charaers.github.io/qrh-player/> · [GitHub Releases](https://github.com/Charaers/qrh-player/releases)
 
-> The main site is **3.0 stable**. 3.1 Beta and older versions are kept in the compact Legacy versions section.
+> The main site is **3.0 stable**. **3.1 Beta is a pre-release**, available separately and never marked as the latest stable.
 
 **QRH is a local-first practice player for custom question banks.** Import a QBF / JSON / CSV bank and practice by chapter, type or topic; QRH tracks wrong answers, schedules review and shows mastery. It runs in the browser, as an offline PWA, and as an Android APK. Data stays on your device.
 
@@ -31,6 +31,7 @@ QRH also publishes **QBF 2.1 (Question Bank Format)**, an open bank format that 
 | Browser / single file | Open `index.html`, or a file in `dist/` | ✅ |
 | PWA | Host on HTTPS → Add to Home Screen | ✅ |
 | Android APK | Install [`dist/QRH-3.0.apk`](dist/QRH-3.0.apk) (latest stable; QBF 2.1 media, settings, bilingual) | ✅ Stable |
+| 3.1 Beta | [v3.1-beta Release](https://github.com/Charaers/qrh-player/releases/tag/v3.1-beta) (pre-release; Advanced Intelligence) | 🧪 Pre-release |
 | iOS IPA | Requires macOS + Xcode + Apple signing | ⛔ Not included; see [mobile/README.md](mobile/README.md) |
 
 The APK uses a **debug signature** and can be sideloaded for personal use. Rebuild with:
@@ -94,7 +95,7 @@ Use the **⚙ Settings** button in the top bar:
 
 ## Advanced Intelligence (Beta)
 
-**Advanced Intelligence Beta** lives in the Settings page and is available only in 3.1 Beta; 3.0 stable does not include it. It is off by default.
+**Advanced Intelligence Beta** lives in the Settings page and is available only in the 3.1 Beta pre-release; 3.0 stable does not include it. It is off by default.
 
 - **Master switch off by default**: no data is sent, no API call is made, and grading, the wrong book, mastery, smart selection and the 3.0 workflow are unchanged
 - **Explicit consent page**: data scope, third-party API, cost and copyright notice must be read and accepted before enabling
@@ -270,12 +271,11 @@ powershell -ExecutionPolicy Bypass -File tools/build-apk.ps1
 - Sample banks are for demonstration only; their content remains with the original authors.
 - When redistributing third-party banks, follow the original license and record it in QBF `meta.source` / `meta.license`.
 
-## Legacy versions and Beta
+## Legacy versions
 
 <details>
-<summary>Show 3.1 Beta, 2.9 / 2.8 and legacy QBF specifications</summary>
+<summary>Show 2.9 / 2.8 and legacy QBF specifications</summary>
 
-- [3.1 Beta](https://github.com/Charaers/qrh-player/releases/tag/v3.1-beta): includes Advanced Intelligence for testing
 - [2.8.0](https://github.com/Charaers/qrh-player/releases/tag/v2.8.0): previous stable
 - [2.9.0 Beta](https://github.com/Charaers/qrh-player/releases/tag/v2.9.0-beta): early Advanced Intelligence beta
 - Legacy protocols: [QBF 2.0](standard/QBF-2.0.md), [QBF 1.1](standard/QBF-1.1.md), [QBF 1.0](standard/QBF-1.0.md)
