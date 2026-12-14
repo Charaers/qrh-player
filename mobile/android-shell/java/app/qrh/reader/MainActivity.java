@@ -32,11 +32,12 @@ public class MainActivity extends Activity {
         settings.setUseWideViewPort(true);
         settings.setLoadWithOverviewMode(true);
         settings.setSupportZoom(false);
+        settings.setMixedContentMode(WebSettings.MIXED_CONTENT_ALWAYS_ALLOW);
 
         fileChooserClient = new FileChooserClient(this);
         webView.setWebViewClient(new WebViewClient());
         webView.setWebChromeClient(fileChooserClient);
-        webView.addJavascriptInterface(new WebBridge(this), "QRHAndroid");
+        webView.addJavascriptInterface(new WebBridge(this, webView), "QRHAndroid");
 
         webView.loadUrl("file:///android_asset/index.html");
         setContentView(webView);

@@ -8576,6 +8576,81 @@ window.DEMO_BANKS = [
   var IS_BETA = APP_CHANNEL !== "stable";
   var APP_VERSION = IS_BETA ? "3.1.0-beta" : "3.0";
 
+  var nativeRequestSeq = 0;
+  var nativePending = {};
+  window.QRHAndroidHttp = window.QRHAndroidHttp || {
+    resolve: function (id, status, body, headersJson, error) {
+      var pending = nativePending[id];
+      if (!pending) return;
+      delete nativePending[id];
+      if (error) {
+        pending.reject(new Error(error));
+        return;
+      }
+      var headers = {};
+      try {
+        headers = JSON.parse(headersJson || "{}");
+      } catch (ignored) {
+        headers = {};
+      }
+      pending.resolve({
+        status: Number(status) || 0,
+        body: String(body || ""),
+        headers: headers
+      });
+    },
+    request: function (url, method, headers, body) {
+      return new Promise(function (resolve, reject) {
+        if (!window.QRHAndroid || typeof window.QRHAndroid.httpRequest !== "function") {
+          reject(new Error("原生网络桥不可用"));
+          return;
+        }
+        var id = "r" + Date.now() + "_" + (++nativeRequestSeq);
+        nativePending[id] = { resolve: resolve, reject: reject };
+        try {
+          window.QRHAndroid.httpRequest(id, url, method, JSON.stringify(headers || {}), body === undefined ? null : body);
+        } catch (error) {
+          delete nativePending[id];
+          reject(error);
+        }
+      });
+    }
+  };
+
+  function nativeFetch(url, options) {
+    if (!window.QRHAndroid || typeof window.QRHAndroid.httpRequest !== "function") return null;
+    var opts = options || {};
+    var headers = {};
+    Object.keys(opts.headers || {}).forEach(function (key) {
+      headers[key] = opts.headers[key];
+    });
+    return window.QRHAndroidHttp.request(
+      url,
+      opts.method || "GET",
+      headers,
+      opts.body === undefined || opts.body === null ? null : String(opts.body)
+    ).then(function (result) {
+      return {
+        ok: result.status >= 200 && result.status < 300,
+        status: result.status,
+        headers: {
+          get: function (name) {
+            var value = result.headers[String(name || "").toLowerCase()];
+            return value === undefined ? null : String(value);
+          }
+        },
+        text: function () {
+          return Promise.resolve(result.body || "");
+        }
+      };
+    });
+  }
+
+  function httpFetch(url, options) {
+    var native = nativeFetch(url, options);
+    return native || fetch(url, options);
+  }
+
   /** DeepSeek 支持 ?q= 预填；这里放一段足够模型理解任务的短指令 */
   var DEEPSEEK_PROMPT =
     "请先阅读我上传的《题库规则一键包.md》，严格按其中 QBF 2.1 规则工作。" +
@@ -11581,7 +11656,7 @@ window.DEMO_BANKS = [
       }
     }
 
-    return fetch(parsed.href, {
+    return httpFetch(parsed.href, {
       method: "GET",
       credentials: "omit",
       cache: "no-store",
@@ -12970,7 +13045,7 @@ window.DEMO_BANKS = [
         }, 180000)
       : null;
 
-    return fetch(endpoint, {
+    return httpFetch(endpoint, {
       method: "POST",
       headers: headers,
       body: JSON.stringify({

@@ -171,3 +171,8 @@ npx cap sync
 - `@capacitor/filesystem` + `@capacitor/share`：把题库/备份保存到系统文件并在 App 间分享。
 - `@capacitor/app`：处理 Android 返回键、深链打开 `.qbf.json`。
 - 把预置题库替换为「题库市场」：远程拉取 QBF，本地缓存。
+
+
+## API 网络
+
+Android 版使用原生 HTTP 桥调用用户在设置中配置的 API，避开 WebView CORS；Manifest 已声明 INTERNET 权限并允许 http/https。APK 内不包含任何 API Key。

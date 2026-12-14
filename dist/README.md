@@ -11,8 +11,8 @@
 | `QRH-3.0-计算机网络-单文件版.html` | 3.0 + 27 道计算机网络题 |
 | `题库规则一键包.md` | QBF 2.1 规则包（约 32 KB） |
 
-- 稳定版 APK：651,813 字节，versionCode 23，versionName `3.0`
-- SHA-256：`D4A88B72E6C0106C6BB4A97591B280039CF9E3C96D0C02C5006643F848BC7CF6`
+- 稳定版 APK：655,909 字节，versionCode 23，versionName `3.0`
+- SHA-256：`C50E76CCFF65D0C0C0CCE303178FA241074AFE144582A7FBE71BB99BA3B4A905`
 - 页脚：`QRH 3.0 · Android / 单文件版 / PWA / Web`
 - 3.0 不包含高级智能
 
@@ -20,8 +20,8 @@
 
 只作为 pre-release 提供，不会被标记为 latest stable。
 
-- `QRH-3.1-beta.apk`：651,813 字节，versionCode 24，含高级智能
-- SHA-256：`18044BBF20FE0EADE67E367E9C96BF795915660644638A0BB68B4287BCCCF7D0`
+- `QRH-3.1-beta.apk`：655,909 字节，versionCode 24，含高级智能
+- SHA-256：`9DED0FDF132A058DF9D30933B1D0D339431472153202B4CFE3F3C806CF202743`
 - `QRH-3.1-beta-PWA.zip`、`pwa/`、`QRH-3.1-beta-*.html`：3.1 Beta 资源
 
 ## 历史版本

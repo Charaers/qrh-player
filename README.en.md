@@ -56,6 +56,8 @@ The deployable PWA is in `dist/pwa/` (3.1 Beta); the zip is [`dist/QRH-3.1-beta-
 
 ## AI-generated banks (DeepSeek / any OpenAI-compatible API)
 
+On Android, QRH uses a native HTTP bridge for the configured API, avoiding WebView CORS; both https and http are supported (only use cleartext http on a trusted network).
+
 Open **Import bank** and use the AI section:
 
 - **Download the QBF kit**: [题库规则一键包.md](题库规则一键包.md) (one file; upload it to a model)

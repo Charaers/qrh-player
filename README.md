@@ -56,6 +56,8 @@ PWA 资源已生成在 `dist/pwa/`（3.1 Beta），压缩包为 [`dist/QRH-3.1-b
 
 ## AI 生成题库（DeepSeek / 任意 OpenAI 兼容 API）
 
+Android 版会通过原生 HTTP 桥调用你配置的 API，避开 WebView CORS；支持 https 和 http（http 明文需自行确认网络环境安全）。
+
 播放器「＋ 导入题库」底部新增 AI 区：
 
 - **下载题库规则一键包**：[题库规则一键包.md](题库规则一键包.md)（约 24 KB，单文件，直接上传给大模型）

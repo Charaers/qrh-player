@@ -1,30 +1,59 @@
 package app.qrh.reader;
 
-import android.app.Activity;
-import android.content.Intent;
-import android.net.Uri;
 import android.webkit.JavascriptInterface;
+import android.webkit.WebView;
 
 /**
- * 极小的 JS 桥：只允许用系统浏览器打开 https 链接。
- * 独立顶层类，避免 D8 对内部类 / 匿名类的兼容问题。
+ * Small top-level JS bridge: opens https links and starts native HTTP requests.
+ * Network work is kept in separate top-level classes to stay D8-friendly.
  */
 public class WebBridge {
-    private final Activity activity;
+    private final android.app.Activity activity;
+    private final WebView webView;
 
-    public WebBridge(Activity activity) {
+    public WebBridge(android.app.Activity activity, WebView webView) {
         this.activity = activity;
+        this.webView = webView;
     }
 
     @JavascriptInterface
     public void openUrl(String url) {
         if (url == null || !url.startsWith("https://")) return;
         try {
-            Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse(url));
-            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            android.content.Intent intent = new android.content.Intent(
+                    android.content.Intent.ACTION_VIEW,
+                    android.net.Uri.parse(url)
+            );
+            intent.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK);
             activity.startActivity(intent);
         } catch (Exception ignored) {
-            /* 设备没有可用浏览器时忽略 */
+            /* No browser or the link could not be opened. */
+        }
+    }
+
+    @JavascriptInterface
+    public void httpRequest(String requestId, String url, String method, String headersJson, String body) {
+        if (requestId == null || requestId.length() == 0) return;
+        new Thread(new HttpRequestTask(this, requestId, url, method, headersJson, body)).start();
+    }
+
+    void resolve(String requestId, int status, String body, String headersJson, String error) {
+        if (webView == null) return;
+        String script =
+                "window.QRHAndroidHttp&&window.QRHAndroidHttp.resolve(" +
+                        quote(requestId) + "," +
+                        status + "," +
+                        quote(body == null ? "" : body) + "," +
+                        quote(headersJson == null ? "{}" : headersJson) + "," +
+                        quote(error == null ? "" : error) + ");";
+        webView.post(new JsCallback(webView, script));
+    }
+
+    private static String quote(String value) {
+        try {
+            return org.json.JSONObject.quote(value == null ? "" : value);
+        } catch (Throwable error) {
+            return "\"\"";
         }
     }
 }
