@@ -26,7 +26,7 @@ QRH 同时提供 **QBF 1.0（Question Bank Format）** 开放题库标准：题�
 | --- | --- | --- |
 | 浏览器 / 单文件 | 双击 `index.html`，或 `dist/*-单文件版.html` | ✅ |
 | PWA | 部署到 HTTPS 静态托管 → 手机「添加到主屏幕」 | ✅ |
-| Android APK | 直接安装 [`dist/QRH-2.5.1.apk`](dist/QRH-2.5.1.apk)（593 KB，含 PDF/Word、LaTeX、自动题量） | ✅ 已在 Android 14 模拟器验证 |
+| Android APK | 直接安装 [`dist/QRH-2.5.2.apk`](dist/QRH-2.5.2.apk)（593 KB，含 PDF/Word、LaTeX、自动分批生成） | ✅ 已在 Android 14 模拟器验证 |
 | iOS IPA | 需要 macOS + Xcode + Apple 签名 | ⛔ 暂无，见 [mobile/README.md](mobile/README.md) |
 
 APK 是 **debug 签名**，可直接侧载自用；重新构建：

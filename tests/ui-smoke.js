@@ -122,6 +122,7 @@ function connect(ws) {
       { id: "q001", type: "judge", stem: "API 自动导入成功", answer: true }
     ]
   };
+  let aiRequests = 0;
   apiServer = http.createServer(function (req, res) {
     if (req.method === "OPTIONS") {
       res.writeHead(204, {
@@ -135,13 +136,14 @@ function connect(ws) {
     if (req.method === "POST" && req.url === "/v1/chat/completions") {
       req.resume();
       req.on("end", function () {
+        aiRequests += 1;
         const aiBank = {
           format: "qbf",
           version: "1.0",
           id: "bank.ai.generated",
           meta: { title: "AI 生成测试", subject: "测试", language: "zh-CN" },
           questions: [
-            { id: "q001", type: "judge", stem: "当 $x=1$ 时，$x^2$ 等于 1", answer: true }
+            { id: "q001", type: "judge", stem: "第 " + aiRequests + " 批：当 $x=1$ 时，$x^2$ 等于 1", answer: true }
           ]
         };
         res.writeHead(200, {
@@ -1157,11 +1159,13 @@ function connect(ws) {
         JSON.stringify("http://127.0.0.1:" + apiPort + "/v1") +
         ";var m=document.querySelector('#aiModel');m.value='mock-model';" +
         "var k=document.querySelector('#aiKey');k.value='test-key';" +
-        "var s=document.querySelector('#aiSource');s.value='资料共 3 题：\\n1. 甲\\n2. 乙\\n3. 丙';s.dispatchEvent(new Event('input',{bubbles:true}));})()"
+        "var s=document.querySelector('#aiSource');s.value='资料共 61 题';s.dispatchEvent(new Event('input',{bubbles:true}));})()"
     );
     check(
-      "AI 自动检测题量",
-      (await evaluate("document.querySelector('#aiStatus').textContent")).indexOf("3 题") >= 0
+      "题量选择已移除",
+      (await evaluate(
+        "!document.querySelector('#aiCount') && !document.querySelector('#aiAutoCount') && !document.querySelector('.ai-count')"
+      )) === true
     );
     await screenshot("ai-dialog");
     await click('[data-act="ai-generate"]');
@@ -1172,6 +1176,13 @@ function connect(ws) {
     check(
       "AI API 生成并自动导入",
       (await evaluate("document.querySelector('.hero h1').textContent")).indexOf("AI 生成测试") >= 0
+    );
+    check("超过 50 题自动分批", aiRequests === 4, "requests=" + aiRequests);
+    check(
+      "分批结果全部合并",
+      (await evaluate(
+        "(function(){var s=JSON.parse(localStorage.getItem('qrh.state.v1'));var b=s.banks[s.activeId];return b.questions.length;})()"
+      )) === 4
     );
     check("AI 生成后关闭弹窗", (await evaluate('document.querySelector("#dlgAi").open')) === false);
     check(

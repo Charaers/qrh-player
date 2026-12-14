@@ -2410,12 +2410,6 @@ kbd {
   flex-wrap: wrap;
 }
 
-.ai-auto-note {
-  color: var(--text-3);
-  font-size: 12px;
-  font-weight: 600;
-}
-
 .ai-status {
   min-height: 20px;
   margin: 8px 0 0;
