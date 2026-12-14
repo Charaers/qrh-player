@@ -37,7 +37,7 @@
             <button class="btn btn-sm btn-ghost" type="button" data-act="install-app" id="installBtn" hidden>安装 App</button>
             <button class="btn btn-sm" type="button" data-act="import-open"><span>＋ 导入<span class="btn-long">题库</span></span></button>
             <button class="btn btn-sm btn-ghost" type="button" data-act="help" data-topic="home">? <span class="btn-long">教程</span></button>
-            <button class="btn btn-sm btn-ghost settings-btn" type="button" data-act="settings-open" aria-label="设置" title="设置">⚙<span class="btn-long"> 设置</span></button>
+            <button class="btn btn-sm btn-ghost settings-btn" type="button" data-act="settings-open" aria-label="设置" title="设置"><span aria-hidden="true">⚙</span> <span class="settings-label">设置</span></button>
           </div>
         </div>
       </div>
@@ -121,7 +121,7 @@
           <button class="btn btn-ghost btn-sm" type="button" data-act="format-help">查看格式说明</button>
         </div>
         <p class="hint" style="margin-top: 12px">
-          推荐 QBF 1.1 标准（大模型可直接生成）；旧版 JSON / CSV 仍然兼容。同名题库会合并更新，题目 ID 不变的练习记录会保留。也可以把文件拖到页面任意位置。
+          推荐 QBF 2.0 标准（大模型可直接生成）；旧版 JSON / CSV 仍然兼容。同名题库会合并更新，题目 ID 不变的练习记录会保留。也可以把文件拖到页面任意位置。
         </p>
       </div>
     </dialog>
@@ -133,10 +133,10 @@
         <button class="icon-btn" type="button" data-act="close-help" aria-label="关闭">✕</button>
       </div>
       <div class="dialog-body prose">
-        <h3>QBF 1.1（推荐标准，可被大模型生成）</h3>
+        <h3>QBF 2.0（推荐标准，可被大模型生成）</h3>
         <p>
-          题库与播放器解耦：任何符合 QBF 1.1 的 JSON 都能直接导入。完整规范见
-          <code>standard/QBF-1.1.md</code>，大模型提示词见 <code>standard/llm-prompt.md</code>。
+          题库与播放器解耦：任何符合 QBF 2.0 的 JSON 都能直接导入。完整规范见
+          <code>standard/QBF-2.0.md</code>，大模型提示词见 <code>standard/llm-prompt.md</code>。
         </p>
         <pre><code>{
   "format": "qbf",
@@ -214,7 +214,7 @@
       </div>
       <div class="dialog-body">
         <p class="hint">
-          上传资料或粘贴文本，QRH 会调用你配置的 OpenAI 兼容接口，让模型按 QBF 1.1 生成题库；校验通过后直接导入。
+          上传资料或粘贴文本，QRH 会调用你配置的 OpenAI 兼容接口，让模型按 QBF 2.0 生成题库；校验通过后直接导入。
         </p>
         <div class="ai-form">
           <label class="form-field">
@@ -348,7 +348,9 @@
           <button type="button" data-act="md-insert" data-before="$" data-after="$" title="行内公式">∑</button>
           <button type="button" data-act="md-insert" data-before="&#10;- " data-after="" title="列表">• 列表</button>
           <button type="button" data-act="md-insert" data-before="![图片说明](" data-after=")" title="插入图片">🖼</button>
-          <em>支持 Markdown + LaTeX</em>
+          <button type="button" data-act="md-insert" data-before="{{audio:" data-after="|音频标题}}" title="插入音频">🎧</button>
+          <button type="button" data-act="md-insert" data-before="{{video:" data-after="|视频标题}}" title="插入视频">🎬</button>
+          <em>支持 Markdown + LaTeX + 音视频</em>
         </div>
         <div class="form-grid">
           <label class="form-field"><span>单张配图 URL</span><input id="editImage" type="url" placeholder="https://... 或 data:image/..." /></label>
@@ -547,7 +549,7 @@
         <h3 class="settings-heading">关于</h3>
         <div class="settings-about">
           <p><b id="settingsVersion">QRH</b></p>
-          <p class="hint">题库标准 QBF 1.1 · 本地优先 · MIT License</p>
+          <p class="hint">题库标准 QBF 2.0 · 本地优先 · MIT License</p>
           <div class="settings-actions">
             <button class="btn btn-ghost btn-sm" type="button" data-act="format-help">题库格式说明</button>
             <button class="btn btn-ghost btn-sm" type="button" data-act="help" data-topic="home">使用教程</button>

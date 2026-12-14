@@ -13,12 +13,12 @@
 | `QRH-3.1-beta-计算机网络-单文件版.html` | 3.1 Beta + 27 道计算机网络题 |
 | `QRH-3.0-单文件版.html` | 3.0 稳定版单文件（无内置题库） |
 | `QRH-3.0-计算机网络-单文件版.html` | 3.0 稳定版 + 27 道计算机网络题 |
-| `题库规则一键包.md` | QBF 1.1 规则包（约 30 KB） |
+| `题库规则一键包.md` | QBF 2.0 规则包（约 32 KB） |
 
 ## Android APK
 
-- Beta：`QRH-3.1-beta.apk`（643,621 字节，versionCode 24，versionName `3.1.0-beta`，SHA-256 `4C6A1AA3EC302057BFF364F2BEDFC6D715CE5092181CD3DD0C8E4246EE7C3F2E`）
-- 稳定：`QRH-3.0.apk`（643,621 字节，versionCode 23，versionName `3.0`，SHA-256 `0D9B0B22E7A92B592A6304481BE94F9D315328290116FA1E05963BE47C323C21`）
+- Beta：`QRH-3.1-beta.apk`（643,621 字节，versionCode 24，versionName `3.1.0-beta`，SHA-256 `08FDD02CC65C2643FEF59CD71B5BD78110EA2EF6B9CE7FA5570735EC7E73B205`）
+- 稳定：`QRH-3.0.apk`（643,621 字节，versionCode 23，versionName `3.0`，SHA-256 `22B480BD011D87D8549756E22C7107B85CD29CF8DE046081717F8DE0596BF896`）
 - 回退：`QRH-2.8.0.apk`（627,237 字节）
 - 安装：`adb install -r QRH-3.1-beta.apk`，或把 APK 传到手机手动安装。
 - 这是 **debug 签名**，用于自用 / 测试；上架 Google Play 需要用自己的 release keystore 重新签名并构建 AAB。

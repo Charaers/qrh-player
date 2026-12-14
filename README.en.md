@@ -10,7 +10,7 @@
 
 **QRH is a local-first practice player for custom question banks.** Import a QBF / JSON / CSV bank and practice by chapter, type or topic; QRH tracks wrong answers, schedules review and shows mastery. It runs in the browser, as an offline PWA, and as an Android APK. Data stays on your device.
 
-QRH also publishes **QBF 1.1 (Question Bank Format)**, an open bank format that models, scripts and authors can generate. The player only imports, grades, schedules and reports; you can switch players, generators or devices without rewriting the bank.
+QRH also publishes **QBF 2.0 (Question Bank Format)**, an open bank format that models, scripts and authors can generate. The player only imports, grades, schedules and reports; you can switch players, generators or devices without rewriting the bank.
 
 ![Home](_preview/home.png)
 
@@ -47,7 +47,7 @@ Requires JDK 17/21 and Android SDK (`platforms;android-34`, `build-tools;34.0.0`
 
 ## PWA
 
-The deployable PWA is in `dist/pwa/`; the zip is [`dist/QRH-3.1-beta-PWA.zip`](dist/QRH-3.1-beta-PWA.zip) (approx. 646 KB, includes PDF.js / KaTeX):
+The deployable PWA is in `dist/pwa/`; the zip is [`dist/QRH-3.1-beta-PWA.zip`](dist/QRH-3.1-beta-PWA.zip) (approx. 648 KB, includes PDF.js / KaTeX):
 
 - **Deploy**: upload `dist/pwa` to any HTTPS static host (Netlify Drop, GitHub Pages, Vercel, Cloudflare Pages).
 - **Preview locally**: `node tools/serve.js 8080 --dir dist/pwa` (Service Workers only work on `localhost`, not LAN HTTP).
@@ -68,7 +68,7 @@ The API key is optional to remember and is stored only in the local browser; it 
 
 The kit makes “JSON only” the highest-priority rule: no preamble, no code fences, no headings, lists, tables, multiple JSON documents, comments, ellipses or placeholders. It repeats “first character `{`, last character `}`” at the end. The importer can also extract JSON from surrounding text or code fences.
 
-Kit contents: QBF 1.1 fields, five question types, grading rules, IDs/tags/important conventions, material rules, a self-check list, a complete example and a machine-readable schema.
+Kit contents: QBF 2.0 fields, five question types, grading rules, IDs/tags/important conventions, material rules, a self-check list, a complete example and a machine-readable schema.
 
 Source: [standard/llm-kit.md](standard/llm-kit.md); generator: `node tools/build-llm-kit.js`.
 
@@ -92,7 +92,7 @@ Use the **⚙ Settings** button in the top bar:
 - Practice timer
 - Advanced Intelligence (3.1 Beta only)
 - Backup / restore / reset progress
-- Version, QBF 1.1 standard and format help
+- Version, QBF 2.0 standard and format help
 
 ## Advanced Intelligence (Beta)
 
@@ -123,7 +123,7 @@ node tools/qbf-api-server.js --port 8787 --data ./data/banks --token my-secret
 
 It exposes `POST /api/banks` and returns an `importUrl` for QRH. See [standard/api.md](standard/api.md) for CORS, tokens and automation.
 
-## QBF 1.1
+## QBF 2.0
 
 QBF = **Q**uestion **B**ank **F**ormat, designed for player/bank separation and reliable model generation:
 
@@ -134,7 +134,7 @@ QBF = **Q**uestion **B**ank **F**ormat, designed for player/bank separation and 
 - Sub-banks grouped by `chapter`, or merged with `meta.groups` as `{title, chapters}`; the player supports multi-select
 - Strict validation with error codes (`QBF001`…), JSON paths, and machine-readable schema
 - Multi-blank fill: `blanks` array plus `{{1}}` / `{{2}}` placeholders in the stem
-- Figures: `images` (up to 9 with `alt` / `caption`) and legacy `image`; Markdown images in text fields
+- Figures and media: `images` (up to 9 with `alt` / `caption`), legacy `image`, Markdown images, and inline `{{image|audio|video:URL|title}}` directives that freely mix with text and formulas
 - Text fields support safe Markdown and LaTeX; unknown fields are warnings; 1.x stays backward compatible
 - Fill supports multiple blanks through `blanks`, with `{{1}}`, `{{2}}` placeholders in the stem
 
@@ -143,7 +143,7 @@ Minimal example:
 ```json
 {
   "format": "qbf",
-  "version": "1.1",
+  "version": "2.0",
   "id": "bank.demo.minimal",
   "meta": { "title": "Minimal bank" },
   "questions": [
@@ -160,8 +160,8 @@ Minimal example:
 
 | Resource | Location |
 | --- | --- |
-| Specification | [standard/QBF-1.1.md](standard/QBF-1.1.md) |
-| JSON Schema | [standard/qbf-1.1.schema.json](standard/qbf-1.1.schema.json) |
+| Specification | [standard/QBF-2.0.md](standard/QBF-2.0.md) |
+| JSON Schema | [standard/qbf-2.0.schema.json](standard/qbf-2.0.schema.json) |
 | LLM prompt | [standard/llm-prompt.md](standard/llm-prompt.md) |
 | Examples | [standard/examples/](standard/examples/) |
 
@@ -194,14 +194,14 @@ node tools/qbf-cli.js convert bank.qbf.json --to legacy -o legacy.json
 - **Mastery**: new → weak / learning → familiar (≥2 correct, ≥70%) → mastered (≥4 correct, 3 in a row, ≥80%, not in wrong book); wrong answers drop back to weak
 - **Three-level tags**: type (automatic) → topic (`chapter` + `tags`) → important (`important`)
 - **Sub-banks**: automatic by chapter or custom via `meta.groups`; multi-select sub-banks and chapters
-- **Import**: QBF 1.1, legacy JSON, CSV / TSV (Excel paste), drag and drop, multiple files, API / URL; UTF-8 and GBK
+- **Import**: QBF 2.0, legacy JSON, CSV / TSV (Excel paste), drag and drop, multiple files, API / URL; UTF-8 and GBK
 - **AI generation**: QBF kit, DeepSeek shortcut, or any OpenAI-compatible API; txt / md / csv / json / PDF / Word input; auto count, batched generation, validation, repair and import
 - **Seven modes**: smart, in order, random, wrong answers, due today, bookmarks, new only; chapter / topic / mastery filters and per-round count
 - **Review schedule**: 1 day → 3 days → ease-based intervals (simplified SM-2); wrong answers return the same day and enter the wrong book; two correct in a row removes them
 - **Stats**: accuracy overall and by chapter, weak topics, mastery breakdown, daily practice, streak
-- **Export**: QBF 1.1, full backup and restore
+- **Export**: QBF 2.0, full backup and restore
 - **UI**: responsive desktop/mobile, dark mode, keyboard shortcuts (`A–D` / `1–9`, `Enter`, `←` `→`, `S`)
-- **Figure questions**: QBF 1.1 `images` (up to 9, `alt` / `caption`), legacy `image`, and Markdown images in stems / options / explanations; the player renders captions and the editor supports single/multiple figures
+- **Figure and media questions**: QBF 2.0 `images` (up to 9, `alt` / `caption`), legacy `image`, Markdown images, and inline `{{audio:URL|title}}` / `{{video:URL|title}}` media in stems / options / explanations; the player includes audio/video controls and captions, and the editor supports figures
 - **Rich text**: safe Markdown in stems, options, answers, explanations and notes; raw HTML is forbidden
 - **LaTeX**: `$...$`, `$$...$$`, `\(...\)`, `\[...\]` rendered locally with KaTeX
 - **Language switch**: switch in Settings; the choice is saved. Bank content stays in its original language
@@ -215,7 +215,7 @@ qrh/
 ├─ index.html                  # Player entry
 ├─ styles.css                  # Light / dark / responsive styles
 ├─ core.js                     # Parsing, grading, scheduling, mastery, selection, stats
-├─ qbf.js                      # QBF 1.1 reference validator / converter / exporter
+├─ qbf.js                      # QBF 2.0 reference validator / converter / exporter
 ├─ llm-kit.js                  # Inlined QBF kit (generated)
 ├─ 题库规则一键包.md             # Uploadable QBF kit
 ├─ app.js                      # UI logic

@@ -1,0 +1,608 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:qbf:2.0:schema",
+  "title": "QBF 2.0 Question Bank",
+  "description": "Question Bank Format 2.0. Adds free inline media directives (image/audio/video) in all text fields while keeping QBF 1.x compatibility. Specification: standard/QBF-2.0.md.",
+  "type": "object",
+  "required": [
+    "format",
+    "version",
+    "id",
+    "meta",
+    "questions"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "format": {
+      "const": "qbf",
+      "description": "固定为 qbf"
+    },
+    "version": {
+      "type": "string",
+      "pattern": "^2\\.0$",
+      "description": "Format version 2.0"
+    },
+    "id": {
+      "$ref": "#/$defs/bankId"
+    },
+    "meta": {
+      "$ref": "#/$defs/meta"
+    },
+    "questions": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 5000,
+      "items": {
+        "oneOf": [
+          {
+            "$ref": "#/$defs/singleQuestion"
+          },
+          {
+            "$ref": "#/$defs/multipleQuestion"
+          },
+          {
+            "$ref": "#/$defs/judgeQuestion"
+          },
+          {
+            "$ref": "#/$defs/fillQuestion"
+          },
+          {
+            "$ref": "#/$defs/shortQuestion"
+          }
+        ]
+      }
+    },
+    "extensions": {
+      "type": "object",
+      "description": "厂商扩展数据，播放器可忽略",
+      "additionalProperties": true
+    },
+    "$schema": {
+      "type": "string"
+    }
+  },
+  "$defs": {
+    "bankId": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{2,63}$",
+      "description": "题库唯一 ID，建议反域名式，如 bank.grade8.math.ch01"
+    },
+    "questionId": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,63}$",
+      "description": "题目 ID，题库内唯一，建议 q001 顺序编号"
+    },
+    "tagList": {
+      "type": "array",
+      "maxItems": 20,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 32
+      }
+    },
+    "options": {
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 10,
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 500
+      },
+      "description": "选项文本，隐式编号 A–J"
+    },
+    "stem": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 5000
+    },
+    "explanation": {
+      "type": "string",
+      "maxLength": 5000
+    },
+    "chapter": {
+      "type": "string",
+      "maxLength": 80
+    },
+    "difficulty": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 5
+    },
+    "points": {
+      "type": "number",
+      "exclusiveMinimum": 0,
+      "maximum": 100
+    },
+    "source": {
+      "type": "string",
+      "maxLength": 500
+    },
+    "image": {
+      "type": "string",
+      "maxLength": 2048,
+      "description": "https/http/data:image 或相对路径"
+    },
+    "imageAlt": {
+      "type": "string",
+      "maxLength": 200
+    },
+    "meta": {
+      "type": "object",
+      "required": [
+        "title"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "subject": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "language": {
+          "type": "string",
+          "pattern": "^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})*$"
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "author": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "license": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "version": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "level": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "source": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date"
+        },
+        "tags": {
+          "$ref": "#/$defs/tagList"
+        },
+        "groups": {
+          "type": "array",
+          "maxItems": 50,
+          "description": "可选的子题库分组；不写则按 chapter 自动分组",
+          "items": {
+            "type": "object",
+            "required": [
+              "title",
+              "chapters"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "title": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 80
+              },
+              "chapters": {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 50,
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 80
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "singleQuestion": {
+      "type": "object",
+      "required": [
+        "id",
+        "type",
+        "stem",
+        "options",
+        "answer"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/questionId"
+        },
+        "type": {
+          "const": "single"
+        },
+        "stem": {
+          "$ref": "#/$defs/stem",
+          "description": "Text, Markdown, LaTeX and inline media directives: {{image:URL|alt}}, {{audio:URL|title}}, {{video:URL|title}}. Media can be freely mixed with text."
+        },
+        "options": {
+          "$ref": "#/$defs/options",
+          "description": "Option strings may contain Markdown, LaTeX and inline media directives."
+        },
+        "answer": {
+          "type": "string",
+          "pattern": "^[A-J]$"
+        },
+        "explanation": {
+          "$ref": "#/$defs/explanation",
+          "description": "Text, Markdown, LaTeX and inline media directives."
+        },
+        "chapter": {
+          "$ref": "#/$defs/chapter"
+        },
+        "tags": {
+          "$ref": "#/$defs/tagList"
+        },
+        "difficulty": {
+          "$ref": "#/$defs/difficulty"
+        },
+        "important": {
+          "type": "boolean",
+          "description": "重点题标记，默认 false；播放器仅在 true 时显示"
+        },
+        "points": {
+          "$ref": "#/$defs/points"
+        },
+        "source": {
+          "$ref": "#/$defs/source"
+        },
+        "image": {
+          "$ref": "#/$defs/image"
+        },
+        "imageAlt": {
+          "$ref": "#/$defs/imageAlt"
+        },
+        "images": {
+          "$ref": "#/$defs/images"
+        }
+      }
+    },
+    "multipleQuestion": {
+      "type": "object",
+      "required": [
+        "id",
+        "type",
+        "stem",
+        "options",
+        "answer"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/questionId"
+        },
+        "type": {
+          "const": "multiple"
+        },
+        "stem": {
+          "$ref": "#/$defs/stem",
+          "description": "Text, Markdown, LaTeX and inline media directives: {{image:URL|alt}}, {{audio:URL|title}}, {{video:URL|title}}. Media can be freely mixed with text."
+        },
+        "options": {
+          "$ref": "#/$defs/options",
+          "description": "Option strings may contain Markdown, LaTeX and inline media directives."
+        },
+        "answer": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 10,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^[A-J]$"
+          }
+        },
+        "explanation": {
+          "$ref": "#/$defs/explanation",
+          "description": "Text, Markdown, LaTeX and inline media directives."
+        },
+        "chapter": {
+          "$ref": "#/$defs/chapter"
+        },
+        "tags": {
+          "$ref": "#/$defs/tagList"
+        },
+        "difficulty": {
+          "$ref": "#/$defs/difficulty"
+        },
+        "important": {
+          "type": "boolean",
+          "description": "重点题标记，默认 false；播放器仅在 true 时显示"
+        },
+        "points": {
+          "$ref": "#/$defs/points"
+        },
+        "source": {
+          "$ref": "#/$defs/source"
+        },
+        "image": {
+          "$ref": "#/$defs/image"
+        },
+        "imageAlt": {
+          "$ref": "#/$defs/imageAlt"
+        },
+        "images": {
+          "$ref": "#/$defs/images"
+        }
+      }
+    },
+    "judgeQuestion": {
+      "type": "object",
+      "required": [
+        "id",
+        "type",
+        "stem",
+        "answer"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/questionId"
+        },
+        "type": {
+          "const": "judge"
+        },
+        "stem": {
+          "$ref": "#/$defs/stem",
+          "description": "Text, Markdown, LaTeX and inline media directives: {{image:URL|alt}}, {{audio:URL|title}}, {{video:URL|title}}. Media can be freely mixed with text."
+        },
+        "answer": {
+          "type": "boolean"
+        },
+        "explanation": {
+          "$ref": "#/$defs/explanation",
+          "description": "Text, Markdown, LaTeX and inline media directives."
+        },
+        "chapter": {
+          "$ref": "#/$defs/chapter"
+        },
+        "tags": {
+          "$ref": "#/$defs/tagList"
+        },
+        "difficulty": {
+          "$ref": "#/$defs/difficulty"
+        },
+        "important": {
+          "type": "boolean",
+          "description": "重点题标记，默认 false；播放器仅在 true 时显示"
+        },
+        "points": {
+          "$ref": "#/$defs/points"
+        },
+        "source": {
+          "$ref": "#/$defs/source"
+        },
+        "image": {
+          "$ref": "#/$defs/image"
+        },
+        "imageAlt": {
+          "$ref": "#/$defs/imageAlt"
+        },
+        "images": {
+          "$ref": "#/$defs/images"
+        }
+      }
+    },
+    "fillQuestion": {
+      "type": "object",
+      "required": [
+        "id",
+        "type",
+        "stem"
+      ],
+      "anyOf": [
+        {
+          "required": [
+            "answer"
+          ]
+        },
+        {
+          "required": [
+            "blanks"
+          ]
+        }
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/questionId"
+        },
+        "type": {
+          "const": "fill"
+        },
+        "stem": {
+          "$ref": "#/$defs/stem",
+          "description": "Text, Markdown, LaTeX and inline media directives: {{image:URL|alt}}, {{audio:URL|title}}, {{video:URL|title}}. Media can be freely mixed with text."
+        },
+        "answer": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 10,
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500
+          }
+        },
+        "blanks": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 10,
+          "description": "多空填空；每个元素是一个空，每个空有多个可接受答案。题干用 {{1}}、{{2}} 标记空。",
+          "items": {
+            "type": "object",
+            "required": [
+              "answers"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "answers": {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 10,
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 500
+                }
+              },
+              "label": {
+                "type": "string",
+                "maxLength": 80
+              }
+            }
+          }
+        },
+        "explanation": {
+          "$ref": "#/$defs/explanation",
+          "description": "Text, Markdown, LaTeX and inline media directives."
+        },
+        "chapter": {
+          "$ref": "#/$defs/chapter"
+        },
+        "tags": {
+          "$ref": "#/$defs/tagList"
+        },
+        "difficulty": {
+          "$ref": "#/$defs/difficulty"
+        },
+        "important": {
+          "type": "boolean",
+          "description": "重点题标记，默认 false；播放器仅在 true 时显示"
+        },
+        "points": {
+          "$ref": "#/$defs/points"
+        },
+        "source": {
+          "$ref": "#/$defs/source"
+        },
+        "image": {
+          "$ref": "#/$defs/image"
+        },
+        "imageAlt": {
+          "$ref": "#/$defs/imageAlt"
+        },
+        "images": {
+          "$ref": "#/$defs/images"
+        }
+      }
+    },
+    "shortQuestion": {
+      "type": "object",
+      "required": [
+        "id",
+        "type",
+        "stem",
+        "answer"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/questionId"
+        },
+        "type": {
+          "const": "short"
+        },
+        "stem": {
+          "$ref": "#/$defs/stem",
+          "description": "Text, Markdown, LaTeX and inline media directives: {{image:URL|alt}}, {{audio:URL|title}}, {{video:URL|title}}. Media can be freely mixed with text."
+        },
+        "answer": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 10000
+        },
+        "keywords": {
+          "type": "array",
+          "maxItems": 20,
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40
+          }
+        },
+        "explanation": {
+          "$ref": "#/$defs/explanation",
+          "description": "Text, Markdown, LaTeX and inline media directives."
+        },
+        "chapter": {
+          "$ref": "#/$defs/chapter"
+        },
+        "tags": {
+          "$ref": "#/$defs/tagList"
+        },
+        "difficulty": {
+          "$ref": "#/$defs/difficulty"
+        },
+        "important": {
+          "type": "boolean",
+          "description": "重点题标记，默认 false；播放器仅在 true 时显示"
+        },
+        "points": {
+          "$ref": "#/$defs/points"
+        },
+        "source": {
+          "$ref": "#/$defs/source"
+        },
+        "image": {
+          "$ref": "#/$defs/image"
+        },
+        "imageAlt": {
+          "$ref": "#/$defs/imageAlt"
+        },
+        "images": {
+          "$ref": "#/$defs/images"
+        }
+      }
+    },
+    "images": {
+      "type": "array",
+      "maxItems": 9,
+      "description": "Question-level figures. URLs must be http(s) or data:image. Inline Markdown images are also allowed in 1.1 text fields.",
+      "items": {
+        "type": "object",
+        "required": [
+          "url"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "url": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2048
+          },
+          "alt": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "caption": {
+            "type": "string",
+            "maxLength": 300
+          }
+        }
+      }
+    }
+  }
+}

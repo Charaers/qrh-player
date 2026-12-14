@@ -10,7 +10,7 @@
 
 **QRH（Quick Review Helper）是一个可导入自定义题库的本地刷题工具。** 把 QBF / JSON / CSV 题库拖进来，就能按章节、题型、知识点练习，自动整理错题、安排复习并统计掌握度；支持浏览器、离线 PWA 和 Android APK，数据只保存在本机。
 
-QRH 同时提供 **QBF 1.1（Question Bank Format）** 开放题库标准：题库可以由大模型、脚本或题库作者批量生成，播放器只负责导入、判题、复习与统计，换播放器、换生成工具、换设备都不用改题库。
+QRH 同时提供 **QBF 2.0（Question Bank Format）** 开放题库标准：题库可以由大模型、脚本或题库作者批量生成，播放器只负责导入、判题、复习与统计，换播放器、换生成工具、换设备都不用改题库。
 
 ![首页](_preview/home.png)
 
@@ -47,7 +47,7 @@ powershell -ExecutionPolicy Bypass -File tools/build-apk.ps1
 
 ## PWA（手机安装到桌面）
 
-PWA 资源已生成在 `dist/pwa/`，压缩包为 [`dist/QRH-3.1-beta-PWA.zip`](dist/QRH-3.1-beta-PWA.zip)（约 646 KB，含 PDF.js / KaTeX）：
+PWA 资源已生成在 `dist/pwa/`，压缩包为 [`dist/QRH-3.1-beta-PWA.zip`](dist/QRH-3.1-beta-PWA.zip)（约 648 KB，含 PDF.js / KaTeX）：
 
 - **部署**：把 `dist/pwa` 整个目录上传到任意 HTTPS 静态托管即可，例如 Netlify Drop（直接拖文件夹）、GitHub Pages、Vercel、Cloudflare Pages。
 - **本地预览**：`node tools/serve.js 8080 --dir dist/pwa`（只有 `localhost` 能注册 Service Worker；局域网 http 不行）。
@@ -68,7 +68,7 @@ API Key 只保存在本机，可选记住；不会写进备份。完整配置、
 
 一键包把「只输出 JSON」设为最高优先级：明确禁止开场白、结束语、Markdown 代码块、标题、列表、表格、多个 JSON、注释、省略号和占位符，并在文末再次强调「首字符 `{`、末字符 `}`」。播放器导入时也会自动从说明文字 / 代码块中提取 JSON，并提示「建议让模型只输出 JSON」。
 
-一键包内容：QBF 1.1 字段规范、五种题型、判题规则、ID/标签/重点题约定、资料处理原则、自检清单、完整示例，以及机器可读 Schema。老师只需把「一键包 + 教材 / 试卷 / 笔记」一起上传，模型就会输出可导入的 QBF JSON。
+一键包内容：QBF 2.0 字段规范、五种题型、判题规则、ID/标签/重点题约定、资料处理原则、自检清单、完整示例，以及机器可读 Schema。老师只需把「一键包 + 教材 / 试卷 / 笔记」一起上传，模型就会输出可导入的 QBF JSON。
 
 源文件：[standard/llm-kit.md](standard/llm-kit.md)；生成脚本：`node tools/build-llm-kit.js`。
 
@@ -90,7 +90,7 @@ API Key 只保存在本机，可选记住；不会写进备份。完整配置、
 - 练习计时开关
 - 高级智能（仅 3.1 Beta）
 - 备份 / 恢复 / 重置练习记录
-- 版本、题库标准 QBF 1.1、格式说明
+- 版本、题库标准 QBF 2.0、格式说明
 
 ## 高级智能（Beta）
 
@@ -121,7 +121,7 @@ node tools/qbf-api-server.js --port 8787 --data ./data/banks --token my-secret
 
 它提供 `POST /api/banks` 保存 QBF，并返回可直接交给 QRH 的 `importUrl`。完整接口、CORS、token 和自动化示例见 [standard/api.md](standard/api.md)。
 
-## 题库标准 QBF 1.1
+## 题库标准 QBF 2.0
 
 QBF = **Q**uestion **B**ank **F**ormat，专为「播放器与题库分离」「大模型可稳定生成」设计：
 
@@ -132,7 +132,7 @@ QBF = **Q**uestion **B**ank **F**ormat，专为「播放器与题库分离」「
 - 子题库：默认按 `chapter` 自动分组，`meta.groups` 可用 `{title, chapters}` 跨章节合并；播放器可在总题库/子题库间切换，并支持多选子题库 / 多选章节
 - 严格校验 + 错误码（`QBF001` 起），错误带 JSON 路径，可直接回传给模型修复
 - 多空填空：`blanks` 数组 + 题干 `{{1}}` / `{{2}}` 标记，逐空判题
-- 插图：`images`（最多 9 张，含 `alt` / `caption`）与 `image` 兼容字段；文本内支持 Markdown 图片
+- 插图与音视频：`images`（最多 9 张，含 `alt` / `caption`）与 `image` 兼容字段；文本内支持 Markdown 图片和 `{{image|audio|video:URL|标题}}` 内联媒体，可与文字 / 公式自由组合
 - 文本字段支持安全 Markdown（加粗、斜体、代码、链接、列表）与 LaTeX，禁止 HTML；未知字段只警告，1.x 向后兼容
 
 最小示例：
@@ -140,7 +140,7 @@ QBF = **Q**uestion **B**ank **F**ormat，专为「播放器与题库分离」「
 ```json
 {
   "format": "qbf",
-  "version": "1.1",
+  "version": "2.0",
   "id": "bank.demo.minimal",
   "meta": { "title": "最小题库" },
   "questions": [
@@ -157,8 +157,8 @@ QBF = **Q**uestion **B**ank **F**ormat，专为「播放器与题库分离」「
 
 | 资料 | 位置 |
 | --- | --- |
-| 标准正文 | [standard/QBF-1.1.md](standard/QBF-1.1.md) |
-| JSON Schema | [standard/qbf-1.1.schema.json](standard/qbf-1.1.schema.json) |
+| 标准正文 | [standard/QBF-2.0.md](standard/QBF-2.0.md) |
+| JSON Schema | [standard/qbf-2.0.schema.json](standard/qbf-2.0.schema.json) |
 | 大模型提示词 | [standard/llm-prompt.md](standard/llm-prompt.md) |
 | 示例题库 | [standard/examples/](standard/examples/) |
 
@@ -191,14 +191,14 @@ node tools/qbf-cli.js convert bank.qbf.json --to legacy -o 旧格式.json
 - **掌握度标记**：生题 → 薄弱 / 学习中 → 熟题（答对 ≥2 次、正确率 ≥70%）→ 掌握（答对 ≥4 次、连续 ≥3 次、正确率 ≥80%，且不在错题本）；答错立刻回到薄弱，题目右上角实时显示，升降级有提示。
 - **三级标签**：一级题型（自动）→ 二级知识点（`chapter` + `tags`）→ 三级重点题（`important`，仅重点题显示）；首页支持「只看重点题」筛选。
 - **子题库**：默认按 `chapter` 自动分组，也可用 `meta.groups` 跨章节自定义；首页可切换「总题库 / 子题库」，子题库与章节都支持多选，练习范围取并集，至少保留一项。
-- **导入**：QBF 1.1、旧版 JSON、CSV / TSV（Excel 复制粘贴）、拖拽、多选文件、API / URL 自动导入；兼容 UTF-8 与 GBK。
+- **导入**：QBF 2.0、旧版 JSON、CSV / TSV（Excel 复制粘贴）、拖拽、多选文件、API / URL 自动导入；兼容 UTF-8 与 GBK。
 - **AI 生成题库**：一键下载 QBF 规则包、复制规则包、跳转 DeepSeek 并预填严格 JSON 指令；也可在软件内配置任意 OpenAI 兼容 API，上传 txt / md / csv / json / PDF / Word（docx）资料后自动生成、校验、修复并导入。规则包强约束「首字符 `{`、末字符 `}`」，导入器可自动提取被文字/代码块包裹的 JSON。
 - **七种模式**：智能、顺序、随机、错题重练、今日复习、收藏题、只练新题；支持章节 / 知识点 / 掌握度筛选与每轮题量。
 - **记忆曲线**：答对后 1 天 → 3 天 → 按难度递增（简化 SM-2）；答错当天重现并进错题本，连续答对两次自动移出。
 - **统计**：总正确率、分章节正确率、薄弱知识点、掌握度分布、今日练习量、连续打卡。
-- **导出**：按 QBF 1.1 导出题库（可给任意兼容播放器），导出全部备份、从备份恢复。
+- **导出**：按 QBF 2.0 导出题库（可给任意兼容播放器），导出全部备份、从备份恢复。
 - **界面**：桌面 / 手机自适应、深色模式、键盘快捷键（`A–D` / `1–9` 选择，`Enter` 提交，`←` `→` 切换，`S` 收藏）。
-- **插图题**：QBF 1.1 支持 `images` 多插图（URL / 相对路径 / data URI）、`image` 兼容字段，以及题干 / 选项 / 解析里的 Markdown 图片；播放器显示图注，编辑器可填写单图和多图。
+- **插图与音视频题**：QBF 2.0 支持 `images` 多插图、`image` 兼容字段、Markdown 图片，以及题干 / 选项 / 解析里的 `{{audio:URL|标题}}`、`{{video:URL|标题}}` 内联媒体；播放器支持音频 / 视频控件、图注，编辑器可填写单图和多图。
 - **题库内富文本**：题干、选项、答案、解析和笔记支持安全 Markdown（加粗、斜体、行内代码、链接、列表、引用），HTML 仍被禁止。
 - **LaTeX 公式**：题干、选项、答案、解析和笔记支持 `$...$`、`$$...$$`、`\(...\)`、`\[...\]`，用 KaTeX 渲染；公式外文本仍按纯文本转义。
 - **中英文切换**：设置页切换中英文，语言随备份保存；题干、选项等题库内容保持原文。
@@ -212,7 +212,7 @@ qrh/
 ├─ index.html                  # 播放器入口
 ├─ styles.css                  # 样式（浅色 / 深色 / 移动端）
 ├─ core.js                     # 核心逻辑：解析、判题、记忆曲线、掌握度、智能选题、统计
-├─ qbf.js                      # QBF 1.1 参考实现：校验 / 转换 / 导出
+├─ qbf.js                      # QBF 2.0 参考实现：校验 / 转换 / 导出
 ├─ llm-kit.js                  # 内联的题库规则一键包（生成）
 ├─ 题库规则一键包.md             # 可直接上传给 DeepSeek 的单文件规则包
 ├─ app.js                      # 界面逻辑
@@ -221,7 +221,7 @@ qrh/
 ├─ sw.js                       # PWA Service Worker
 ├─ icons/                      # PWA / App 图标
 ├─ vendor/                     # KaTeX / PDF.js / fflate（本地离线）
-├─ standard/                   # QBF 1.1 规范、Schema、提示词、示例
+├─ standard/                   # QBF 2.0 规范、Schema、提示词、示例
 ├─ 示例题库/                    # 示例题库源文件（旧版 JSON）
 ├─ tools/
 │  ├─ qbf-cli.js               # 命令行：validate / convert / stats / pack

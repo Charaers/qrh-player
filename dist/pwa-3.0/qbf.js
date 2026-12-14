@@ -10,7 +10,7 @@
 })(typeof globalThis !== "undefined" ? globalThis : this, function () {
   "use strict";
 
-  var VERSION = "1.1";
+  var VERSION = "2.0";
   var TYPES = ["single", "multiple", "judge", "fill", "short"];
   var TYPE_LABEL = { single: "单选题", multiple: "多选题", judge: "判断题", fill: "填空题", short: "简答题" };
 
@@ -128,6 +128,27 @@
       warnings.push({ path: path, code: code, message: message });
     }
 
+    function validateMediaText(value, path) {
+      if (!isString(value)) return;
+      var pattern = /\{\{(image|audio|video):([^}|\n]+)(?:\|([^}\n]*))?\}\}/g;
+      var match;
+      while ((match = pattern.exec(value))) {
+        var type = match[1];
+        var url = String(match[2] || "").trim();
+        if (/^\s*(javascript|vbscript|file):/i.test(url)) {
+          err(path, "QBF033", "媒体指令不允许使用 javascript / vbscript / file 协议");
+        } else if (
+          /^\s*[a-z][a-z0-9+.-]*:/i.test(url) &&
+          !/^\s*(https?|data:image\/|data:audio\/|data:video\/)/i.test(url)
+        ) {
+          warn(path, "QBF033", "媒体指令使用了无法识别的协议");
+        }
+        if (!url || lengthOf(url) > 2 * 1024 * 1024) {
+          err(path, "QBF033", "媒体 URL 为空或过长");
+        }
+      }
+    }
+
     if (!isObject(data)) {
       err("", "QBF001", "题库必须是一个 JSON 对象");
       return { ok: false, errors: errors, warnings: warnings };
@@ -144,8 +165,8 @@
       err("/format", "QBF002", 'format 必须为 "qbf"');
     }
 
-    if (!isString(data.version) || !/^1\.[0-9]+$/.test(data.version)) {
-      err("/version", "QBF003", 'version 必须为 "1.0" 或 "1.1"（当前支持 QBF 1.x）');
+    if (!isString(data.version) || !/^(1\.[0-9]+|2\.0)$/.test(data.version)) {
+      err("/version", "QBF003", 'version 必须为 1.x 或 2.0（当前支持 QBF 2.0）');
     }
 
     if (!isString(data.id) || !BANK_ID_RE.test(data.id)) {
@@ -479,6 +500,30 @@
           }
         }
       }
+
+      validateMediaText(question.stem, base + "/stem");
+      validateMediaText(question.explanation, base + "/explanation");
+      if (Array.isArray(question.options)) {
+        question.options.forEach(function (option, optionIndex) {
+          validateMediaText(option, base + "/options/" + optionIndex);
+        });
+      }
+      if (type === "fill") {
+        if (Array.isArray(question.blanks)) {
+          question.blanks.forEach(function (blank, blankIndex) {
+            if (blank && Array.isArray(blank.answers)) {
+              blank.answers.forEach(function (answer, answerIndex) {
+                validateMediaText(answer, base + "/blanks/" + blankIndex + "/answers/" + answerIndex);
+              });
+            }
+          });
+        } else if (Array.isArray(question.answer)) {
+          question.answer.forEach(function (answer, answerIndex) {
+            validateMediaText(answer, base + "/answer/" + answerIndex);
+          });
+        }
+      }
+      if (type === "short") validateMediaText(question.answer, base + "/answer");
     });
 
     return { ok: errors.length === 0, errors: errors, warnings: warnings, typeCounts: typeCounts };

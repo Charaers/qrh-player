@@ -581,7 +581,7 @@ function connect(ws) {
     );
     check("AI 生成区已加入", (await evaluate("!!document.querySelector('.ai-box')")) === true);
     const kit = await evaluate(
-      "(function(){var k=window.QBF_KIT||{};return {len:(k.text||'').length, file:k.filename, qbf:(k.text||'').indexOf('QBF 1.1')>=0};})()"
+      "(function(){var k=window.QBF_KIT||{};return {len:(k.text||'').length, file:k.filename, qbf:(k.text||'').indexOf('QBF 2.0')>=0};})()"
     );
     check("规则包已加载", kit.len > 5000 && kit.qbf === true && kit.file === "题库规则一键包.md", JSON.stringify(kit));
     await click('[data-act="copy-kit"]');
@@ -627,7 +627,7 @@ function connect(ws) {
     await screenshot("summary");
     await backHome();
 
-    console.log("\nQBF 1.1 导入与导出");
+    console.log("\nQBF 2.0 导入与导出");
     await click('[data-act="import-open"]');
     const qbfBank = JSON.stringify({
       format: "qbf",
@@ -779,7 +779,7 @@ function connect(ws) {
     check("包含 QBF 规则表", (await evaluate("document.querySelectorAll('.spec-table tr').length")) >= 7);
     check(
       "格式说明提到 QBF",
-      (await evaluate("document.querySelector('#dlgHelp').textContent")).indexOf("QBF 1.1") >= 0
+      (await evaluate("document.querySelector('#dlgHelp').textContent")).indexOf("QBF 2.0") >= 0
     );
     await screenshot("format-help");
     await click('[data-act="close-help"]');
@@ -796,7 +796,7 @@ function connect(ws) {
       "DeepSeek 链接带预填指令",
       Boolean(deepseek.url) &&
         deepseek.url.indexOf("https://chat.deepseek.com/?q=") === 0 &&
-        decodeURIComponent(deepseek.url).indexOf("QBF 1.1") >= 0,
+        decodeURIComponent(deepseek.url).indexOf("QBF 2.0") >= 0,
       JSON.stringify(deepseek)
     );
     check(
@@ -828,6 +828,10 @@ function connect(ws) {
 
     await click('[data-act="mode"][data-mode="all"]');
     check("移动端练习页无横向溢出", (await evaluate("document.documentElement.scrollWidth <= window.innerWidth + 2")) === true);
+    check(
+      "移动端设置按钮可见",
+      (await evaluate("getComputedStyle(document.querySelector('.settings-btn')).display")) !== "none"
+    );
     await screenshot("mobile-practice");
     await evaluate("document.documentElement.classList.add('is-mobile-shell')");
     check(
@@ -1145,7 +1149,7 @@ function connect(ws) {
     );
 
     console.log("\n笔记 / 浏览题库 / 标签组");
-    check("首页工具入口齐全", (await evaluate("document.querySelectorAll('.tool-card').length")) === 3);
+    check("首页工具入口齐全", (await evaluate("document.querySelectorAll('.tool-card').length")) === 4);
     await click('[data-act="browse-open"]');
     check("浏览题库打开", (await evaluate('document.querySelector("#dlgBrowse").open')) === true);
     check("浏览题库显示答案", (await evaluate("document.querySelector('.browse-answer').textContent")).indexOf("正确") >= 0);
@@ -1375,6 +1379,38 @@ function connect(ws) {
       (await evaluate("document.querySelector('.q-figure figcaption').textContent")) === "图 1"
     );
     await screenshot("image-question");
+    await click('.option');
+    await sleep(160);
+    await backHome();
+
+    console.log("\n音视频自由组合");
+    const mediaBank = {
+      format: "qbf",
+      version: "2.0",
+      id: "bank.media.test",
+      meta: { title: "音视频题库测试", language: "zh-CN" },
+      questions: [
+        {
+          id: "q001",
+          type: "single",
+          stem: "先听 {{audio:https://example.com/listen.mp3|听力材料}}，再看 {{video:https://example.com/watch.mp4|视频讲解}}，选择 A。",
+          options: ["A", "B"],
+          answer: "A",
+          explanation: "本题演示文字、音频和视频自由组合。"
+        }
+      ]
+    };
+    await evaluate(
+      "(function(){window.QRH.importBank(" + JSON.stringify(mediaBank) + ",{force:true});return true;})()"
+    );
+    await click('[data-act="mode"][data-mode="all"]');
+    check("音频播放器渲染", (await evaluate("!!document.querySelector('.q-stem audio[controls]')")) === true);
+    check("视频播放器渲染", (await evaluate("!!document.querySelector('.q-stem video[controls]')")) === true);
+    check(
+      "媒体标题显示",
+      (await evaluate("document.querySelector('.q-stem').textContent")).indexOf("听力材料") >= 0
+    );
+    await screenshot("media-question");
     await click('.option');
     await sleep(160);
     await backHome();

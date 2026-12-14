@@ -245,6 +245,7 @@
     "全部题型": "All types",
     "掌握度分布": "Mastery breakdown",
     "设置": "Settings",
+    "语言 / 高级智能 / 数据": "Language / AI / Data",
     "设置教程": "Settings guide",
     "通用": "General",
     "界面语言": "Interface language",
