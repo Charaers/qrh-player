@@ -134,24 +134,44 @@ function connect(ws) {
       return;
     }
     if (req.method === "POST" && req.url === "/v1/chat/completions") {
-      req.resume();
+      let body = "";
+      req.on("data", function (chunk) {
+        body += chunk;
+      });
       req.on("end", function () {
         aiRequests += 1;
-        const aiBank = {
-          format: "qbf",
-          version: "1.0",
-          id: "bank.ai.generated",
-          meta: { title: "AI 生成测试", subject: "测试", language: "zh-CN" },
-          questions: [
-            { id: "q001", type: "judge", stem: "第 " + aiRequests + " 批：当 $x=1$ 时，$x^2$ 等于 1", answer: true }
-          ]
-        };
+        let payload;
+        if (body.indexOf("ai_coach") >= 0) {
+          payload = {
+            summary: "最近的计算题需要再巩固。",
+            weakConcepts: [
+              { name: "基础计算", questionIds: ["q001"], confidence: 0.8, advice: "先慢下来，逐项检查。" }
+            ],
+            errorPatterns: [{ type: "careless", count: 2, advice: "计算后回代检查。" }],
+            plan: {
+              title: "AI 练习计划",
+              minutes: 10,
+              advice: "先做一题计算，再复述步骤。",
+              items: [{ questionId: "q001", reason: "最近错过同类计算题。" }]
+            }
+          };
+        } else {
+          payload = {
+            format: "qbf",
+            version: "1.0",
+            id: "bank.ai.generated",
+            meta: { title: "AI 生成测试", subject: "测试", language: "zh-CN" },
+            questions: [
+              { id: "q001", type: "judge", stem: "第 " + aiRequests + " 批：当 $x=1$ 时，$x^2$ 等于 1", answer: true }
+            ]
+          };
+        }
         res.writeHead(200, {
           "Content-Type": "application/json; charset=utf-8",
           "Access-Control-Allow-Origin": "*",
           "Cache-Control": "no-store"
         });
-        res.end(JSON.stringify({ choices: [{ message: { content: JSON.stringify(aiBank) } }] }));
+        res.end(JSON.stringify({ choices: [{ message: { content: JSON.stringify(payload) } }] }));
       });
       return;
     }
@@ -1076,7 +1096,7 @@ function connect(ws) {
     );
 
     console.log("\n笔记 / 浏览题库 / 标签组");
-    check("首页工具入口齐全", (await evaluate("document.querySelectorAll('.tool-card').length")) === 3);
+    check("首页工具入口齐全", (await evaluate("document.querySelectorAll('.tool-card').length")) === 4);
     await click('[data-act="browse-open"]');
     check("浏览题库打开", (await evaluate('document.querySelector("#dlgBrowse").open')) === true);
     check("浏览题库显示答案", (await evaluate("document.querySelector('.browse-answer').textContent")).indexOf("正确") >= 0);
@@ -1276,6 +1296,51 @@ function connect(ws) {
     );
     await backHome();
 
+    console.log("\n高级智能 Beta");
+    await click('[data-act="advanced-ai-open"]');
+    check("高级智能默认关闭", (await evaluate("document.querySelector('#advMaster').checked")) === false);
+    check("关闭时不显示小开关", (await evaluate("document.querySelector('#advOnPanel').hidden")) === true);
+    await screenshot("advanced-off");
+    await click('[data-act="advanced-ai-enable"]');
+    check("开启前弹出授权页", (await evaluate("document.querySelector('#dlgAiConsent').open")) === true);
+    await click('[data-act="advanced-ai-consent-cancel"]');
+    check("取消授权仍关闭", (await evaluate("document.querySelector('#advMaster').checked")) === false);
+    await click('[data-act="advanced-ai-enable"]');
+    await evaluate(
+      "(function(){var c=document.querySelector('#aiConsentAgree');c.checked=true;c.dispatchEvent(new Event('change',{bubbles:true}));})()"
+    );
+    await click('[data-act="advanced-ai-consent"]');
+    check("授权后开启", (await evaluate("document.querySelector('#advMaster').checked")) === true);
+    check("开启后显示小开关", (await evaluate("document.querySelector('#advOnPanel').hidden")) === false);
+    await evaluate(
+      "(function(){var k=document.querySelector('#advAiKey');if(k)k.value='test-key';})()"
+    );
+    await screenshot("advanced-on");
+    await click('[data-act="advanced-ai-run"]');
+    await waitFor(async function () {
+      var text = await evaluate("document.querySelector('#advResult').textContent");
+      return text.indexOf("基础计算") >= 0;
+    }, "AI 分析结果", 10000);
+    check(
+      "AI 生成学习计划",
+      (await evaluate("document.querySelector('#advResult').textContent")).indexOf("AI 练习计划") >= 0
+    );
+    await screenshot("advanced-result");
+    await click('[data-act="advanced-ai-start"]');
+    await sleep(220);
+    check(
+      "手动开始 AI 计划",
+      (await evaluate("document.querySelector('.practice-title b').textContent")).indexOf("AI 计划") >= 0
+    );
+    await screenshot("advanced-plan");
+    await backHome();
+    await click('[data-act="advanced-ai-open"]');
+    await evaluate(
+      "(function(){var m=document.querySelector('#advMaster');m.checked=false;m.dispatchEvent(new Event('change',{bubbles:true}));})()"
+    );
+    check("关闭后隐藏小开关", (await evaluate("document.querySelector('#advOnPanel').hidden")) === true);
+    await click('[data-act="advanced-ai-close"]');
+
     console.log("\n中英文切换");
     await click('[data-act="lang-toggle"]');
     check("切换到英文", (await evaluate("document.documentElement.lang")) === "en");
@@ -1284,6 +1349,13 @@ function connect(ws) {
       (await evaluate("document.body.textContent")).indexOf("Learning overview") >= 0
     );
     await screenshot("home-en");
+    await click('[data-act="advanced-ai-open"]');
+    check(
+      "英文高级智能",
+      (await evaluate("document.querySelector('#dlgAdvancedAiTitle').textContent")).indexOf("Advanced Intelligence") >= 0
+    );
+    await screenshot("advanced-en");
+    await click('[data-act="advanced-ai-close"]');
     await click('[data-act="import-open"]');
     check(
       "英文导入弹窗",

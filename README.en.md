@@ -6,6 +6,8 @@
 
 **Live demo**: <https://charaers.github.io/qrh-player/> · [GitHub Releases](https://github.com/Charaers/qrh-player/releases)
 
+> The current GitHub Pages build is **2.9.0 Beta**. Stable **2.8.0** remains available in Releases.
+
 **QRH is a local-first practice player for custom question banks.** Import a QBF / JSON / CSV bank and practice by chapter, type or topic; QRH tracks wrong answers, schedules review and shows mastery. It runs in the browser, as an offline PWA, and as an Android APK. Data stays on your device.
 
 QRH also publishes **QBF 1.0 (Question Bank Format)**, an open bank format that models, scripts and authors can generate. The player only imports, grades, schedules and reports; you can switch players, generators or devices without rewriting the bank.
@@ -28,7 +30,8 @@ QRH also publishes **QBF 1.0 (Question Bank Format)**, an open bank format that 
 | --- | --- | --- |
 | Browser / single file | Open `index.html`, or a file in `dist/` | ✅ |
 | PWA | Host on HTTPS → Add to Home Screen | ✅ |
-| Android APK | Install [`dist/QRH-2.8.0.apk`](dist/QRH-2.8.0.apk) (approx. 613 KB; multi-blank, rich text, PDF/Word, LaTeX) | ✅ Tested on Android 14 emulator |
+| Android APK | Install [`dist/QRH-2.9.0-beta.apk`](dist/QRH-2.9.0-beta.apk) (Beta; Advanced Intelligence, bilingual, multi-blank) | 🧪 Beta |
+| Stable 2.8.0 | [v2.8.0 Release](https://github.com/Charaers/qrh-player/releases/tag/v2.8.0) | ✅ Available |
 | iOS IPA | Requires macOS + Xcode + Apple signing | ⛔ Not included; see [mobile/README.md](mobile/README.md) |
 
 The APK uses a **debug signature** and can be sideloaded for personal use. Rebuild with:
@@ -43,7 +46,7 @@ Requires JDK 17/21 and Android SDK (`platforms;android-34`, `build-tools;34.0.0`
 
 ## PWA
 
-The deployable PWA is in `dist/pwa/`; the zip is [`dist/QRH-PWA.zip`](dist/QRH-PWA.zip) (approx. 631 KB, includes PDF.js / KaTeX):
+The deployable PWA is in `dist/pwa/`; the zip is [`dist/QRH-PWA.zip`](dist/QRH-PWA.zip) (approx. 642 KB, includes PDF.js / KaTeX):
 
 - **Deploy**: upload `dist/pwa` to any HTTPS static host (Netlify Drop, GitHub Pages, Vercel, Cloudflare Pages).
 - **Preview locally**: `node tools/serve.js 8080 --dir dist/pwa` (Service Workers only work on `localhost`, not LAN HTTP).
@@ -77,6 +80,20 @@ Every major surface has a **?** button:
 - **API key help** in the AI dialog links to DeepSeek / OpenAI / Qwen / Moonshot / OpenRouter / Ollama consoles, Base URLs and model examples
 
 Use the **EN / 中文** button in the top bar to switch the interface and guides instantly. The choice is saved; bank content (stems, options, notes) stays in its original language.
+
+## Advanced Intelligence (Beta)
+
+A new **Advanced Intelligence Beta** entry appears on the home tools row. It is off by default.
+
+- **Master switch off by default**: no data is sent, no API call is made, and grading, the wrong book, mastery, smart selection and the 2.8.0 workflow are unchanged
+- **Explicit consent page**: data scope, third-party API, cost and copyright notice must be read and accepted before enabling
+- **Granular switches**: error diagnosis, study plan, auto-analysis after practice, plus data scope for stems, options, answers, explanations and notes
+- **Manual constraints**: AI only suggests; you must click Analyze and generate plan and Start AI plan; it never changes grading, mastery, the wrong book or bank content
+- **Limits**: 5–50 questions per run and 1–10 calls per day; results are cached and no new request is made after disabling
+- **Phase 2 scope**: AI error diagnosis plus a personalized plan; no automatic variant-question generation yet
+- **API key**: local only; use a remembered key or a temporary key that is never written to state or backups
+
+With the master switch off, the existing workflow is the same as 2.8.0 apart from the new home entry.
 
 ## Import from an API / URL
 
@@ -173,6 +190,7 @@ node tools/qbf-cli.js convert bank.qbf.json --to legacy -o legacy.json
 - **Rich text**: safe Markdown in stems, options, answers, explanations and notes; raw HTML is forbidden
 - **LaTeX**: `$...$`, `$$...$$`, `\(...\)`, `\[...\]` rendered locally with KaTeX
 - **Language switch**: EN / 中文 for the interface and guides; the choice is saved. Bank content stays in its original language
+- **Advanced Intelligence (Beta)**: optional AI error diagnosis and study plan; off by default, consent required, and manually started only; never changes grading or mastery
 
 ## Project layout
 
@@ -200,6 +218,7 @@ qrh/
 ## Data and privacy
 
 - All data lives in browser `localStorage` (key `qrh.state.v1`); QRH does not upload it.
+- Advanced Intelligence is off by default; only after consent and a manual analysis does QRH send the selected data to your configured third-party API.
 - Bank files contain no progress and can be shared safely.
 - Clearing browser data or uninstalling the app removes progress; use **Back up all data** before switching devices.
 - Multi-device sync means manually moving QBF banks + backup files; object storage sync can be added later.
@@ -227,6 +246,7 @@ powershell -ExecutionPolicy Bypass -File tools/build-apk.ps1
 ## Known limitations
 
 - Multi-blank fill, LaTeX and safe Markdown are supported; raw HTML and a visual formula editor are not.
+- Advanced Intelligence Beta only diagnoses and plans; it does not generate variant questions yet and needs network/API access.
 - No accounts or cloud sync; PWA install requires HTTPS.
 - No built-in timed mock exam yet.
 - Possible next steps: OCR import, richer Word/Excel import, class/parent reports and automatic filesystem backup.

@@ -492,6 +492,101 @@
       </div>
     </dialog>
 
+    <!-- 高级智能 Beta -->
+    <dialog id="dlgAdvancedAi" class="dialog dialog-wide" aria-labelledby="dlgAdvancedAiTitle">
+      <div class="dialog-head">
+        <h2 id="dlgAdvancedAiTitle">高级智能 <span class="beta-badge">Beta</span> <button class="help-btn" type="button" data-act="help" data-topic="advanced-ai" aria-label="查看教程" title="查看教程">?</button></h2>
+        <button class="icon-btn" type="button" data-act="advanced-ai-close" aria-label="关闭">✕</button>
+      </div>
+      <div class="dialog-body">
+        <div class="adv-master">
+          <div>
+            <b>高级智能（Beta）</b>
+            <p class="hint">用你配置的 API 分析近期答题记录，给出错因和学习计划。默认关闭；关闭时不会发送任何数据。</p>
+          </div>
+          <label class="switch switch-line">
+            <input id="advMaster" type="checkbox" />
+            <span>启用</span>
+          </label>
+        </div>
+        <div id="advOffNote" class="adv-off-note">
+          <p>开启前需要阅读并同意授权页。开启后可以逐项控制发送的数据、调用频率和功能；AI 只提供建议，不会修改判题、掌握度或题库。</p>
+          <button class="btn btn-primary btn-sm" type="button" data-act="advanced-ai-enable">开启高级智能</button>
+        </div>
+        <div id="advOnPanel" hidden>
+          <div id="advConsentStatus" class="adv-consent-ok"></div>
+          <div class="adv-warning">AI 只提供诊断与计划建议。开始练习必须由你点击；AI 不会自动改判题、掌握度、错题本或题库内容。</div>
+          <h3>功能开关</h3>
+          <div class="adv-switch-grid">
+            <label class="switch switch-line"><input id="advDiagnose" type="checkbox" checked /><span>AI 错因诊断</span></label>
+            <label class="switch switch-line"><input id="advPlan" type="checkbox" checked /><span>生成学习计划</span></label>
+            <label class="switch switch-line"><input id="advAuto" type="checkbox" /><span>练习结束后自动分析</span></label>
+          </div>
+          <p class="hint">「自动分析」只更新 AI 建议，不会自动开始练习；默认关闭。</p>
+          <h3>发送的数据</h3>
+          <div class="adv-switch-grid">
+            <label class="switch switch-line"><input id="advIncludeStem" type="checkbox" checked /><span>题干</span></label>
+            <label class="switch switch-line"><input id="advIncludeOptions" type="checkbox" checked /><span>选项</span></label>
+            <label class="switch switch-line"><input id="advIncludeAnswer" type="checkbox" /><span>正确答案</span></label>
+            <label class="switch switch-line"><input id="advIncludeExplanation" type="checkbox" /><span>解析</span></label>
+            <label class="switch switch-line"><input id="advIncludeNotes" type="checkbox" /><span>我的笔记</span></label>
+          </div>
+          <p class="hint">默认只发送题干、选项和答题统计；正确答案、解析、笔记默认不发送，可按需开启。</p>
+          <div class="form-grid adv-limits">
+            <label class="form-field"><span>每次最多分析题目</span><input id="advMaxQuestions" type="number" min="5" max="50" step="1" value="20" /></label>
+            <label class="form-field"><span>每天最多调用次数</span><input id="advMaxRuns" type="number" min="1" max="10" step="1" value="3" /></label>
+          </div>
+          <label class="form-field">
+            <span>API Key <em>可留空使用「记住」的 Key；临时 Key 只保存在本次页面</em></span>
+            <input id="advAiKey" type="password" autocomplete="off" spellcheck="false" placeholder="sk-..." />
+          </label>
+          <div class="adv-api-row">
+            <span id="advApiInfo" class="hint"></span>
+            <button class="btn btn-ghost btn-sm" type="button" data-act="advanced-ai-config">配置 API</button>
+          </div>
+          <div class="adv-actions">
+            <button class="btn btn-primary btn-sm" type="button" data-act="advanced-ai-run">分析并生成计划</button>
+            <button class="btn btn-ghost btn-sm" type="button" data-act="advanced-ai-preview">预览将发送的数据</button>
+            <button class="btn btn-ghost btn-sm btn-danger-text" type="button" data-act="advanced-ai-clear">清除 AI 结果</button>
+          </div>
+          <div id="advStatus" class="hint" role="status"></div>
+          <div id="advResult" class="adv-result"></div>
+        </div>
+      </div>
+      <div class="dialog-foot">
+        <button class="btn btn-ghost btn-sm" type="button" data-act="advanced-ai-close">关闭</button>
+        <button class="btn btn-primary btn-sm" type="button" data-act="advanced-ai-save">保存设置</button>
+      </div>
+    </dialog>
+
+    <!-- 高级智能授权 -->
+    <dialog id="dlgAiConsent" class="dialog" aria-labelledby="dlgAiConsentTitle">
+      <div class="dialog-head">
+        <h2 id="dlgAiConsentTitle">开启高级智能前的授权</h2>
+        <button class="icon-btn" type="button" data-act="advanced-ai-consent-cancel" aria-label="关闭">✕</button>
+      </div>
+      <div class="dialog-body">
+        <p><b>请确认你理解以下内容。</b>高级智能会把近期答题记录发送到你配置的第三方 API，用于生成错因分析和学习计划。</p>
+        <div id="aiConsentSummary" class="consent-summary"></div>
+        <ul class="consent-list">
+          <li>只发送你勾选的数据；默认包含题干、选项和答题统计，不包含笔记。</li>
+          <li>API Key 只保存在本机，不会进入题库、备份或 QRH 服务器。</li>
+          <li>第三方 API 可能按 token 收费；你可以设置每次题数和每日调用上限。</li>
+          <li>AI 只提供建议，不会自动改判题、掌握度、错题本或题库内容。</li>
+          <li>题库内容可能受版权保护；请确认你有权将相关资料发送给该服务商。</li>
+        </ul>
+        <label class="check-line consent-check">
+          <input id="aiConsentAgree" type="checkbox" />
+          <span>我已阅读并理解以上内容，同意将所选数据发送给我配置的 API。</span>
+        </label>
+        <p class="hint">你可以随时关闭高级智能；关闭后不会发起新的分析请求。</p>
+      </div>
+      <div class="dialog-foot">
+        <button class="btn btn-ghost btn-sm" type="button" data-act="advanced-ai-consent-cancel">取消</button>
+        <button class="btn btn-primary btn-sm" type="button" data-act="advanced-ai-consent" id="aiConsentBtn" disabled>同意并开启</button>
+      </div>
+    </dialog>
+
     <!-- 使用教程 -->
     <dialog id="dlgTutorial" class="dialog dialog-wide" aria-labelledby="dlgTutorialTitle">
       <div class="dialog-head">

@@ -6,6 +6,8 @@
 
 **在线试用**：<https://charaers.github.io/qrh-player/> · [GitHub Releases](https://github.com/Charaers/qrh-player/releases)
 
+> 当前 GitHub Pages 为 **2.9.0 Beta**。稳定版 **2.8.0** 仍保留在 Releases，可继续下载使用。
+
 **QRH（Quick Review Helper）是一个可导入自定义题库的本地刷题工具。** 把 QBF / JSON / CSV 题库拖进来，就能按章节、题型、知识点练习，自动整理错题、安排复习并统计掌握度；支持浏览器、离线 PWA 和 Android APK，数据只保存在本机。
 
 QRH 同时提供 **QBF 1.0（Question Bank Format）** 开放题库标准：题库可以由大模型、脚本或题库作者批量生成，播放器只负责导入、判题、复习与统计，换播放器、换生成工具、换设备都不用改题库。
@@ -28,7 +30,8 @@ QRH 同时提供 **QBF 1.0（Question Bank Format）** 开放题库标准：题�
 | --- | --- | --- |
 | 浏览器 / 单文件 | 双击 `index.html`，或 `dist/*-单文件版.html` | ✅ |
 | PWA | 部署到 HTTPS 静态托管 → 手机「添加到主屏幕」 | ✅ |
-| Android APK | 直接安装 [`dist/QRH-2.8.0.apk`](dist/QRH-2.8.0.apk)（613 KB，含中英文 / 多空填空 / 富文本 / PDF/Word） | ✅ 已在 Android 14 模拟器验证 |
+| Android APK | 直接安装 [`dist/QRH-2.9.0-beta.apk`](dist/QRH-2.9.0-beta.apk)（Beta，含高级智能 / 中英文 / 多空填空） | 🧪 Beta |
+| 稳定版 2.8.0 | [v2.8.0 Release](https://github.com/Charaers/qrh-player/releases/tag/v2.8.0) | ✅ 保留 |
 | iOS IPA | 需要 macOS + Xcode + Apple 签名 | ⛔ 暂无，见 [mobile/README.md](mobile/README.md) |
 
 APK 是 **debug 签名**，可直接侧载自用；重新构建：
@@ -43,7 +46,7 @@ powershell -ExecutionPolicy Bypass -File tools/build-apk.ps1
 
 ## PWA（手机安装到桌面）
 
-PWA 资源已生成在 `dist/pwa/`，压缩包为 [`dist/QRH-PWA.zip`](dist/QRH-PWA.zip)（约 631 KB，含 PDF.js / KaTeX）：
+PWA 资源已生成在 `dist/pwa/`，压缩包为 [`dist/QRH-PWA.zip`](dist/QRH-PWA.zip)（约 642 KB，含 PDF.js / KaTeX）：
 
 - **部署**：把 `dist/pwa` 整个目录上传到任意 HTTPS 静态托管即可，例如 Netlify Drop（直接拖文件夹）、GitHub Pages、Vercel、Cloudflare Pages。
 - **本地预览**：`node tools/serve.js 8080 --dir dist/pwa`（只有 `localhost` 能注册 Service Worker；局域网 http 不行）。
@@ -75,6 +78,20 @@ API Key 只保存在本机，可选记住；不会写进备份。完整配置、
 - 顶部「? 教程」：首页、练习方式、学习概览的完整说明
 - 导入、AI 生成、做题、答题卡、浏览题库、笔记、标签组、报告、题目编辑、备份等界面都有对应的 ? 教程
 - AI 弹窗里的「API Key 怎么获取？」提供 DeepSeek / OpenAI / 通义千问 / Moonshot / OpenRouter / Ollama 的控制台入口、Base URL 和模型示例
+
+## 高级智能（Beta）
+
+首页工具入口新增「高级智能 Beta」，默认关闭。
+
+- **总开关默认关闭**：关闭时不会发送任何数据、不会调用 API，练习判题、错题本、掌握度、智能组题与 2.8.0 一致
+- **明确授权页**：开启前必须阅读数据范围、第三方 API、费用和版权提示，并勾选同意
+- **细分开关**：错因诊断、学习计划、练习后自动分析，以及题干 / 选项 / 正确答案 / 解析 / 笔记的数据范围
+- **手动约束**：AI 只给建议；必须手动点「分析并生成计划」和「开始 AI 计划」；不会自动改判题、掌握度、错题本或题库
+- **调用上限**：每次最多分析 5–50 题，每天最多 1–10 次；结果缓存，关闭开关后不再请求
+- **第二阶段能力**：AI 错因分析 + 个性化学习计划；暂不自动生成变式题
+- **API Key**：只保存在本机；可留空使用已记住的 Key，临时 Key 不写入状态或备份
+
+关闭总开关时，除首页新增的功能入口外，原有使用流程和 2.8.0 保持一致。
 
 ## API 自动导入
 
@@ -170,6 +187,7 @@ node tools/qbf-cli.js convert bank.qbf.json --to legacy -o 旧格式.json
 - **题库内富文本**：题干、选项、答案、解析和笔记支持安全 Markdown（加粗、斜体、行内代码、链接、列表、引用），HTML 仍被禁止。
 - **LaTeX 公式**：题干、选项、答案、解析和笔记支持 `$...$`、`$$...$$`、`\(...\)`、`\[...\]`，用 KaTeX 渲染；公式外文本仍按纯文本转义。
 - **中英文切换**：顶部 `EN / 中文` 按钮实时切换界面和内置教程，语言随备份保存；题干、选项等题库内容保持原文。
+- **高级智能（Beta）**：可选 AI 错因分析与学习计划；总开关默认关闭，开启需授权，必须手动开始计划，不自动改判题或掌握度。
 
 ## 目录结构
 
@@ -211,6 +229,7 @@ qrh/
 ## 数据与隐私
 
 - 全部数据保存在浏览器 `localStorage`（键 `qrh.state.v1`），不发起任何网络请求、不上传。
+- 高级智能默认关闭；只有开启并完成授权、手动分析时，才会把所选数据发送到你配置的第三方 API。
 - 题库文件不含练习记录，可以安全分享。
 - 清理浏览器数据 / 卸载 App 会丢失记录；换设备前用「备份全部数据」导出 JSON。
 - 多设备同步 = QBF 题库文件 + 备份文件手动同步；后续可接对象存储做自动同步。
@@ -238,6 +257,7 @@ powershell -ExecutionPolicy Bypass -File tools/build-apk.ps1
 ## 已知限制 / 继续做
 
 - 已支持多空填空、LaTeX 公式和安全 Markdown 富文本；暂不支持原始 HTML、公式编辑器可视化拖拽。
+- 高级智能 Beta 只做错因诊断和学习计划，不自动生成变式题；需要联网和第三方 API，离线不可用。
 - 无账号与云同步；PWA 需要 HTTPS 才能安装到手机桌面。
 - 未内置模拟考试（计时 / 组卷 / 交卷统计），可作为下一个功能。
 - 可以继续接：大模型自动出题与解析、OCR 导入、Word / Excel 直接导入、班级 / 家长报告、Filesystem 自动备份。
