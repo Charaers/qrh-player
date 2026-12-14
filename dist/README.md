@@ -5,14 +5,14 @@
 | 文件 | 说明 |
 | --- | --- |
 | `QRH-3.0.apk` | Android 稳定版（约 629 KB，debug 签名） |
-| `QRH-3.0-PWA.zip` | PWA 部署包（约 2206 KB） |
+| `QRH-3.0-PWA.zip` | PWA 部署包（约 2207 KB） |
 | `pwa-3.0/` | 3.0 PWA 解压目录 |
 | `QRH-3.0-单文件版.html` | 3.0 单文件版（无题库） |
 | `QRH-3.0-计算机网络-单文件版.html` | 3.0 + 27 道计算机网络题 |
 | `题库规则一键包.md` | QBF 2.1 规则包（约 32 KB） |
 
 - 稳定版 APK：1,577,509 字节，versionCode 23，versionName `3.0`
-- SHA-256：`8DC3B0ADFFCF1163D5CE087FC742844E7C75FCC92C4D2B75DE47EBAC2BAE2762`
+- SHA-256：`0F08064A19741782A83BA2681639896C6E95134B5C153BDDA252B711A24C952B`
 - 页脚：`QRH 3.0 · Android / 单文件版 / PWA / Web`
 - 3.0 不包含高级智能
 
@@ -21,7 +21,7 @@
 只作为 pre-release 提供，不会被标记为 latest stable。
 
 - `QRH-3.1-beta.apk`：1,577,509 字节，versionCode 24，含高级智能
-- SHA-256：`7D0D42173D49CC07A2FACB9DC72021A7D91CFBD943521A51D514F351811F5F5D`
+- SHA-256：`25B693067C1B539FEDF371859AC4CD7A7D7150941502FD487A85C7D87BC8EAF0`
 - `QRH-3.1-beta-PWA.zip`、`pwa/`、`QRH-3.1-beta-*.html`：3.1 Beta 资源
 
 ## 历史版本

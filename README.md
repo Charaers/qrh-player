@@ -46,7 +46,7 @@ powershell -ExecutionPolicy Bypass -File tools/build-apk.ps1
 
 ## PWA（手机安装到桌面）
 
-PWA 资源已生成在 `dist/pwa/`（3.1 Beta），压缩包为 [`dist/QRH-3.1-beta-PWA.zip`](dist/QRH-3.1-beta-PWA.zip)（约 2206 KB，含 PDF.js / KaTeX）；3.0 稳定版 PWA 在 `dist/pwa-3.0/`：
+PWA 资源已生成在 `dist/pwa/`（3.1 Beta），压缩包为 [`dist/QRH-3.1-beta-PWA.zip`](dist/QRH-3.1-beta-PWA.zip)（约 2207 KB，含 PDF.js / KaTeX）；3.0 稳定版 PWA 在 `dist/pwa-3.0/`：
 
 - **部署**：把 `dist/pwa` 整个目录上传到任意 HTTPS 静态托管即可，例如 Netlify Drop（直接拖文件夹）、GitHub Pages、Vercel、Cloudflare Pages；稳定版用 `dist/pwa-3.0`。
 - **本地预览**：`node tools/serve.js 8080 --dir dist/pwa`（只有 `localhost` 能注册 Service Worker；局域网 http 不行）；稳定版用 `dist/pwa-3.0`。
@@ -102,6 +102,7 @@ API Key 只保存在本机，可选记住；不会写进备份。完整配置、
 - **明确授权页**：开启前必须阅读数据范围、第三方 API、费用和版权提示，并勾选同意
 - **细分开关**：错因诊断、学习计划、练习后自动分析，以及题干 / 选项 / 正确答案 / 解析 / 笔记的数据范围
 - **手动约束**：AI 只给建议；必须手动点「分析并生成计划」和「开始 AI 计划」；不会自动改判题、掌握度、错题本或题库
+- **一次性生成**：选择 DeepSeek 时可勾选「一次性生成全部题目」，不切分资料并提高输出上限；若未完整返回会自动回退分批补全。
 - **调用上限**：每次最多分析 5–50 题，每天最多 1–10 次；结果缓存，关闭开关后不再请求。设置里可开启「解除全部调用上限」（默认关闭），解除每日次数、单次题数和每题追问限制，可能产生更高 API 费用
 - **单题问问 AI**：开启高级智能并授权后，答完题可在下方直接问 AI；AI 只解释本题，不修改判题或掌握度
 - **第二阶段能力**：AI 错因分析 + 个性化学习计划；暂不自动生成变式题

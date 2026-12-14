@@ -1301,6 +1301,10 @@ function connect(ws) {
     await click('[data-act="import-open"]');
     await click('[data-act="ai-open"]');
     check("AI 生成弹窗打开", (await evaluate('document.querySelector("#dlgAi").open')) === true);
+    check(
+      "DeepSeek 默认勾选一次性生成",
+      (await evaluate("document.querySelector('#aiOneShot').checked")) === true
+    );
     await evaluate(
       "(function(){var p=document.querySelector('#aiPreset');p.value='custom';" +
         "var b=document.querySelector('#aiBaseUrl');b.value=" +

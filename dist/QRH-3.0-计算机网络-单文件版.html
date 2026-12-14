@@ -4601,6 +4601,10 @@ body.is-dragging .drop-overlay {
             <input id="aiAutoImport" type="checkbox" checked />
             <span>生成后直接导入</span>
           </label>
+          <label class="check-line">
+            <input id="aiOneShot" type="checkbox" />
+            <span>一次性生成全部题目（DeepSeek 大上下文，不切分资料）</span>
+          </label>
         </div>
         <p id="aiStatus" class="ai-status" aria-live="polite"></p>
       </div>
@@ -8632,7 +8636,7 @@ window.DEMO_BANKS = [
   };
 
   var AI_PRESETS = {
-    deepseek: { label: "DeepSeek", baseUrl: "https://api.deepseek.com/v1", model: "deepseek-chat" },
+    deepseek: { label: "DeepSeek", baseUrl: "https://api.deepseek.com/v1", model: "deepseek-flash" },
     openai: { label: "OpenAI", baseUrl: "https://api.openai.com/v1", model: "gpt-4o-mini" },
     qwen: { label: "通义千问", baseUrl: "https://dashscope.aliyuncs.com/compatible-mode/v1", model: "qwen-plus" },
     moonshot: { label: "Moonshot", baseUrl: "https://api.moonshot.cn/v1", model: "moonshot-v1-8k" },
@@ -12845,18 +12849,21 @@ window.DEMO_BANKS = [
     var model = $("#aiModel");
     var key = $("#aiKey");
     var remember = $("#aiRemember");
+    var oneShot = $("#aiOneShot");
     if (!baseUrl || !model) return null;
     var config = {
       preset: preset ? preset.value : "custom",
       baseUrl: baseUrl.value.trim(),
       model: model.value.trim(),
-      rememberKey: Boolean(remember && remember.checked)
+      rememberKey: Boolean(remember && remember.checked),
+      oneShot: Boolean(oneShot && oneShot.checked)
     };
     state.settings.ai = {
       preset: config.preset,
       baseUrl: config.baseUrl,
       model: config.model,
-      rememberKey: config.rememberKey
+      rememberKey: config.rememberKey,
+      oneShot: config.oneShot
     };
     save();
     try {
@@ -12878,6 +12885,8 @@ window.DEMO_BANKS = [
     var model = $("#aiModel");
     if (base) base.value = preset.baseUrl;
     if (model) model.value = preset.model;
+    var oneShot = $("#aiOneShot");
+    if (oneShot) oneShot.checked = presetName === "deepseek";
   }
 
   function renderAiFiles() {
@@ -13557,22 +13566,25 @@ window.DEMO_BANKS = [
     if (!window.fetch) return Promise.reject(new Error("当前环境不支持 fetch"));
     var headers = { "Content-Type": "application/json" };
     if (config.apiKey) headers.Authorization = "Bearer " + config.apiKey;
+    var timeoutMs = Number(config.timeoutMs) || 180000;
     var controller = typeof AbortController !== "undefined" ? new AbortController() : null;
     var timer = controller
       ? setTimeout(function () {
           controller.abort();
-        }, 180000)
+        }, timeoutMs)
       : null;
 
+    var requestPayload = {
+      model: config.model,
+      messages: messages,
+      temperature: 0.2,
+      stream: false
+    };
+    if (config.maxTokens) requestPayload.max_tokens = config.maxTokens;
     return httpFetch(endpoint, {
       method: "POST",
       headers: headers,
-      body: JSON.stringify({
-        model: config.model,
-        messages: messages,
-        temperature: 0.2,
-        stream: false
-      }),
+      body: JSON.stringify(requestPayload),
       signal: controller ? controller.signal : undefined
     })
       .then(function (response) {
@@ -13608,7 +13620,7 @@ window.DEMO_BANKS = [
         });
       })
       .catch(function (error) {
-        if (error && error.name === "AbortError") throw new Error("请求超时（180 秒）");
+        if (error && error.name === "AbortError") throw new Error("请求超时（" + Math.round(timeoutMs / 1000) + " 秒）");
         if (error instanceof TypeError) throw new Error("网络请求失败，可能是 CORS、接口地址或网络问题");
         throw error;
       })
@@ -13717,7 +13729,17 @@ window.DEMO_BANKS = [
     var kit = window.QBF_KIT && window.QBF_KIT.text;
     if (!kit) throw new Error("QBF 规则包没有加载");
     var countInstruction;
-    if (batch.total > 0) {
+    if (batch.oneShot) {
+      countInstruction =
+        "资料检测到约 " +
+        (batch.total || "全部") +
+        " 题。请一次性生成资料中的全部题目（第 1–" +
+        (batch.total || "全部") +
+        " 题），不要分批、不要省略、不要合并。严格按资料中的题目顺序；题目 id 从 q001 开始即可，最终会统一重排。";
+      if (chapterPlan && chapterPlan.unique.length) {
+        countInstruction += "\n全局章节（必须原样使用，不得新增或改写）：" + JSON.stringify(chapterPlan.unique) + "。";
+      }
+    } else if (batch.total > 0) {
       countInstruction =
         "资料检测到约 " +
         batch.total +
@@ -13749,7 +13771,7 @@ window.DEMO_BANKS = [
       "你是 QBF 2.1 题库生成器。严格按下面规则工作，只输出一个 JSON 对象；" +
       "第一个字符必须是 {，最后一个字符必须是 }。不要输出解释、Markdown 代码块或任何 JSON 之外的文字。\n\n" +
       kit;
-    var batchSource = sourceForBatch(source, batch);
+    var batchSource = batch.oneShot ? source : sourceForBatch(source, batch);
     var user =
       countInstruction +
       "输出一份完整、可导入的 QBF 2.1 JSON。题目要覆盖资料中的不同知识点；无法确定答案的内容不要编造。" +
@@ -13873,6 +13895,8 @@ window.DEMO_BANKS = [
     if (toggle) toggle.textContent = "显示";
     var remember = $("#aiRemember");
     if (remember) remember.checked = Boolean(config.rememberKey);
+    var oneShot = $("#aiOneShot");
+    if (oneShot) oneShot.checked = Boolean(config.oneShot || (config.preset === "deepseek" && config.oneShot !== false));
     var source = $("#aiSource");
     if (source) source.value = "";
     var auto = $("#aiAutoImport");
@@ -14197,6 +14221,71 @@ window.DEMO_BANKS = [
     var detected = C.detectQuestionCount(source);
     var autoImport = Boolean($("#aiAutoImport") && $("#aiAutoImport").checked);
     var chapterPlan = chapterPlanForSource(source, detected);
+
+    function finishAiResult(result) {
+      if (chapterPlan.chapters.length === detected && result.bank.questions.length === detected) {
+        result.bank.questions.forEach(function (question, index) {
+          if (chapterPlan.chapters[index]) question.chapter = chapterPlan.chapters[index];
+        });
+      }
+      result.shortfall = detected > 0 ? Math.max(0, detected - result.bank.questions.length) : 0;
+      setAiBusy(false);
+      result.fromAI = true;
+      ui.aiSkipOneShot = false;
+      setAiStatus(
+        "生成成功：有效 " +
+          result.bank.questions.length +
+          " 题" +
+          (result.shortfall ? "（资料检测到 " + detected + " 题，部分未生成；请检查后重试）" : ""),
+        result.shortfall ? "bad" : "ok"
+      );
+      closeDialog("#dlgAi");
+      if (autoImport && !(result.warnings && result.warnings.length)) {
+        finishImport(result);
+      } else {
+        previewImport(result);
+      }
+    }
+
+    var useOneShot =
+      Boolean($("#aiOneShot") && $("#aiOneShot").checked) &&
+      isDeepSeekConfig(config) &&
+      !ui.aiSkipOneShot;
+    if (useOneShot) {
+      setAiBusy(true);
+      setAiStatus(
+        detected > 0
+          ? "正在一次性生成全部 " + detected + " 题（DeepSeek 大上下文，不切分资料）…"
+          : "正在一次性生成全部题目（DeepSeek 大上下文）…"
+      );
+      var oneShotConfig = Object.assign({}, config, { maxTokens: 262144, timeoutMs: 600000 });
+      var oneShotBatch = {
+        oneShot: true,
+        index: 0,
+        start: 1,
+        end: detected,
+        total: detected,
+        count: 1
+      };
+      requestAiBank(oneShotConfig, buildAiMessages(source, oneShotBatch, images, chapterPlan))
+        .then(function (result) {
+          if (detected > 0 && result.bank.questions.length < detected) {
+            throw new Error("一次性生成未返回完整题量");
+          }
+          if (detected > 0 && result.bank.questions.length > detected) {
+            result.bank.questions = result.bank.questions.slice(0, detected);
+          }
+          finishAiResult(result);
+        })
+        .catch(function () {
+          ui.aiSkipOneShot = true;
+          setAiBusy(false);
+          setAiStatus("一次性生成未完整返回，自动切换分批重试…");
+          generateAiBank();
+        });
+      return;
+    }
+
     var ranges = [];
     if (detected > 0) {
       for (var rangeStart = 1; rangeStart <= detected; rangeStart += AI_BATCH_SIZE) {
@@ -14265,30 +14354,10 @@ window.DEMO_BANKS = [
 
     chain
       .then(function () {
-        var result = mergeAiBatches(results, { dedup: false });
-        if (chapterPlan.chapters.length === detected && result.bank.questions.length === detected) {
-          result.bank.questions.forEach(function (question, index) {
-            if (chapterPlan.chapters[index]) question.chapter = chapterPlan.chapters[index];
-          });
-        }
-        result.shortfall = detected > 0 ? Math.max(0, detected - result.bank.questions.length) : 0;
-        setAiBusy(false);
-        result.fromAI = true;
-        setAiStatus(
-          "生成成功：有效 " +
-            result.bank.questions.length +
-            " 题" +
-            (result.shortfall ? "（资料检测到 " + detected + " 题，部分未生成；请检查后重试）" : ""),
-          result.shortfall ? "bad" : "ok"
-        );
-        closeDialog("#dlgAi");
-        if (autoImport && !(result.warnings && result.warnings.length)) {
-          finishImport(result);
-        } else {
-          previewImport(result);
-        }
+        finishAiResult(mergeAiBatches(results, { dedup: false }));
       })
       .catch(function (error) {
+        ui.aiSkipOneShot = false;
         setAiBusy(false);
         var message = error && error.message ? error.message : "生成失败";
         if (error && error.details) message += "\n" + importErrorText(error.details, "").slice(0, 600);
@@ -15636,14 +15705,14 @@ window.DEMO_BANKS = [
         "<ul>" +
         "<li><b>服务商</b>：可先选预设，再按需改 Base URL / 模型。</li>" +
         "<li><b>API Base URL</b>：一般填到 <code>/v1</code>，QRH 会补 <code>/chat/completions</code>。</li>" +
-        "<li><b>模型</b>：例如 <code>deepseek-chat</code>、<code>gpt-4o-mini</code>、<code>qwen-plus</code>。</li>" +
+        "<li><b>模型</b>：例如 <code>deepseek-flash</code>、<code>gpt-4o-mini</code>、<code>qwen-plus</code>。</li>" +
         "<li><b>API Key</b>：粘贴后可直接生成；勾选「记住」才会保存在本机。</li>" +
         "</ul>" +
         "<h3>资料与生成</h3>" +
         "<ul>" +
         "<li>可粘贴文本，或添加任意文件 / 文件夹。</li>" +
         "<li>文本直接读取；PDF / Word / PPT / Excel / EPUB / ZIP 尽力提取文字；图片作为视觉输入；音视频等二进制仅记录元数据。</li>" +
-        "<li>题量完全自动判断；题目多时自动分批请求并合并，不设上限。</li>" +
+        "<li>题量完全自动判断；选择 DeepSeek 时可勾选「一次性生成全部题目」，使用大输出直接生成，失败则自动切换分批补全。</li>" +
         "<li>生成结果会做 QBF 校验；失败会自动请求修复一次。</li>" +
         "<li>默认「生成后直接导入」，有警告或同名题库时会先预览。</li>" +
         "</ul>" +
@@ -15660,7 +15729,7 @@ window.DEMO_BANKS = [
         "<li>回到 QRH 的「用 API 生成」，粘贴 Key，选对应 Base URL 和模型。</li>" +
         "</ol>" +
         "<div class=\'tutorial-provider\'><b>DeepSeek</b>" +
-        "<p>Base URL：<code>https://api.deepseek.com/v1</code>；模型：<code>deepseek-chat</code></p>" +
+        "<p>Base URL：<code>https://api.deepseek.com/v1</code>；模型：<code>deepseek-flash</code></p>" +
         "<p>控制台 → API Keys → 创建。</p>" +
         "<div class=\'tutorial-actions\'><button class=\'btn btn-sm\' type=\'button\' data-act=\'open-url\' data-url=\'https://platform.deepseek.com/api_keys\'>打开 DeepSeek 控制台</button></div></div>" +
         "<div class=\'tutorial-provider\'><b>OpenAI</b>" +
@@ -15822,12 +15891,12 @@ window.DEMO_BANKS = [
     ai:
       "<h3>Setup</h3><ol><li>Create an API key in your model provider console.</li><li>Find an OpenAI-compatible Base URL and model name.</li><li>Open Import bank → Generate with API.</li></ol>" +
       "<div class='tutorial-actions'><button class='btn btn-sm btn-primary' type='button' data-act='help' data-topic='ai-key'>How to create an API key</button></div>" +
-      "<h3>Fill in</h3><ul><li><b>Provider</b>: choose a preset, then edit Base URL or model if needed.</li><li><b>Base URL</b>: usually ends with /v1; QRH appends /chat/completions.</li><li><b>Model</b>: e.g. deepseek-chat, gpt-4o-mini, qwen-plus.</li><li><b>API key</b>: paste it; only check Remember to store it locally.</li></ul>" +
-      "<h3>Material and generation</h3><ul><li>Paste text or add any files / folders.</li><li>Text is read directly; PDF / Word / PPT / Excel / EPUB / ZIP are parsed best-effort; images are sent as vision input; audio/video and unknown binaries only contribute metadata.</li><li>Question count is detected automatically and large banks are generated in batches with no fixed cap.</li><li>Results are validated as QBF, repaired once if needed, then imported.</li></ul>" +
+      "<h3>Fill in</h3><ul><li><b>Provider</b>: choose a preset, then edit Base URL or model if needed.</li><li><b>Base URL</b>: usually ends with /v1; QRH appends /chat/completions.</li><li><b>Model</b>: e.g. deepseek-flash, gpt-4o-mini, qwen-plus.</li><li><b>API key</b>: paste it; only check Remember to store it locally.</li></ul>" +
+      "<h3>Material and generation</h3><ul><li>Paste text or add any files / folders.</li><li>Text is read directly; PDF / Word / PPT / Excel / EPUB / ZIP are parsed best-effort; images are sent as vision input; audio/video and unknown binaries only contribute metadata.</li><li>Question count is detected automatically; with DeepSeek you can enable one-shot generation using a large output budget, with automatic batch fallback.</li><li>Results are validated as QBF, repaired once if needed, then imported.</li></ul>" +
       "<div class='tutorial-callout'>The API key is sent only to the Base URL you enter. Browser CORS may block some providers; use a compatible endpoint or proxy in that case.</div>",
     "ai-key":
       "<h3>General steps</h3><ol><li>Sign in to the provider console.</li><li>Open API keys / API 密钥.</li><li>Create a key and copy it; many keys are shown once.</li><li>Paste it into QRH and choose the matching Base URL and model.</li></ol>" +
-      "<div class='tutorial-provider'><b>DeepSeek</b><p>Base URL: <code>https://api.deepseek.com/v1</code>; model: <code>deepseek-chat</code>.</p><div class='tutorial-actions'><button class='btn btn-sm' type='button' data-act='open-url' data-url='https://platform.deepseek.com/api_keys'>Open DeepSeek console</button></div></div>" +
+      "<div class='tutorial-provider'><b>DeepSeek</b><p>Base URL: <code>https://api.deepseek.com/v1</code>; model: <code>deepseek-flash</code>.</p><div class='tutorial-actions'><button class='btn btn-sm' type='button' data-act='open-url' data-url='https://platform.deepseek.com/api_keys'>Open DeepSeek console</button></div></div>" +
       "<div class='tutorial-provider'><b>OpenAI</b><p>Base URL: <code>https://api.openai.com/v1</code>; model: <code>gpt-4o-mini</code> etc.</p><div class='tutorial-actions'><button class='btn btn-sm' type='button' data-act='open-url' data-url='https://platform.openai.com/api-keys'>Open OpenAI console</button></div></div>" +
       "<div class='tutorial-provider'><b>Qwen (Alibaba Cloud Bailian)</b><p>Base URL: <code>https://dashscope.aliyuncs.com/compatible-mode/v1</code>; model: <code>qwen-plus</code>.</p><div class='tutorial-actions'><button class='btn btn-sm' type='button' data-act='open-url' data-url='https://bailian.console.aliyun.com/'>Open Bailian console</button></div></div>" +
       "<div class='tutorial-provider'><b>Moonshot</b><p>Base URL: <code>https://api.moonshot.cn/v1</code>; model: <code>moonshot-v1-8k</code>.</p><div class='tutorial-actions'><button class='btn btn-sm' type='button' data-act='open-url' data-url='https://platform.moonshot.cn/console/api-keys'>Open Moonshot console</button></div></div>" +

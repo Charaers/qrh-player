@@ -8,7 +8,7 @@ QRH 2.4 起可以在软件内直接调用大模型，把教材、笔记、试卷
 
 | 服务商 | Base URL 示例 | 模型示例 |
 | --- | --- | --- |
-| DeepSeek | `https://api.deepseek.com/v1` | `deepseek-chat` |
+| DeepSeek | `https://api.deepseek.com/v1` | `deepseek-flash` |
 | OpenAI | `https://api.openai.com/v1` | `gpt-4o-mini` |
 | 通义千问 | `https://dashscope.aliyuncs.com/compatible-mode/v1` | `qwen-plus` |
 | Moonshot | `https://api.moonshot.cn/v1` | `moonshot-v1-8k` |
@@ -143,3 +143,8 @@ OpenAI 兼容接口
 ## 大批量生成与分批
 
 QRH 会先在完整资料上检测题量，再按每批最多 8 题调用模型；文本资料按题号位置只发送当前批次对应的原文片段，JSON/QBF 资料按 `questions` 子集发送。这样避免整份 450 题资料被整体截断，减少“只生成 111 题”的问题。最终状态会显示有效题数与检测题量的差异。
+
+
+## 一次性生成
+
+选择 DeepSeek 时，导入弹窗可勾选「一次性生成全部题目」：发送完整资料，设置 `max_tokens=262144` 和 600 秒超时，直接生成全部题目。DeepSeek 当前模型上下文 1M、最大输出 384K；若模型未完整返回，QRH 会自动回退到分批补全，不会把不完整结果当成功。
