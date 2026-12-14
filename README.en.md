@@ -46,7 +46,7 @@ Requires JDK 17/21 and Android SDK (`platforms;android-34`, `build-tools;34.0.0`
 
 ## PWA
 
-The deployable PWA is in `dist/pwa-3.0/`; the zip is [`dist/QRH-3.0-PWA.zip`](dist/QRH-3.0-PWA.zip) (approx. 650 KB, includes PDF.js / KaTeX):
+The deployable PWA is in `dist/pwa-3.0/`; the zip is [`dist/QRH-3.0-PWA.zip`](dist/QRH-3.0-PWA.zip) (approx. 654 KB, includes PDF.js / KaTeX):
 
 - **Deploy**: upload `dist/pwa-3.0` to any HTTPS static host (Netlify Drop, GitHub Pages, Vercel, Cloudflare Pages).
 - **Preview locally**: `node tools/serve.js 8080 --dir dist/pwa-3.0` (Service Workers only work on `localhost`, not LAN HTTP).

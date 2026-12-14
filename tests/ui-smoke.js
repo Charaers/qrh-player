@@ -143,7 +143,11 @@ function connect(ws) {
         aiRequests += 1;
         if (body.indexOf("image_url") >= 0) aiSawImage = true;
         let payload;
-        if (body.indexOf("ai_coach") >= 0) {
+        let tutorContent = "";
+        if (body.indexOf("ai_tutor") >= 0) {
+          tutorContent = "这道题的关键是先看题干条件，再逐步代入验证。你的思路方向是对的。";
+          payload = null;
+        } else if (body.indexOf("ai_coach") >= 0) {
           payload = {
             summary: "最近的计算题需要再巩固。",
             weakConcepts: [
@@ -173,7 +177,7 @@ function connect(ws) {
           "Access-Control-Allow-Origin": "*",
           "Cache-Control": "no-store"
         });
-        res.end(JSON.stringify({ choices: [{ message: { content: JSON.stringify(payload) } }] }));
+        res.end(JSON.stringify({ choices: [{ message: { content: tutorContent || JSON.stringify(payload) } }] }));
       });
       return;
     }
@@ -280,6 +284,18 @@ function connect(ws) {
     check("设置页可打开", (await evaluate("document.querySelector('#dlgSettings').open")) === true);
     check("设置页语言按钮", (await evaluate("document.querySelector('#setLangZh').classList.contains('active')")) === true);
     check("设置页包含高级智能", (await evaluate("document.querySelector('#settingsAdvanced').hidden")) === false);
+    check("设置页有单选自动下一题开关", (await evaluate("!!document.querySelector('#setAutoNext')")) === true);
+    await evaluate(
+      "(function(){var c=document.querySelector('#setAutoNext');c.checked=true;c.dispatchEvent(new Event('change',{bubbles:true}));})()"
+    );
+    await sleep(260);
+    check(
+      "自动下一题开关已保存",
+      (await evaluate("localStorage.getItem('qrh.state.v1') || ''")).indexOf('"autoNextSingle":true') >= 0
+    );
+    await evaluate(
+      "(function(){var c=document.querySelector('#setAutoNext');c.checked=false;c.dispatchEvent(new Event('change',{bubbles:true}));})()"
+    );
     await screenshot("settings");
     await click('[data-act="settings-close"]');
 
@@ -1225,6 +1241,10 @@ function connect(ws) {
     );
     await click(".option");
     check("答题后显示笔记入口", (await evaluate("!!document.querySelector('.note-preview')")) === true);
+    check(
+      "答题页内联笔记直接可编辑",
+      (await evaluate("document.querySelector('[data-note-input]') && document.querySelector('[data-note-input]').tagName")) === "TEXTAREA"
+    );
     await screenshot("practice-note");
     await click('[data-act="note-open"]');
     check(
@@ -1232,6 +1252,14 @@ function connect(ws) {
       (await evaluate("document.querySelector('#noteText').value")) === "这是测试笔记"
     );
     await click('[data-act="note-close"]');
+    await evaluate(
+      "(function(){var t=document.querySelector('[data-note-input]');t.value='直接记录的笔记内容';t.dispatchEvent(new Event('input',{bubbles:true}));})()"
+    );
+    await sleep(260);
+    check(
+      "内联笔记自动保存",
+      (await evaluate("localStorage.getItem('qrh.state.v1') || ''")).indexOf("直接记录的笔记内容") >= 0
+    );
     await backHome();
 
     console.log("\nAPI / URL 自动导入");
@@ -1490,6 +1518,19 @@ function connect(ws) {
       (await evaluate("document.querySelector('.practice-title b').textContent")).indexOf("AI 计划") >= 0
     );
     await screenshot("advanced-plan");
+    await click(".option");
+    await sleep(180);
+    check("作答后显示问问 AI", (await evaluate("!!document.querySelector('.ask-ai-btn')")) === true);
+    await click('[data-act="ask-ai"]');
+    await waitFor(async function () {
+      var text = await evaluate(
+        "document.querySelector('#dlgAskAi').open ? document.querySelector('#askAiMessages').textContent : ''"
+      );
+      return text.indexOf("关键是") >= 0;
+    }, "AI 解答题目", 10000);
+    check("问问 AI 回答显示", (await evaluate("document.querySelector('#askAiMessages').textContent")).indexOf("关键是") >= 0);
+    await screenshot("ask-ai");
+    await click('[data-act="ask-ai-close"]');
     await backHome();
     await click('[data-act="settings-open"]');
     await click('[data-act="settings-advanced"]');

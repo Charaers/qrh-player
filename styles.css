@@ -3175,6 +3175,127 @@ html.is-mobile-shell .kbd-hint {
   white-space: pre-wrap;
 }
 
+.note-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.note-input {
+  display: block;
+  width: 100%;
+  min-height: 72px;
+  margin: 4px 0 0;
+  padding: 9px 10px;
+  border: 1px solid var(--line-strong);
+  border-radius: 9px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  line-height: 1.55;
+  resize: vertical;
+}
+
+.note-input:focus {
+  outline: 2px solid var(--brand);
+  outline-offset: 1px;
+}
+
+.note-status {
+  margin-top: 4px;
+  color: var(--text-3);
+  font-size: 11px;
+}
+
+.ask-ai-btn {
+  white-space: nowrap;
+}
+
+.ask-ai-context {
+  max-height: 190px;
+  margin-bottom: 10px;
+  padding: 10px 12px;
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface-2);
+  color: var(--text-2);
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.ask-ai-context b {
+  color: var(--text);
+}
+
+.ask-ai-messages {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-height: 340px;
+  padding: 4px 2px 8px;
+  overflow: auto;
+}
+
+.ask-ai-msg {
+  max-width: 90%;
+  padding: 9px 12px;
+  border-radius: 12px;
+  font-size: 13px;
+  line-height: 1.65;
+}
+
+.ask-ai-msg.user {
+  align-self: flex-end;
+  border-bottom-right-radius: 4px;
+  background: var(--brand);
+  color: #fff;
+}
+
+.ask-ai-msg.assistant {
+  align-self: flex-start;
+  border: 1px solid var(--line);
+  border-bottom-left-radius: 4px;
+  background: var(--surface-2);
+  color: var(--text);
+}
+
+.ask-ai-role {
+  margin-bottom: 3px;
+  color: var(--text-3);
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.ask-ai-msg.assistant p {
+  margin: 0 0 6px;
+}
+
+.ask-ai-msg.assistant p:last-child {
+  margin-bottom: 0;
+}
+
+.ask-ai-compose {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.ask-ai-compose textarea {
+  flex: 1;
+  min-height: 52px;
+  max-height: 130px;
+  resize: vertical;
+}
+
+.ask-ai-compose .btn {
+  flex: none;
+}
+
 .browse-toolbar {
   display: flex;
   align-items: center;

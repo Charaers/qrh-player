@@ -490,12 +490,29 @@
       </div>
       <div class="dialog-body">
         <p id="noteQuestionStem" class="hint"></p>
-        <textarea id="noteText" class="text-area" rows="6" maxlength="5000" placeholder="记下易错点、解题思路、老师补充……"></textarea>
+        <textarea id="noteText" class="text-area" rows="6" maxlength="8000" placeholder="记下易错点、解题思路、老师补充……"></textarea>
       </div>
       <div class="dialog-foot">
         <button class="btn btn-ghost btn-sm btn-danger-text" type="button" data-act="note-delete" id="noteDeleteBtn" hidden>删除笔记</button>
         <button class="btn btn-ghost btn-sm" type="button" data-act="note-close">取消</button>
         <button class="btn btn-primary btn-sm" type="button" data-act="note-save">保存笔记</button>
+      </div>
+    </dialog>
+
+    <!-- 问问 AI -->
+    <dialog id="dlgAskAi" class="dialog dialog-wide ask-ai-dialog" aria-labelledby="dlgAskAiTitle">
+      <div class="dialog-head">
+        <h2 id="dlgAskAiTitle">问问 AI <span class="beta-badge">Beta</span></h2>
+        <button class="icon-btn" type="button" data-act="ask-ai-close" aria-label="关闭">✕</button>
+      </div>
+      <div class="dialog-body">
+        <div id="askAiContext" class="ask-ai-context"></div>
+        <div id="askAiMessages" class="ask-ai-messages"></div>
+        <div class="ask-ai-compose">
+          <textarea id="askAiInput" class="text-area" rows="2" maxlength="2000" placeholder="继续追问：为什么错了？这一步怎么想？还有更简单的方法吗？"></textarea>
+          <button class="btn btn-primary btn-sm" type="button" data-act="ask-ai-send" id="askAiSend">发送</button>
+        </div>
+        <p class="hint" id="askAiStatus">AI 回答仅供学习参考，不会修改判题、掌握度或题库。</p>
       </div>
     </dialog>
 
@@ -521,6 +538,10 @@
         <label class="switch switch-line settings-switch">
           <input id="setTimer" type="checkbox" />
           <span>练习时显示计时</span>
+        </label>
+        <label class="switch switch-line settings-switch">
+          <input id="setAutoNext" type="checkbox" />
+          <span>单选题答对后自动进入下一题</span>
         </label>
         <div id="settingsAdvanced" class="settings-advanced">
           <h3 class="settings-heading">高级智能 <span class="beta-badge">Beta</span></h3>
