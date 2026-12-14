@@ -315,7 +315,7 @@
     <!-- 题目编辑器 -->
     <dialog id="dlgEditor" class="dialog dialog-wide" aria-labelledby="dlgEditorTitle">
       <div class="dialog-head">
-        <h2 id="dlgEditorTitle">编辑题目 <button class="help-btn" type="button" data-act="help" data-topic="editor" aria-label="查看教程" title="查看教程">?</button></h2>
+        <h2 id="dlgEditorTitle"><span id="editTitleText">编辑题目</span> <button class="help-btn" type="button" data-act="help" data-topic="editor" aria-label="查看教程" title="查看教程">?</button></h2>
         <button class="icon-btn" type="button" data-act="editor-cancel" aria-label="关闭">✕</button>
       </div>
       <div class="dialog-body">
@@ -339,13 +339,26 @@
           <span>题干</span>
           <textarea id="editStem" class="text-area" rows="3" maxlength="5000" placeholder="题目内容"></textarea>
         </label>
+        <div class="md-toolbar" aria-label="插入格式">
+          <span>格式</span>
+          <button type="button" data-act="md-insert" data-before="**" data-after="**" title="加粗">B</button>
+          <button type="button" data-act="md-insert" data-before="*" data-after="*" title="斜体">I</button>
+          <button type="button" data-act="md-insert" data-before="`" data-after="`" title="行内代码">&lt;/&gt;</button>
+          <button type="button" data-act="md-insert" data-before="$" data-after="$" title="行内公式">∑</button>
+          <button type="button" data-act="md-insert" data-before="&#10;- " data-after="" title="列表">• 列表</button>
+          <em>支持 Markdown + LaTeX</em>
+        </div>
         <label class="form-field" id="editOptionsWrap">
           <span>选项 <em>每行一个，不要写 A. 前缀</em></span>
           <textarea id="editOptions" class="text-area" rows="4" placeholder="选项一&#10;选项二"></textarea>
         </label>
-        <label class="form-field">
+        <label class="form-field" id="editAnswerWrap">
           <span>答案 <em id="editAnswerHint">单选填 B；多选填 A,C；判断填 对/错；填空多个答案用 | 分隔</em></span>
           <textarea id="editAnswer" class="text-area" rows="2" placeholder="B"></textarea>
+        </label>
+        <label class="form-field" id="editBlanksWrap" hidden>
+          <span>填空答案 <em>每行一个空；同一空多个可接受答案用 | 分隔</em></span>
+          <textarea id="editBlanks" class="text-area" rows="3" placeholder="24|/24&#10;255.255.255.0"></textarea>
         </label>
         <label class="form-field">
           <span>解析 <em>可选</em></span>

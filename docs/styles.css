@@ -2429,6 +2429,105 @@ kbd {
   margin: 0;
 }
 
+.md-toolbar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: -4px 0 10px;
+  color: var(--text-3);
+  font-size: 11px;
+}
+
+.md-toolbar button {
+  min-width: 26px;
+  padding: 3px 7px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--surface-2);
+  color: var(--text-2);
+  font: inherit;
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.md-toolbar button:hover {
+  border-color: var(--brand);
+  color: var(--brand);
+}
+
+.md-toolbar em {
+  margin-left: 4px;
+  font-style: normal;
+}
+
+.fill-multi {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.fill-blank {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.fill-blank span {
+  min-width: 64px;
+  color: var(--text-3);
+  font-size: 11.5px;
+}
+
+.fill-blank input {
+  flex: 1;
+  min-width: 0;
+}
+
+.fb-blank-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 6px 0;
+  font-size: 12px;
+}
+
+.fb-blank {
+  padding: 4px 8px;
+  border-radius: 6px;
+}
+
+.fb-blank.ok {
+  background: var(--ok-soft);
+  color: var(--ok);
+}
+
+.fb-blank.bad {
+  background: var(--bad-soft);
+  color: var(--bad);
+}
+
+.rich-text strong {
+  font-weight: 750;
+}
+
+.rich-text em {
+  font-style: italic;
+}
+
+.rich-text code {
+  padding: 1px 4px;
+  border-radius: 4px;
+  background: var(--surface-2);
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  font-size: 0.92em;
+}
+
+.rich-text a {
+  color: var(--brand);
+  text-decoration: underline;
+}
+
 .ai-form {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));

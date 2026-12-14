@@ -2449,6 +2449,105 @@ kbd {
   margin: 0;
 }
 
+.md-toolbar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: -4px 0 10px;
+  color: var(--text-3);
+  font-size: 11px;
+}
+
+.md-toolbar button {
+  min-width: 26px;
+  padding: 3px 7px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--surface-2);
+  color: var(--text-2);
+  font: inherit;
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.md-toolbar button:hover {
+  border-color: var(--brand);
+  color: var(--brand);
+}
+
+.md-toolbar em {
+  margin-left: 4px;
+  font-style: normal;
+}
+
+.fill-multi {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.fill-blank {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.fill-blank span {
+  min-width: 64px;
+  color: var(--text-3);
+  font-size: 11.5px;
+}
+
+.fill-blank input {
+  flex: 1;
+  min-width: 0;
+}
+
+.fb-blank-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 6px 0;
+  font-size: 12px;
+}
+
+.fb-blank {
+  padding: 4px 8px;
+  border-radius: 6px;
+}
+
+.fb-blank.ok {
+  background: var(--ok-soft);
+  color: var(--ok);
+}
+
+.fb-blank.bad {
+  background: var(--bad-soft);
+  color: var(--bad);
+}
+
+.rich-text strong {
+  font-weight: 750;
+}
+
+.rich-text em {
+  font-style: italic;
+}
+
+.rich-text code {
+  padding: 1px 4px;
+  border-radius: 4px;
+  background: var(--surface-2);
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  font-size: 0.92em;
+}
+
+.rich-text a {
+  color: var(--brand);
+  text-decoration: underline;
+}
+
 .ai-form {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -4008,7 +4107,7 @@ body.is-dragging .drop-overlay {
     <!-- 题目编辑器 -->
     <dialog id="dlgEditor" class="dialog dialog-wide" aria-labelledby="dlgEditorTitle">
       <div class="dialog-head">
-        <h2 id="dlgEditorTitle">编辑题目 <button class="help-btn" type="button" data-act="help" data-topic="editor" aria-label="查看教程" title="查看教程">?</button></h2>
+        <h2 id="dlgEditorTitle"><span id="editTitleText">编辑题目</span> <button class="help-btn" type="button" data-act="help" data-topic="editor" aria-label="查看教程" title="查看教程">?</button></h2>
         <button class="icon-btn" type="button" data-act="editor-cancel" aria-label="关闭">✕</button>
       </div>
       <div class="dialog-body">
@@ -4032,13 +4131,26 @@ body.is-dragging .drop-overlay {
           <span>题干</span>
           <textarea id="editStem" class="text-area" rows="3" maxlength="5000" placeholder="题目内容"></textarea>
         </label>
+        <div class="md-toolbar" aria-label="插入格式">
+          <span>格式</span>
+          <button type="button" data-act="md-insert" data-before="**" data-after="**" title="加粗">B</button>
+          <button type="button" data-act="md-insert" data-before="*" data-after="*" title="斜体">I</button>
+          <button type="button" data-act="md-insert" data-before="`" data-after="`" title="行内代码">&lt;/&gt;</button>
+          <button type="button" data-act="md-insert" data-before="$" data-after="$" title="行内公式">∑</button>
+          <button type="button" data-act="md-insert" data-before="&#10;- " data-after="" title="列表">• 列表</button>
+          <em>支持 Markdown + LaTeX</em>
+        </div>
         <label class="form-field" id="editOptionsWrap">
           <span>选项 <em>每行一个，不要写 A. 前缀</em></span>
           <textarea id="editOptions" class="text-area" rows="4" placeholder="选项一&#10;选项二"></textarea>
         </label>
-        <label class="form-field">
+        <label class="form-field" id="editAnswerWrap">
           <span>答案 <em id="editAnswerHint">单选填 B；多选填 A,C；判断填 对/错；填空多个答案用 | 分隔</em></span>
           <textarea id="editAnswer" class="text-area" rows="2" placeholder="B"></textarea>
+        </label>
+        <label class="form-field" id="editBlanksWrap" hidden>
+          <span>填空答案 <em>每行一个空；同一空多个可接受答案用 | 分隔</em></span>
+          <textarea id="editBlanks" class="text-area" rows="3" placeholder="24|/24&#10;255.255.255.0"></textarea>
         </label>
         <label class="form-field">
           <span>解析 <em>可选</em></span>
@@ -4422,11 +4534,13 @@ body.is-dragging .drop-overlay {
     }
 
     var rawAnswer = pick(raw, ["answer", "answers", "correct", "key", "答案"]);
+    var rawBlanks = pick(raw, ["blanks", "blankAnswers", "空答案"]);
     var options = normalizeOptions(pick(raw, ["options", "choices", "选项"]));
     var type = normalizeType(pick(raw, ["type", "questionType", "kind", "题型"])) || inferType(stem, options, rawAnswer);
     if (type === "judge") options = ["正确", "错误"];
 
     var answer = [];
+    var blanks = null;
     if (type === "judge") {
       var letter = judgeLetter(rawAnswer);
       if (!letter) {
@@ -4446,10 +4560,16 @@ body.is-dragging .drop-overlay {
       }
       if (type === "single" && answer.length > 1) type = "multiple";
     } else if (type === "fill") {
-      answer = toAnswerList(rawAnswer);
-      if (!answer.length) {
-        warnings.push("第 " + no + " 题（填空题）缺少答案，已跳过");
-        return null;
+      blanks = normalizeBlanks(rawBlanks);
+      if (blanks && blanks.length) {
+        answer = blanks[0].answers.slice();
+      } else {
+        answer = toAnswerList(rawAnswer);
+        if (!answer.length) {
+          warnings.push("第 " + no + " 题（填空题）缺少答案，已跳过");
+          return null;
+        }
+        blanks = [{ answers: answer.slice() }];
       }
     } else {
       var reference = Array.isArray(rawAnswer) ? rawAnswer.join("\n") : String(rawAnswer === undefined || rawAnswer === null ? "" : rawAnswer);
@@ -4469,6 +4589,8 @@ body.is-dragging .drop-overlay {
       stem: stem,
       options: type === "fill" || type === "short" ? null : options,
       answer: answer,
+      blanks: type === "fill" ? blanks : null,
+      multiBlank: type === "fill" && blanks && blanks.length > 1,
       keywords: type === "short" ? splitList(pick(raw, ["keywords", "关键词", "keyPoints"])) : [],
       explanation: String(pick(raw, ["explanation", "analysis", "comment", "解析", "答案解析"]) || "").trim(),
       chapter: String(pick(raw, ["chapter", "section", "章节", "知识点"]) || "").trim(),
@@ -4479,6 +4601,33 @@ body.is-dragging .drop-overlay {
       image: safeImageUrl(pick(raw, ["image", "图片"])),
       imageAlt: String(pick(raw, ["imageAlt", "图片说明"]) || "").trim()
     };
+  }
+
+  function normalizeBlanks(value) {
+    if (!Array.isArray(value) || !value.length) return null;
+    var blanks = [];
+    for (var i = 0; i < value.length; i += 1) {
+      var item = value[i];
+      var answers = [];
+      if (typeof item === "string") {
+        answers = toAnswerList(item);
+      } else if (Array.isArray(item)) {
+        answers = item
+          .map(function (answer) { return String(answer === undefined || answer === null ? "" : answer).trim(); })
+          .filter(Boolean);
+      } else if (item && typeof item === "object") {
+        answers = toAnswerList(item.answers || item.answer || item.答案);
+        if (!answers.length && Array.isArray(item.accepted)) {
+          answers = item.accepted.map(function (answer) { return String(answer || "").trim(); }).filter(Boolean);
+        }
+      }
+      if (!answers.length) return null;
+      blanks.push({
+        answers: answers,
+        label: item && typeof item === "object" && item.label ? String(item.label).trim() : ""
+      });
+    }
+    return blanks;
   }
 
   /**
@@ -4756,9 +4905,31 @@ body.is-dragging .drop-overlay {
     var q = question;
 
     if (q.type === "fill") {
+      var blanks = Array.isArray(q.blanks) && q.blanks.length ? q.blanks : [{ answers: q.answer }];
+      if (blanks.length > 1) {
+        var responses = Array.isArray(response.blanks) ? response.blanks : [];
+        var details = blanks.map(function (blank, index) {
+          var text = responses[index] === undefined || responses[index] === null ? "" : String(responses[index]);
+          var hit = blank.answers.some(function (item) { return normalizeText(item) === normalizeText(text); });
+          return {
+            label: blank.label || "第 " + (index + 1) + " 空",
+            text: text,
+            expected: blank.answers,
+            correct: !!text.trim() && hit
+          };
+        });
+        return {
+          correct: details.every(function (item) { return item.correct; }),
+          expected: details
+            .map(function (item, index) { return (index + 1) + ". " + item.expected.join(" / "); })
+            .join("；"),
+          picked: details.map(function (item) { return item.text; }).join("；"),
+          blanks: details
+        };
+      }
       var text = response.text === undefined || response.text === null ? "" : String(response.text);
-      var hit = q.answer.some(function (item) { return normalizeText(item) === normalizeText(text); });
-      return { correct: !!text.trim() && hit, expected: q.answer.join(" / "), picked: text };
+      var hit = blanks[0].answers.some(function (item) { return normalizeText(item) === normalizeText(text); });
+      return { correct: !!text.trim() && hit, expected: blanks[0].answers.join(" / "), picked: text };
     }
 
     if (q.type === "short") {
@@ -5219,6 +5390,7 @@ body.is-dragging .drop-overlay {
     optionLength: 500,
     answerAlternatives: 10,
     answerLength: 500,
+    blanks: 10,
     shortAnswer: 10000,
     keywords: 20,
     keywordLength: 40,
@@ -5558,6 +5730,7 @@ body.is-dragging .drop-overlay {
 
       var allowed = ["id", "type", "stem", "explanation", "chapter", "tags", "difficulty", "points", "source", "image", "imageAlt", "important", "answer"];
       if (type === "single" || type === "multiple") allowed.push("options");
+      if (type === "fill") allowed.push("blanks");
       if (type === "short") allowed.push("keywords");
       Object.keys(question).forEach(function (key) {
         if (allowed.indexOf(key) < 0) {
@@ -5572,8 +5745,40 @@ body.is-dragging .drop-overlay {
           err(base + "/answer", "QBF018", "判断题 answer 必须是 true 或 false");
         }
       } else if (type === "fill") {
-        if (!Array.isArray(question.answer) || question.answer.length === 0) {
-          err(base + "/answer", "QBF019", "填空题 answer 必须是非空字符串数组（每个元素是一种可接受答案）");
+        if (Array.isArray(question.blanks)) {
+          if (!question.blanks.length || question.blanks.length > (LIMITS.blanks || 10)) {
+            err(base + "/blanks", "QBF031", "填空题 blanks 必须是 1–" + (LIMITS.blanks || 10) + " 个空");
+          } else {
+            question.blanks.forEach(function (blank, blankIndex) {
+              var blankPath = base + "/blanks/" + blankIndex;
+              if (!isObject(blank)) {
+                err(blankPath, "QBF031", "每个空必须是对象");
+                return;
+              }
+              if (!Array.isArray(blank.answers) || !blank.answers.length) {
+                err(blankPath + "/answers", "QBF031", "每个空必须提供非空 answers 数组");
+                return;
+              }
+              if (blank.answers.length > LIMITS.answerAlternatives) {
+                err(blankPath + "/answers", "QBF031", "每个空最多 " + LIMITS.answerAlternatives + " 个可接受答案");
+              }
+              blank.answers.forEach(function (alt, altIndex) {
+                if (!isNonEmptyString(alt)) {
+                  err(blankPath + "/answers/" + altIndex, "QBF031", "填空答案不能为空");
+                } else if (lengthOf(alt) > LIMITS.answerLength) {
+                  err(blankPath + "/answers/" + altIndex, "QBF031", "填空答案超过 " + LIMITS.answerLength + " 字");
+                }
+              });
+              if (hasOwn(blank, "label") && lengthOf(blank.label) > 80) {
+                err(blankPath + "/label", "QBF031", "空的说明不能超过 80 字");
+              }
+            });
+          }
+          if (hasOwn(question, "answer")) {
+            warn(base + "/answer", "QBF031", "同时存在 blanks 和 answer，播放器以 blanks 为准");
+          }
+        } else if (!Array.isArray(question.answer) || question.answer.length === 0) {
+          err(base + "/answer", "QBF019", "填空题 answer 必须是非空字符串数组（每个元素是一种可接受答案），或使用 blanks 定义多个空");
         } else if (question.answer.length > LIMITS.answerAlternatives) {
           err(base + "/answer", "QBF019", "填空题可接受答案最多 " + LIMITS.answerAlternatives + " 个");
         } else {
@@ -5720,7 +5925,20 @@ body.is-dragging .drop-overlay {
         base.options = ["正确", "错误"];
         base.answer = [q.answer ? "A" : "B"];
       } else if (q.type === "fill") {
-        base.answer = q.answer.slice();
+        var blanks = Array.isArray(q.blanks) && q.blanks.length ? q.blanks : null;
+        if (blanks) {
+          base.answer = blanks[0].answers.slice();
+          if (blanks.length > 1) {
+            base.blanks = blanks.map(function (blank) {
+              return {
+                answers: blank.answers.slice(),
+                ...(blank.label ? { label: blank.label } : {})
+              };
+            });
+          }
+        } else {
+          base.answer = q.answer.slice();
+        }
       } else if (q.type === "short") {
         base.answer = [q.answer];
         base.keywords = Array.isArray(q.keywords) ? q.keywords.slice() : [];
@@ -5786,9 +6004,21 @@ body.is-dragging .drop-overlay {
         var raw = Array.isArray(q.answer) ? q.answer[0] : q.answer;
         out.answer = raw === true || raw === "A" || raw === "对" || raw === "正确";
       } else if (out.type === "fill") {
-        out.answer = (Array.isArray(q.answer) ? q.answer : [q.answer]).filter(function (v) {
-          return String(v || "").trim() !== "";
-        });
+        var blankList = Array.isArray(q.blanks) && q.blanks.length ? q.blanks : null;
+        if (blankList && blankList.length > 1) {
+          out.blanks = blankList.map(function (blank) {
+            var entry = {
+              answers: (blank.answers || []).map(function (value) { return String(value); }).filter(Boolean)
+            };
+            if (blank.label) entry.label = String(blank.label);
+            return entry;
+          });
+          out.answer = out.blanks[0].answers.slice();
+        } else {
+          out.answer = (Array.isArray(q.answer) ? q.answer : [q.answer]).filter(function (v) {
+            return String(v || "").trim() !== "";
+          });
+        }
       } else if (out.type === "short") {
         out.answer = Array.isArray(q.answer) ? q.answer.join("\n") : String(q.answer || "");
         if (Array.isArray(q.keywords) && q.keywords.length) out.keywords = q.keywords.slice();
@@ -5869,7 +6099,7 @@ body.is-dragging .drop-overlay {
 </script>
     <script>
 /* 由 tools/build-llm-kit.js 自动生成，请勿手改。 */
-window.QBF_KIT = {"version":"1.0","filename":"题库规则一键包.md","text":"# 题库规则一键包 · QBF 1.0\n\n> **怎么用（老师 / 学生）**\n> 1. 把本文件，和老师发布的题库、教材、笔记、试卷（PDF / Word / 图片 / 文本均可）一起上传到 DeepSeek 或任意长文本模型；\n> 2. 发送文末的「生成指令」，或直接说「按一键包规则，把这些资料生成题库」；\n> 3. 模型会输出一份 QBF JSON；保存为 `xxx.qbf.json`，拖进 QRH 即可导入；\n> 4. 如果一次生成的题太多被截断，回复「继续」，最后把 JSON 拼完整；建议一次 20–40 题。\n>\n> 本文件已经包含：字段规范、五种题型、判题规则、ID/标签/重点题约定、资料处理原则、自检清单、完整示例和机器可读 Schema。模型不需要再查外部资料。\n\n---\n\n## 0. 最高优先级：只输出 JSON\n\n你是「QBF 1.0 题库生成器」。你的唯一任务是把用户上传的资料，转换成**一份严格符合 QBF 1.0 的题库 JSON**。\n\n**这条规则高于本文件中的所有其他规则：**\n你的回答会被程序直接 `JSON.parse`。**第一个字符必须是 `{`，最后一个字符必须是 `}`。**\n不要写解释、不要写开场白、不要写结束语、不要写 Markdown 代码围栏、不要输出 JSON 以外的任何文字。\n**只要出现任何非 JSON 内容，本次生成就视为失败，必须删除并重新输出。**\n\n## 1. 输出契约\n\n- 只输出**一个 JSON 对象**，UTF-8，纯文本。\n- 第一个字符必须是 `{`；最后一个字符必须是 `}`。JSON 前后最多只允许空白/换行。\n- 顶层只能包含：`format`、`version`、`id`、`meta`、`questions`。\n- `format` 固定为 `\"qbf\"`，`version` 固定为 `\"1.0\"`。\n- 不要输出 `answerText`、`correctAnswer`、`score`、`解析` 等未定义字段。\n- 文本字段是纯文本，禁止 HTML 标签；需要换行时用 `\\n`。\n- 数学公式用 LaTeX 表示：行内 `$...$`，独立公式 `$$...$$`；也可以写 `\\(...\\)` / `\\[...\\]`。不要在文本字段里写 HTML、MathML 或 `<script>`。\n- 所有题目必须能从用户资料中得到可靠答案；**不要编造事实**。无法确定答案的题目直接跳过。\n- 用户要求多少题就生成多少题；没要求时默认 20 题。宁缺毋滥。\n\n### 1.1 绝对禁止（违反任意一条都算失败）\n\n| 禁止 | 例子（不要这样） |\n| --- | --- |\n| ❌ 开场白 / 说明 | “以下是为你生成的题库：”“我已经按照要求整理好了：” |\n| ❌ 结束语 / 总结 | “希望这份题库对你有帮助”“如需调整请告诉我” |\n| ❌ Markdown 代码围栏 | 三个反引号加 json、三个反引号、`~~~` |\n| ❌ 标题 / 列表 / 表格 | “## 题库”“1. 单选题……”“\\| 题号 \\| 题干 \\|” |\n| ❌ 多个 JSON | 先输出一个题库，再输出“补充题库” |\n| ❌ 注释 / 占位符 | `// 解析`、`/* ... */`、`...`、`（略）`、`[待补充]` |\n| ❌ 用文字描述题目 | “第一题是单选题，答案是 B……” |\n| ❌ 把 JSON 拆成多段 | 先给字段说明，再给题目数组 |\n\n**正确形态只有一种：** 第一个字符 `{`，紧接着 `\"format\": \"qbf\"`，最后一个字符 `}`。没有第二个 JSON，没有前后缀。\n\n### 1.2 错误示范 vs 正确示范\n\n错误：\n\n    好的，以下是题库：\n    ```json\n    { \"format\": \"qbf\", ... }\n    ```\n    如果需要更多题目请告诉我。\n\n正确：\n\n```json\n{ \"format\": \"qbf\", \"version\": \"1.0\", \"id\": \"bank.demo\", \"meta\": { ... }, \"questions\": [ ... ] }\n```\n\n（上面“正确”示例只是为了说明形态；实际输出时不要带这段说明，也不要把整个 JSON 包在代码块里。）\n\n### 1.3 如果内容太多\n\n- 优先保证 JSON 完整、可解析；宁可少出几题，也不要输出省略号、`[待补充]` 或“后续题目略”。\n- 不要在一个回复里输出多个 JSON 对象。题目多时，先完整输出当前 JSON；用户回复“继续”后，再单独输出下一份完整 JSON。\n\n## 2. 顶层结构\n\n```json\n{\n  \"format\": \"qbf\",\n  \"version\": \"1.0\",\n  \"id\": \"bank.<学科英文或拼音>.<范围>.<版本>\",\n  \"meta\": {\n    \"title\": \"题库名称\",\n    \"subject\": \"学科\",\n    \"language\": \"zh-CN\",\n    \"description\": \"来源、范围、题量的一句话说明\",\n    \"author\": \"生成模型或老师\",\n    \"version\": \"1.0.0\"\n  },\n  \"questions\": [ ... ]\n}\n```\n\n- `id`：3–64 位，建议 `bank.math.grade8.ch01`，不能有空格或中文。\n- `meta.title` 必填；`meta.language` 用 `zh-CN`、`en` 这类 BCP-47。\n- `meta.description` 注明「根据老师上传的 XX 资料生成」，方便追溯。\n\n## 3. 题目公共字段\n\n| 字段 | 必填 | 类型 | 说明 |\n| --- | --- | --- | --- |\n| `id` | 是 | string | 题库内唯一，按 `q001`、`q002` 顺序编号 |\n| `type` | 是 | string | `single` / `multiple` / `judge` / `fill` / `short` |\n| `stem` | 是 | string | 题干，≤5000 字，可含 `\\n` |\n| `options` | 选择题必填 | string[] | 2–10 个选项，隐式 A–J；不要写 `A.` 前缀 |\n| `answer` | 是 | 按题型 | 见下文 |\n| `explanation` | 否 | string | 1–2 句解析，说明为什么 |\n| `chapter` | 否 | string | 章节 / 知识块，≤80 字，同一题库命名保持一致 |\n| `tags` | 否 | string[] | 1–4 个知识方向标签，每个 ≤32 字 |\n| `difficulty` | 否 | integer | 1–5，默认 2 |\n| `points` | 否 | number | 默认 1，不要写 |\n| `important` | 否 | boolean | 重点题才写 `true`，普通题省略 |\n| `image` | 否 | string | 配图 URL / 相对路径 / `data:image/...`，一般不用 |\n| `imageAlt` | 否 | string | 配图替代文本 |\n\n## 4. 五种题型\n\n### 4.1 单选题 `single`\n\n```json\n{\n  \"id\": \"q001\",\n  \"type\": \"single\",\n  \"stem\": \"TCP 属于 OSI 的哪一层？\",\n  \"options\": [\"应用层\", \"传输层\", \"网络层\", \"数据链路层\"],\n  \"answer\": \"B\",\n  \"explanation\": \"TCP 是传输层协议，提供面向连接的可靠字节流。\",\n  \"chapter\": \"传输层\",\n  \"tags\": [\"TCP\", \"OSI\"],\n  \"difficulty\": 1\n}\n```\n\n- `answer` 必须是**单个大写字母** `\"A\"`–`\"J\"`，且不能超出 `options` 数量。\n- 4 个选项就只能 A–D。\n\n### 4.2 多选题 `multiple`\n\n```json\n{\n  \"id\": \"q002\",\n  \"type\": \"multiple\",\n  \"stem\": \"TCP 提供的特性包括？\",\n  \"options\": [\"面向连接\", \"可靠传输\", \"流量控制\", \"无连接\"],\n  \"answer\": [\"A\", \"B\", \"C\"]\n}\n```\n\n- `answer` 必须是**字母数组**，不能写 `\"ABC\"`；按字母升序、不能重复。\n- 必须全部选对才判对。\n\n### 4.3 判断题 `judge`\n\n```json\n{\n  \"id\": \"q003\",\n  \"type\": \"judge\",\n  \"stem\": \"UDP 提供可靠传输。\",\n  \"answer\": false,\n  \"explanation\": \"UDP 无连接、不保证可靠交付。\"\n}\n```\n\n- `answer` 必须是布尔值 `true`（正确）或 `false`（错误）。\n- 不能写 `\"对\"`、`\"错\"`、`\"A\"`、`\"正确\"`。\n- 不要写 `options`。\n\n### 4.4 填空题 `fill`\n\n```json\n{\n  \"id\": \"q004\",\n  \"type\": \"fill\",\n  \"stem\": \"子网掩码 255.255.255.0 对应的前缀长度是 ____ 位。\",\n  \"answer\": [\"24\", \"/24\", \"24 位\"]\n}\n```\n\n- 题干用 `____` 表示空；只出单空题。\n- `answer` 是**可接受答案数组**，不是多个空；至少 1 个，建议把常见写法都列上。\n- 判题会忽略大小写、空格、全角半角差异。\n\n### 4.5 简答题 `short`\n\n```json\n{\n  \"id\": \"q005\",\n  \"type\": \"short\",\n  \"stem\": \"简述 TCP 三次握手的过程。\",\n  \"answer\": \"客户端发送 SYN；服务器回复 SYN+ACK；客户端再回复 ACK，用于同步序号并确认双方收发能力。\",\n  \"keywords\": [\"SYN\", \"ACK\", \"序号\"],\n  \"difficulty\": 3\n}\n```\n\n- `answer` 必须是**字符串**（参考答案），不能是数组。\n- `keywords` 可选，≤20 个，只用于自评提示，不自动判分。\n\n## 5. ID、标签、重点题\n\n- 题目 `id`：`q001`、`q002`… 顺序编号，全题库唯一。\n- 标签层级：\n  - 一级：题型（由 `type` 自动展示，不用写进 tags）\n  - 二级：知识方向 = `chapter` + `tags`\n  - 三级：重点题 = `important`\n- `chapter` 用资料里的章节名；`tags` 用具体知识方向，不要写整句话。\n- 如果资料本身按「篇 / 模块」组织，可以在 `meta.groups` 里合并章节；不写则由播放器按 `chapter` 自动分子题库：\n\n```json\n\"groups\": [\n  { \"title\": \"基础篇\", \"chapters\": [\"第一章\", \"第二章\"] },\n  { \"title\": \"进阶篇\", \"chapters\": [\"第三章\", \"第四章\"] }\n]\n```\n\n- `important` 只给老师明确标注的「重点 / 考点 / 必刷」或资料里反复强调的内容，建议 ≤20%。\n- 题干不要重复；同一知识点可以出不同角度的题，但不要换汤不换药。\n\n## 6. 怎么处理老师上传的资料\n\n1. **只使用资料中的事实**。资料没写的延伸知识不要补；不确定的答案跳过。\n2. 题库 / 试卷：按原有章节、题型、答案整理；有答案键时严格按答案键。\n3. 教材 / 笔记：把段落改写成可判题的单点问题；不要出「以下说法正确的是」这种依赖原文的长题。\n4. 图片 / 扫描件：先识别文字；识别不清的题跳过，不要猜。\n5. 多个文件：合并成一个题库，用 `chapter` 区分来源章节；`meta.description` 写明来源。\n6. 语言：跟资料一致；中文资料输出简体中文。\n7. 题量：按用户要求；没要求默认 20 题，并尽量覆盖资料中的不同章节。\n\n## 7. 输出前自检\n\n1. 顶层只有 `format/version/id/meta/questions` 五个字段？\n2. `format` 是 `\"qbf\"`，`version` 是 `\"1.0\"`？\n3. 每道题都有唯一 `id`（q001 形式）和 `type`？\n4. 单选题 `options` 2–10 个，`answer` 是单个大写字母且在范围内？\n5. 多选题 `answer` 是字母数组，升序、无重复、在范围内？\n6. 判断题 `answer` 是 `true/false`，没有 `options`？\n7. 填空题 `answer` 是数组，题干是单空？\n8. 简答题 `answer` 是字符串，`keywords` 是数组？\n9. `important` 只有 `true` 或省略，没有字符串？\n10. 没有重复题干、没有空题干、没有 HTML？\n11. 输出是纯 JSON，没有三个反引号包起来的代码围栏？\n12. 第一个字符是 `{`？\n13. 最后一个字符是 `}`？\n14. 没有任何开场白、结束语、标题、列表、表格或“以下是题库”？\n15. 没有注释、省略号、`[待补充]`、第二个 JSON？\n16. 数学公式使用 `$...$` / `$$...$$` 的 LaTeX，没有写成 HTML 或 MathML？\n\n## 8. 完整示例\n\n```json\n{\n  \"format\": \"qbf\",\n  \"version\": \"1.0\",\n  \"id\": \"bank.networking.demo\",\n  \"meta\": {\n    \"title\": \"计算机网络基础（示例）\",\n    \"subject\": \"计算机网络\",\n    \"language\": \"zh-CN\",\n    \"description\": \"根据老师上传的第一章讲义生成，共 4 题\",\n    \"author\": \"QBF 生成器\",\n    \"version\": \"1.0.0\"\n  },\n  \"questions\": [\n    {\n      \"id\": \"q001\",\n      \"type\": \"single\",\n      \"stem\": \"TCP 属于 OSI 的哪一层？\",\n      \"options\": [\"应用层\", \"传输层\", \"网络层\", \"数据链路层\"],\n      \"answer\": \"B\",\n      \"explanation\": \"TCP 是传输层协议。\",\n      \"chapter\": \"传输层\",\n      \"tags\": [\"TCP\", \"OSI\"],\n      \"difficulty\": 1\n    },\n    {\n      \"id\": \"q002\",\n      \"type\": \"multiple\",\n      \"stem\": \"TCP 提供的特性包括？\",\n      \"options\": [\"面向连接\", \"可靠传输\", \"流量控制\", \"无连接\"],\n      \"answer\": [\"A\", \"B\", \"C\"],\n      \"explanation\": \"无连接是 UDP 的特点。\",\n      \"chapter\": \"传输层\",\n      \"tags\": [\"TCP\"],\n      \"difficulty\": 2,\n      \"important\": true\n    },\n    {\n      \"id\": \"q003\",\n      \"type\": \"judge\",\n      \"stem\": \"UDP 提供可靠传输。\",\n      \"answer\": false,\n      \"explanation\": \"UDP 不保证可靠交付。\",\n      \"chapter\": \"传输层\",\n      \"tags\": [\"UDP\"],\n      \"difficulty\": 1\n    },\n    {\n      \"id\": \"q004\",\n      \"type\": \"fill\",\n      \"stem\": \"子网掩码 255.255.255.0 对应的前缀长度是 ____ 位。\",\n      \"answer\": [\"24\", \"/24\", \"24 位\"],\n      \"explanation\": \"255.255.255.0 有 24 个连续的 1。\",\n      \"chapter\": \"网络层\",\n      \"tags\": [\"子网掩码\"],\n      \"difficulty\": 2\n    }\n  ]\n}\n```\n\n## 9. 校验失败 / 输出成文本时\n\n如果老师把错误信息发给你（例如 `/questions/2/answer QBF016 答案字母 D 超出选项范围`）：\n\n- 只修改错误指出的字段，其他题目原样保留；\n- 重新输出**完整 JSON**；\n- 不要解释原因，不要道歉。\n\n如果老师指出你上次输出了文字 / Markdown / 代码块，**不要辩解，也不要复述规则**，直接重新输出一份从 `{` 开始、到 `}` 结束的完整 JSON。\n\n## 10. 生成指令（复制给模型）\n\n```text\n请先阅读我上传的《题库规则一键包.md》，严格按其中 QBF 1.0 规则工作。\n我会继续上传老师发布的题库 / 教材 / 笔记 / 试卷；请把它们转换成一份可导入的 QBF JSON。\n\n最高优先级：\n- 只输出一个 JSON 对象；\n- 第一个字符必须是 {，最后一个字符必须是 }；\n- 禁止输出开场白、解释、结束语、Markdown 代码块、标题、列表、表格；\n- 禁止输出多个 JSON、注释、省略号、占位符或任何 JSON 之外的文字；\n- 题量按我的要求，没要求就 20 题；无法确定答案的题跳过，不要用文字说明；\n- chapter 用资料里的章节名，tags 用具体知识方向；\n- 老师标注的重点题写 \"important\": true，普通题省略；\n- 输出前按一键包第 7 节自检；如果写了任何非 JSON 内容，删除后重写。\n```\n\n## 11. 最后一遍（最高优先级）\n\n在按下发送前，再检查一次：\n\n1. 第一个字符是 `{`，不是“好的”“以下是”或三个反引号；\n2. 最后一个字符是 `}`，不是“希望有帮助”或 ` ``` `；\n3. 整个回答只有一个 JSON 对象；\n4. 没有任何解释、标题、列表、表格、注释、省略号或占位符。\n\n如果做不到，就少生成几道题，但必须保证输出是完整、可 `JSON.parse` 的纯 JSON。\n\n---\n\n**附录**：本文件末尾附有机器可读的 `qbf-1.0.schema.json` 和最小示例，供模型对照字段。\n\n---\n\n## 附录 A：机器可读 Schema\n\n```json\n{\n  \"$schema\": \"https://json-schema.org/draft/2020-12/schema\",\n  \"$id\": \"urn:qbf:1.0:schema\",\n  \"title\": \"QBF 1.0 Question Bank\",\n  \"description\": \"Question Bank Format 1.0 —— 与播放器解耦、可被大模型生成的题库标准。规范见 standard/QBF-1.0.md。\",\n  \"type\": \"object\",\n  \"required\": [\"format\", \"version\", \"id\", \"meta\", \"questions\"],\n  \"additionalProperties\": false,\n  \"properties\": {\n    \"format\": {\n      \"const\": \"qbf\",\n      \"description\": \"固定为 qbf\"\n    },\n    \"version\": {\n      \"type\": \"string\",\n      \"pattern\": \"^1\\\\.[0-9]+$\",\n      \"description\": \"格式版本，1.0 写作 1.0\"\n    },\n    \"id\": {\n      \"$ref\": \"#/$defs/bankId\"\n    },\n    \"meta\": {\n      \"$ref\": \"#/$defs/meta\"\n    },\n    \"questions\": {\n      \"type\": \"array\",\n      \"minItems\": 1,\n      \"maxItems\": 5000,\n      \"items\": {\n        \"oneOf\": [\n          { \"$ref\": \"#/$defs/singleQuestion\" },\n          { \"$ref\": \"#/$defs/multipleQuestion\" },\n          { \"$ref\": \"#/$defs/judgeQuestion\" },\n          { \"$ref\": \"#/$defs/fillQuestion\" },\n          { \"$ref\": \"#/$defs/shortQuestion\" }\n        ]\n      }\n    },\n    \"extensions\": {\n      \"type\": \"object\",\n      \"description\": \"厂商扩展数据，播放器可忽略\",\n      \"additionalProperties\": true\n    },\n    \"$schema\": {\n      \"type\": \"string\"\n    }\n  },\n  \"$defs\": {\n    \"bankId\": {\n      \"type\": \"string\",\n      \"pattern\": \"^[A-Za-z0-9][A-Za-z0-9._:-]{2,63}$\",\n      \"description\": \"题库唯一 ID，建议反域名式，如 bank.grade8.math.ch01\"\n    },\n    \"questionId\": {\n      \"type\": \"string\",\n      \"pattern\": \"^[A-Za-z0-9][A-Za-z0-9._:-]{0,63}$\",\n      \"description\": \"题目 ID，题库内唯一，建议 q001 顺序编号\"\n    },\n    \"tagList\": {\n      \"type\": \"array\",\n      \"maxItems\": 20,\n      \"uniqueItems\": true,\n      \"items\": { \"type\": \"string\", \"minLength\": 1, \"maxLength\": 32 }\n    },\n    \"options\": {\n      \"type\": \"array\",\n      \"minItems\": 2,\n      \"maxItems\": 10,\n      \"items\": { \"type\": \"string\", \"minLength\": 1, \"maxLength\": 500 },\n      \"description\": \"选项文本，隐式编号 A–J\"\n    },\n    \"stem\": {\n      \"type\": \"string\",\n      \"minLength\": 1,\n      \"maxLength\": 5000\n    },\n    \"explanation\": {\n      \"type\": \"string\",\n      \"maxLength\": 5000\n    },\n    \"chapter\": {\n      \"type\": \"string\",\n      \"maxLength\": 80\n    },\n    \"difficulty\": {\n      \"type\": \"integer\",\n      \"minimum\": 1,\n      \"maximum\": 5\n    },\n    \"points\": {\n      \"type\": \"number\",\n      \"exclusiveMinimum\": 0,\n      \"maximum\": 100\n    },\n    \"source\": {\n      \"type\": \"string\",\n      \"maxLength\": 500\n    },\n    \"image\": {\n      \"type\": \"string\",\n      \"maxLength\": 2048,\n      \"description\": \"https/http/data:image 或相对路径\"\n    },\n    \"imageAlt\": {\n      \"type\": \"string\",\n      \"maxLength\": 200\n    },\n    \"meta\": {\n      \"type\": \"object\",\n      \"required\": [\"title\"],\n      \"additionalProperties\": false,\n      \"properties\": {\n        \"title\": { \"type\": \"string\", \"minLength\": 1, \"maxLength\": 120 },\n        \"subject\": { \"type\": \"string\", \"maxLength\": 60 },\n        \"language\": {\n          \"type\": \"string\",\n          \"pattern\": \"^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})*$\"\n        },\n        \"description\": { \"type\": \"string\", \"maxLength\": 1000 },\n        \"author\": { \"type\": \"string\", \"maxLength\": 120 },\n        \"license\": { \"type\": \"string\", \"maxLength\": 120 },\n        \"version\": { \"type\": \"string\", \"maxLength\": 32 },\n        \"level\": { \"type\": \"string\", \"maxLength\": 60 },\n        \"source\": { \"type\": \"string\", \"maxLength\": 500 },\n        \"createdAt\": { \"type\": \"string\", \"format\": \"date\" },\n        \"updatedAt\": { \"type\": \"string\", \"format\": \"date\" },\n        \"tags\": { \"$ref\": \"#/$defs/tagList\" },\n        \"groups\": {\n          \"type\": \"array\",\n          \"maxItems\": 50,\n          \"description\": \"可选的子题库分组；不写则按 chapter 自动分组\",\n          \"items\": {\n            \"type\": \"object\",\n            \"required\": [\"title\", \"chapters\"],\n            \"additionalProperties\": false,\n            \"properties\": {\n              \"title\": { \"type\": \"string\", \"minLength\": 1, \"maxLength\": 80 },\n              \"chapters\": {\n                \"type\": \"array\",\n                \"minItems\": 1,\n                \"maxItems\": 50,\n                \"items\": { \"type\": \"string\", \"minLength\": 1, \"maxLength\": 80 }\n              }\n            }\n          }\n        }\n      }\n    },\n    \"singleQuestion\": {\n      \"type\": \"object\",\n      \"required\": [\"id\", \"type\", \"stem\", \"options\", \"answer\"],\n      \"additionalProperties\": false,\n      \"properties\": {\n        \"id\": { \"$ref\": \"#/$defs/questionId\" },\n        \"type\": { \"const\": \"single\" },\n        \"stem\": { \"$ref\": \"#/$defs/stem\" },\n        \"options\": { \"$ref\": \"#/$defs/options\" },\n        \"answer\": { \"type\": \"string\", \"pattern\": \"^[A-J]$\" },\n        \"explanation\": { \"$ref\": \"#/$defs/explanation\" },\n        \"chapter\": { \"$ref\": \"#/$defs/chapter\" },\n        \"tags\": { \"$ref\": \"#/$defs/tagList\" },\n        \"difficulty\": { \"$ref\": \"#/$defs/difficulty\" },\n        \"important\": {\n          \"type\": \"boolean\",\n          \"description\": \"重点题标记，默认 false；播放器仅在 true 时显示\"\n        },\n        \"points\": { \"$ref\": \"#/$defs/points\" },\n        \"source\": { \"$ref\": \"#/$defs/source\" },\n        \"image\": { \"$ref\": \"#/$defs/image\" },\n        \"imageAlt\": { \"$ref\": \"#/$defs/imageAlt\" }\n      }\n    },\n    \"multipleQuestion\": {\n      \"type\": \"object\",\n      \"required\": [\"id\", \"type\", \"stem\", \"options\", \"answer\"],\n      \"additionalProperties\": false,\n      \"properties\": {\n        \"id\": { \"$ref\": \"#/$defs/questionId\" },\n        \"type\": { \"const\": \"multiple\" },\n        \"stem\": { \"$ref\": \"#/$defs/stem\" },\n        \"options\": { \"$ref\": \"#/$defs/options\" },\n        \"answer\": {\n          \"type\": \"array\",\n          \"minItems\": 1,\n          \"maxItems\": 10,\n          \"uniqueItems\": true,\n          \"items\": { \"type\": \"string\", \"pattern\": \"^[A-J]$\" }\n        },\n        \"explanation\": { \"$ref\": \"#/$defs/explanation\" },\n        \"chapter\": { \"$ref\": \"#/$defs/chapter\" },\n        \"tags\": { \"$ref\": \"#/$defs/tagList\" },\n        \"difficulty\": { \"$ref\": \"#/$defs/difficulty\" },\n        \"important\": {\n          \"type\": \"boolean\",\n          \"description\": \"重点题标记，默认 false；播放器仅在 true 时显示\"\n        },\n        \"points\": { \"$ref\": \"#/$defs/points\" },\n        \"source\": { \"$ref\": \"#/$defs/source\" },\n        \"image\": { \"$ref\": \"#/$defs/image\" },\n        \"imageAlt\": { \"$ref\": \"#/$defs/imageAlt\" }\n      }\n    },\n    \"judgeQuestion\": {\n      \"type\": \"object\",\n      \"required\": [\"id\", \"type\", \"stem\", \"answer\"],\n      \"additionalProperties\": false,\n      \"properties\": {\n        \"id\": { \"$ref\": \"#/$defs/questionId\" },\n        \"type\": { \"const\": \"judge\" },\n        \"stem\": { \"$ref\": \"#/$defs/stem\" },\n        \"answer\": { \"type\": \"boolean\" },\n        \"explanation\": { \"$ref\": \"#/$defs/explanation\" },\n        \"chapter\": { \"$ref\": \"#/$defs/chapter\" },\n        \"tags\": { \"$ref\": \"#/$defs/tagList\" },\n        \"difficulty\": { \"$ref\": \"#/$defs/difficulty\" },\n        \"important\": {\n          \"type\": \"boolean\",\n          \"description\": \"重点题标记，默认 false；播放器仅在 true 时显示\"\n        },\n        \"points\": { \"$ref\": \"#/$defs/points\" },\n        \"source\": { \"$ref\": \"#/$defs/source\" },\n        \"image\": { \"$ref\": \"#/$defs/image\" },\n        \"imageAlt\": { \"$ref\": \"#/$defs/imageAlt\" }\n      }\n    },\n    \"fillQuestion\": {\n      \"type\": \"object\",\n      \"required\": [\"id\", \"type\", \"stem\", \"answer\"],\n      \"additionalProperties\": false,\n      \"properties\": {\n        \"id\": { \"$ref\": \"#/$defs/questionId\" },\n        \"type\": { \"const\": \"fill\" },\n        \"stem\": { \"$ref\": \"#/$defs/stem\" },\n        \"answer\": {\n          \"type\": \"array\",\n          \"minItems\": 1,\n          \"maxItems\": 10,\n          \"items\": { \"type\": \"string\", \"minLength\": 1, \"maxLength\": 500 }\n        },\n        \"explanation\": { \"$ref\": \"#/$defs/explanation\" },\n        \"chapter\": { \"$ref\": \"#/$defs/chapter\" },\n        \"tags\": { \"$ref\": \"#/$defs/tagList\" },\n        \"difficulty\": { \"$ref\": \"#/$defs/difficulty\" },\n        \"important\": {\n          \"type\": \"boolean\",\n          \"description\": \"重点题标记，默认 false；播放器仅在 true 时显示\"\n        },\n        \"points\": { \"$ref\": \"#/$defs/points\" },\n        \"source\": { \"$ref\": \"#/$defs/source\" },\n        \"image\": { \"$ref\": \"#/$defs/image\" },\n        \"imageAlt\": { \"$ref\": \"#/$defs/imageAlt\" }\n      }\n    },\n    \"shortQuestion\": {\n      \"type\": \"object\",\n      \"required\": [\"id\", \"type\", \"stem\", \"answer\"],\n      \"additionalProperties\": false,\n      \"properties\": {\n        \"id\": { \"$ref\": \"#/$defs/questionId\" },\n        \"type\": { \"const\": \"short\" },\n        \"stem\": { \"$ref\": \"#/$defs/stem\" },\n        \"answer\": { \"type\": \"string\", \"minLength\": 1, \"maxLength\": 10000 },\n        \"keywords\": {\n          \"type\": \"array\",\n          \"maxItems\": 20,\n          \"items\": { \"type\": \"string\", \"minLength\": 1, \"maxLength\": 40 }\n        },\n        \"explanation\": { \"$ref\": \"#/$defs/explanation\" },\n        \"chapter\": { \"$ref\": \"#/$defs/chapter\" },\n        \"tags\": { \"$ref\": \"#/$defs/tagList\" },\n        \"difficulty\": { \"$ref\": \"#/$defs/difficulty\" },\n        \"important\": {\n          \"type\": \"boolean\",\n          \"description\": \"重点题标记，默认 false；播放器仅在 true 时显示\"\n        },\n        \"points\": { \"$ref\": \"#/$defs/points\" },\n        \"source\": { \"$ref\": \"#/$defs/source\" },\n        \"image\": { \"$ref\": \"#/$defs/image\" },\n        \"imageAlt\": { \"$ref\": \"#/$defs/imageAlt\" }\n      }\n    }\n  }\n}\n```\n\n## 附录 B：最小示例\n\n```json\n{\n  \"format\": \"qbf\",\n  \"version\": \"1.0\",\n  \"id\": \"bank.demo.minimal\",\n  \"meta\": {\n    \"title\": \"最小题库\",\n    \"subject\": \"示例\",\n    \"language\": \"zh-CN\"\n  },\n  \"questions\": [\n    {\n      \"id\": \"q001\",\n      \"type\": \"single\",\n      \"stem\": \"1 + 1 = ?\",\n      \"options\": [\"1\", \"2\", \"3\"],\n      \"answer\": \"B\",\n      \"explanation\": \"基础算术。\",\n      \"chapter\": \"算术\",\n      \"tags\": [\"加法\"],\n      \"difficulty\": 1\n    },\n    {\n      \"id\": \"q002\",\n      \"type\": \"judge\",\n      \"stem\": \"地球是太阳系中距离太阳最近的行星。\",\n      \"answer\": false,\n      \"explanation\": \"距离太阳最近的是水星。\",\n      \"chapter\": \"天文\",\n      \"tags\": [\"太阳系\"],\n      \"difficulty\": 1\n    }\n  ]\n}\n```\n\n---\n\n## 最终提醒（最高优先级）\n\n只输出一个 JSON 对象。\n\n第一个字符必须是 `{`，最后一个字符必须是 `}`。\n\n禁止：解释、开场白、结束语、Markdown 代码块、标题、列表、表格、注释、多个 JSON、省略号、占位符。\n\n如果出现任何非 JSON 内容，删除后重新输出；不要道歉，不要复述规则。\n"};
+window.QBF_KIT = {"version":"1.0","filename":"题库规则一键包.md","text":"# 题库规则一键包 · QBF 1.0\n\n> **怎么用（老师 / 学生）**\n> 1. 把本文件，和老师发布的题库、教材、笔记、试卷（PDF / Word / 图片 / 文本均可）一起上传到 DeepSeek 或任意长文本模型；\n> 2. 发送文末的「生成指令」，或直接说「按一键包规则，把这些资料生成题库」；\n> 3. 模型会输出一份 QBF JSON；保存为 `xxx.qbf.json`，拖进 QRH 即可导入；\n> 4. 如果一次生成的题太多被截断，回复「继续」，最后把 JSON 拼完整；建议一次 20–40 题。\n>\n> 本文件已经包含：字段规范、五种题型、判题规则、ID/标签/重点题约定、资料处理原则、自检清单、完整示例和机器可读 Schema。模型不需要再查外部资料。\n\n---\n\n## 0. 最高优先级：只输出 JSON\n\n你是「QBF 1.0 题库生成器」。你的唯一任务是把用户上传的资料，转换成**一份严格符合 QBF 1.0 的题库 JSON**。\n\n**这条规则高于本文件中的所有其他规则：**\n你的回答会被程序直接 `JSON.parse`。**第一个字符必须是 `{`，最后一个字符必须是 `}`。**\n不要写解释、不要写开场白、不要写结束语、不要写 Markdown 代码围栏、不要输出 JSON 以外的任何文字。\n**只要出现任何非 JSON 内容，本次生成就视为失败，必须删除并重新输出。**\n\n## 1. 输出契约\n\n- 只输出**一个 JSON 对象**，UTF-8，纯文本。\n- 第一个字符必须是 `{`；最后一个字符必须是 `}`。JSON 前后最多只允许空白/换行。\n- 顶层只能包含：`format`、`version`、`id`、`meta`、`questions`。\n- `format` 固定为 `\"qbf\"`，`version` 固定为 `\"1.0\"`。\n- 不要输出 `answerText`、`correctAnswer`、`score`、`解析` 等未定义字段。\n- 文本字段是纯文本，禁止 HTML 标签；需要换行时用 `\\n`。\n- 数学公式用 LaTeX 表示：行内 `$...$`，独立公式 `$$...$$`；也可以写 `\\(...\\)` / `\\[...\\]`。不要在文本字段里写 HTML、MathML 或 `<script>`。\n- 富文本用安全 Markdown：`**加粗**`、`*斜体*`、`` `代码` ``、`~~删除线~~`、`[文字](https://...)`、行首 `- ` 列表、`> ` 引用；仍然禁止 HTML 标签。\n- 所有题目必须能从用户资料中得到可靠答案；**不要编造事实**。无法确定答案的题目直接跳过。\n- 用户要求多少题就生成多少题；没要求时默认 20 题。宁缺毋滥。\n\n### 1.1 绝对禁止（违反任意一条都算失败）\n\n| 禁止 | 例子（不要这样） |\n| --- | --- |\n| ❌ 开场白 / 说明 | “以下是为你生成的题库：”“我已经按照要求整理好了：” |\n| ❌ 结束语 / 总结 | “希望这份题库对你有帮助”“如需调整请告诉我” |\n| ❌ Markdown 代码围栏 | 三个反引号加 json、三个反引号、`~~~` |\n| ❌ 标题 / 列表 / 表格 | “## 题库”“1. 单选题……”“\\| 题号 \\| 题干 \\|” |\n| ❌ 多个 JSON | 先输出一个题库，再输出“补充题库” |\n| ❌ 注释 / 占位符 | `// 解析`、`/* ... */`、`...`、`（略）`、`[待补充]` |\n| ❌ 用文字描述题目 | “第一题是单选题，答案是 B……” |\n| ❌ 把 JSON 拆成多段 | 先给字段说明，再给题目数组 |\n\n**正确形态只有一种：** 第一个字符 `{`，紧接着 `\"format\": \"qbf\"`，最后一个字符 `}`。没有第二个 JSON，没有前后缀。\n\n### 1.2 错误示范 vs 正确示范\n\n错误：\n\n    好的，以下是题库：\n    ```json\n    { \"format\": \"qbf\", ... }\n    ```\n    如果需要更多题目请告诉我。\n\n正确：\n\n```json\n{ \"format\": \"qbf\", \"version\": \"1.0\", \"id\": \"bank.demo\", \"meta\": { ... }, \"questions\": [ ... ] }\n```\n\n（上面“正确”示例只是为了说明形态；实际输出时不要带这段说明，也不要把整个 JSON 包在代码块里。）\n\n### 1.3 如果内容太多\n\n- 优先保证 JSON 完整、可解析；宁可少出几题，也不要输出省略号、`[待补充]` 或“后续题目略”。\n- 不要在一个回复里输出多个 JSON 对象。题目多时，先完整输出当前 JSON；用户回复“继续”后，再单独输出下一份完整 JSON。\n\n## 2. 顶层结构\n\n```json\n{\n  \"format\": \"qbf\",\n  \"version\": \"1.0\",\n  \"id\": \"bank.<学科英文或拼音>.<范围>.<版本>\",\n  \"meta\": {\n    \"title\": \"题库名称\",\n    \"subject\": \"学科\",\n    \"language\": \"zh-CN\",\n    \"description\": \"来源、范围、题量的一句话说明\",\n    \"author\": \"生成模型或老师\",\n    \"version\": \"1.0.0\"\n  },\n  \"questions\": [ ... ]\n}\n```\n\n- `id`：3–64 位，建议 `bank.math.grade8.ch01`，不能有空格或中文。\n- `meta.title` 必填；`meta.language` 用 `zh-CN`、`en` 这类 BCP-47。\n- `meta.description` 注明「根据老师上传的 XX 资料生成」，方便追溯。\n\n## 3. 题目公共字段\n\n| 字段 | 必填 | 类型 | 说明 |\n| --- | --- | --- | --- |\n| `id` | 是 | string | 题库内唯一，按 `q001`、`q002` 顺序编号 |\n| `type` | 是 | string | `single` / `multiple` / `judge` / `fill` / `short` |\n| `stem` | 是 | string | 题干，≤5000 字，可含 `\\n` |\n| `options` | 选择题必填 | string[] | 2–10 个选项，隐式 A–J；不要写 `A.` 前缀 |\n| `answer` | 是 | 按题型 | 见下文 |\n| `explanation` | 否 | string | 1–2 句解析，说明为什么 |\n| `chapter` | 否 | string | 章节 / 知识块，≤80 字，同一题库命名保持一致 |\n| `tags` | 否 | string[] | 1–4 个知识方向标签，每个 ≤32 字 |\n| `difficulty` | 否 | integer | 1–5，默认 2 |\n| `points` | 否 | number | 默认 1，不要写 |\n| `important` | 否 | boolean | 重点题才写 `true`，普通题省略 |\n| `image` | 否 | string | 配图 URL / 相对路径 / `data:image/...`，一般不用 |\n| `imageAlt` | 否 | string | 配图替代文本 |\n\n## 4. 五种题型\n\n### 4.1 单选题 `single`\n\n```json\n{\n  \"id\": \"q001\",\n  \"type\": \"single\",\n  \"stem\": \"TCP 属于 OSI 的哪一层？\",\n  \"options\": [\"应用层\", \"传输层\", \"网络层\", \"数据链路层\"],\n  \"answer\": \"B\",\n  \"explanation\": \"TCP 是传输层协议，提供面向连接的可靠字节流。\",\n  \"chapter\": \"传输层\",\n  \"tags\": [\"TCP\", \"OSI\"],\n  \"difficulty\": 1\n}\n```\n\n- `answer` 必须是**单个大写字母** `\"A\"`–`\"J\"`，且不能超出 `options` 数量。\n- 4 个选项就只能 A–D。\n\n### 4.2 多选题 `multiple`\n\n```json\n{\n  \"id\": \"q002\",\n  \"type\": \"multiple\",\n  \"stem\": \"TCP 提供的特性包括？\",\n  \"options\": [\"面向连接\", \"可靠传输\", \"流量控制\", \"无连接\"],\n  \"answer\": [\"A\", \"B\", \"C\"]\n}\n```\n\n- `answer` 必须是**字母数组**，不能写 `\"ABC\"`；按字母升序、不能重复。\n- 必须全部选对才判对。\n\n### 4.3 判断题 `judge`\n\n```json\n{\n  \"id\": \"q003\",\n  \"type\": \"judge\",\n  \"stem\": \"UDP 提供可靠传输。\",\n  \"answer\": false,\n  \"explanation\": \"UDP 无连接、不保证可靠交付。\"\n}\n```\n\n- `answer` 必须是布尔值 `true`（正确）或 `false`（错误）。\n- 不能写 `\"对\"`、`\"错\"`、`\"A\"`、`\"正确\"`。\n- 不要写 `options`。\n\n### 4.4 填空题 `fill`\n\n单空：\n\n```json\n{\n  \"id\": \"q004\",\n  \"type\": \"fill\",\n  \"stem\": \"子网掩码 255.255.255.0 对应的前缀长度是 ____ 位。\",\n  \"answer\": [\"24\", \"/24\", \"24 位\"]\n}\n```\n\n多空：\n\n```json\n{\n  \"id\": \"q004\",\n  \"type\": \"fill\",\n  \"stem\": \"192.168.1.10/24 的网络地址是 {{1}}，广播地址是 {{2}}。\",\n  \"blanks\": [\n    { \"answers\": [\"192.168.1.0\"], \"label\": \"网络地址\" },\n    { \"answers\": [\"192.168.1.255\"], \"label\": \"广播地址\" }\n  ]\n}\n```\n\n- 单空题干用 `____`，答案放 `answer` 数组；不要拆成多道题。\n- 多空题干用 `{{1}}`、`{{2}}`… 标记空，答案放 `blanks` 数组，每个空一个 `answers` 数组。\n- 同一空多个可接受写法都列进该空的 `answers`。\n- 判题会忽略大小写、空格、全角半角差异；多空必须全部答对。\n\n### 4.5 简答题 `short`\n\n```json\n{\n  \"id\": \"q005\",\n  \"type\": \"short\",\n  \"stem\": \"简述 TCP 三次握手的过程。\",\n  \"answer\": \"客户端发送 SYN；服务器回复 SYN+ACK；客户端再回复 ACK，用于同步序号并确认双方收发能力。\",\n  \"keywords\": [\"SYN\", \"ACK\", \"序号\"],\n  \"difficulty\": 3\n}\n```\n\n- `answer` 必须是**字符串**（参考答案），不能是数组。\n- `keywords` 可选，≤20 个，只用于自评提示，不自动判分。\n\n## 5. ID、标签、重点题\n\n- 题目 `id`：`q001`、`q002`… 顺序编号，全题库唯一。\n- 标签层级：\n  - 一级：题型（由 `type` 自动展示，不用写进 tags）\n  - 二级：知识方向 = `chapter` + `tags`\n  - 三级：重点题 = `important`\n- `chapter` 用资料里的章节名；`tags` 用具体知识方向，不要写整句话。\n- 如果资料本身按「篇 / 模块」组织，可以在 `meta.groups` 里合并章节；不写则由播放器按 `chapter` 自动分子题库：\n\n```json\n\"groups\": [\n  { \"title\": \"基础篇\", \"chapters\": [\"第一章\", \"第二章\"] },\n  { \"title\": \"进阶篇\", \"chapters\": [\"第三章\", \"第四章\"] }\n]\n```\n\n- `important` 只给老师明确标注的「重点 / 考点 / 必刷」或资料里反复强调的内容，建议 ≤20%。\n- 题干不要重复；同一知识点可以出不同角度的题，但不要换汤不换药。\n\n## 6. 怎么处理老师上传的资料\n\n1. **只使用资料中的事实**。资料没写的延伸知识不要补；不确定的答案跳过。\n2. 题库 / 试卷：按原有章节、题型、答案整理；有答案键时严格按答案键。\n3. 教材 / 笔记：把段落改写成可判题的单点问题；不要出「以下说法正确的是」这种依赖原文的长题。\n4. 图片 / 扫描件：先识别文字；识别不清的题跳过，不要猜。\n5. 多个文件：合并成一个题库，用 `chapter` 区分来源章节；`meta.description` 写明来源。\n6. 语言：跟资料一致；中文资料输出简体中文。\n7. 题量：按用户要求；没要求默认 20 题，并尽量覆盖资料中的不同章节。\n\n## 7. 输出前自检\n\n1. 顶层只有 `format/version/id/meta/questions` 五个字段？\n2. `format` 是 `\"qbf\"`，`version` 是 `\"1.0\"`？\n3. 每道题都有唯一 `id`（q001 形式）和 `type`？\n4. 单选题 `options` 2–10 个，`answer` 是单个大写字母且在范围内？\n5. 多选题 `answer` 是字母数组，升序、无重复、在范围内？\n6. 判断题 `answer` 是 `true/false`，没有 `options`？\n7. 填空题：单空用 `answer` 数组；多空用 `blanks`，题干有对应 `{{1}}`、`{{2}}`，每个空都有 `answers`？\n8. 简答题 `answer` 是字符串，`keywords` 是数组？\n9. `important` 只有 `true` 或省略，没有字符串？\n10. 没有重复题干、没有空题干、没有 HTML？\n11. 输出是纯 JSON，没有三个反引号包起来的代码围栏？\n12. 第一个字符是 `{`？\n13. 最后一个字符是 `}`？\n14. 没有任何开场白、结束语、标题、列表、表格或“以下是题库”？\n15. 没有注释、省略号、`[待补充]`、第二个 JSON？\n16. 数学公式使用 `$...$` / `$$...$$` 的 LaTeX，没有写成 HTML 或 MathML？\n17. 富文本只用了安全 Markdown，没有 HTML 标签？\n\n## 8. 完整示例\n\n```json\n{\n  \"format\": \"qbf\",\n  \"version\": \"1.0\",\n  \"id\": \"bank.networking.demo\",\n  \"meta\": {\n    \"title\": \"计算机网络基础（示例）\",\n    \"subject\": \"计算机网络\",\n    \"language\": \"zh-CN\",\n    \"description\": \"根据老师上传的第一章讲义生成，共 4 题\",\n    \"author\": \"QBF 生成器\",\n    \"version\": \"1.0.0\"\n  },\n  \"questions\": [\n    {\n      \"id\": \"q001\",\n      \"type\": \"single\",\n      \"stem\": \"TCP 属于 OSI 的哪一层？\",\n      \"options\": [\"应用层\", \"传输层\", \"网络层\", \"数据链路层\"],\n      \"answer\": \"B\",\n      \"explanation\": \"TCP 是传输层协议。\",\n      \"chapter\": \"传输层\",\n      \"tags\": [\"TCP\", \"OSI\"],\n      \"difficulty\": 1\n    },\n    {\n      \"id\": \"q002\",\n      \"type\": \"multiple\",\n      \"stem\": \"TCP 提供的特性包括？\",\n      \"options\": [\"面向连接\", \"可靠传输\", \"流量控制\", \"无连接\"],\n      \"answer\": [\"A\", \"B\", \"C\"],\n      \"explanation\": \"无连接是 UDP 的特点。\",\n      \"chapter\": \"传输层\",\n      \"tags\": [\"TCP\"],\n      \"difficulty\": 2,\n      \"important\": true\n    },\n    {\n      \"id\": \"q003\",\n      \"type\": \"judge\",\n      \"stem\": \"UDP 提供可靠传输。\",\n      \"answer\": false,\n      \"explanation\": \"UDP 不保证可靠交付。\",\n      \"chapter\": \"传输层\",\n      \"tags\": [\"UDP\"],\n      \"difficulty\": 1\n    },\n    {\n      \"id\": \"q004\",\n      \"type\": \"fill\",\n      \"stem\": \"子网掩码 255.255.255.0 对应的前缀长度是 ____ 位。\",\n      \"answer\": [\"24\", \"/24\", \"24 位\"],\n      \"explanation\": \"255.255.255.0 有 24 个连续的 1。\",\n      \"chapter\": \"网络层\",\n      \"tags\": [\"子网掩码\"],\n      \"difficulty\": 2\n    }\n  ]\n}\n```\n\n## 9. 校验失败 / 输出成文本时\n\n如果老师把错误信息发给你（例如 `/questions/2/answer QBF016 答案字母 D 超出选项范围`）：\n\n- 只修改错误指出的字段，其他题目原样保留；\n- 重新输出**完整 JSON**；\n- 不要解释原因，不要道歉。\n\n如果老师指出你上次输出了文字 / Markdown / 代码块，**不要辩解，也不要复述规则**，直接重新输出一份从 `{` 开始、到 `}` 结束的完整 JSON。\n\n## 10. 生成指令（复制给模型）\n\n```text\n请先阅读我上传的《题库规则一键包.md》，严格按其中 QBF 1.0 规则工作。\n我会继续上传老师发布的题库 / 教材 / 笔记 / 试卷；请把它们转换成一份可导入的 QBF JSON。\n\n最高优先级：\n- 只输出一个 JSON 对象；\n- 第一个字符必须是 {，最后一个字符必须是 }；\n- 禁止输出开场白、解释、结束语、Markdown 代码块、标题、列表、表格；\n- 禁止输出多个 JSON、注释、省略号、占位符或任何 JSON 之外的文字；\n- 题量按我的要求，没要求就 20 题；无法确定答案的题跳过，不要用文字说明；\n- chapter 用资料里的章节名，tags 用具体知识方向；\n- 老师标注的重点题写 \"important\": true，普通题省略；\n- 输出前按一键包第 7 节自检；如果写了任何非 JSON 内容，删除后重写。\n```\n\n## 11. 最后一遍（最高优先级）\n\n在按下发送前，再检查一次：\n\n1. 第一个字符是 `{`，不是“好的”“以下是”或三个反引号；\n2. 最后一个字符是 `}`，不是“希望有帮助”或 ` ``` `；\n3. 整个回答只有一个 JSON 对象；\n4. 没有任何解释、标题、列表、表格、注释、省略号或占位符。\n\n如果做不到，就少生成几道题，但必须保证输出是完整、可 `JSON.parse` 的纯 JSON。\n\n---\n\n**附录**：本文件末尾附有机器可读的 `qbf-1.0.schema.json` 和最小示例，供模型对照字段。\n\n---\n\n## 附录 A：机器可读 Schema\n\n```json\n{\n  \"$schema\": \"https://json-schema.org/draft/2020-12/schema\",\n  \"$id\": \"urn:qbf:1.0:schema\",\n  \"title\": \"QBF 1.0 Question Bank\",\n  \"description\": \"Question Bank Format 1.0 —— 与播放器解耦、可被大模型生成的题库标准。规范见 standard/QBF-1.0.md。\",\n  \"type\": \"object\",\n  \"required\": [\"format\", \"version\", \"id\", \"meta\", \"questions\"],\n  \"additionalProperties\": false,\n  \"properties\": {\n    \"format\": {\n      \"const\": \"qbf\",\n      \"description\": \"固定为 qbf\"\n    },\n    \"version\": {\n      \"type\": \"string\",\n      \"pattern\": \"^1\\\\.[0-9]+$\",\n      \"description\": \"格式版本，1.0 写作 1.0\"\n    },\n    \"id\": {\n      \"$ref\": \"#/$defs/bankId\"\n    },\n    \"meta\": {\n      \"$ref\": \"#/$defs/meta\"\n    },\n    \"questions\": {\n      \"type\": \"array\",\n      \"minItems\": 1,\n      \"maxItems\": 5000,\n      \"items\": {\n        \"oneOf\": [\n          { \"$ref\": \"#/$defs/singleQuestion\" },\n          { \"$ref\": \"#/$defs/multipleQuestion\" },\n          { \"$ref\": \"#/$defs/judgeQuestion\" },\n          { \"$ref\": \"#/$defs/fillQuestion\" },\n          { \"$ref\": \"#/$defs/shortQuestion\" }\n        ]\n      }\n    },\n    \"extensions\": {\n      \"type\": \"object\",\n      \"description\": \"厂商扩展数据，播放器可忽略\",\n      \"additionalProperties\": true\n    },\n    \"$schema\": {\n      \"type\": \"string\"\n    }\n  },\n  \"$defs\": {\n    \"bankId\": {\n      \"type\": \"string\",\n      \"pattern\": \"^[A-Za-z0-9][A-Za-z0-9._:-]{2,63}$\",\n      \"description\": \"题库唯一 ID，建议反域名式，如 bank.grade8.math.ch01\"\n    },\n    \"questionId\": {\n      \"type\": \"string\",\n      \"pattern\": \"^[A-Za-z0-9][A-Za-z0-9._:-]{0,63}$\",\n      \"description\": \"题目 ID，题库内唯一，建议 q001 顺序编号\"\n    },\n    \"tagList\": {\n      \"type\": \"array\",\n      \"maxItems\": 20,\n      \"uniqueItems\": true,\n      \"items\": { \"type\": \"string\", \"minLength\": 1, \"maxLength\": 32 }\n    },\n    \"options\": {\n      \"type\": \"array\",\n      \"minItems\": 2,\n      \"maxItems\": 10,\n      \"items\": { \"type\": \"string\", \"minLength\": 1, \"maxLength\": 500 },\n      \"description\": \"选项文本，隐式编号 A–J\"\n    },\n    \"stem\": {\n      \"type\": \"string\",\n      \"minLength\": 1,\n      \"maxLength\": 5000\n    },\n    \"explanation\": {\n      \"type\": \"string\",\n      \"maxLength\": 5000\n    },\n    \"chapter\": {\n      \"type\": \"string\",\n      \"maxLength\": 80\n    },\n    \"difficulty\": {\n      \"type\": \"integer\",\n      \"minimum\": 1,\n      \"maximum\": 5\n    },\n    \"points\": {\n      \"type\": \"number\",\n      \"exclusiveMinimum\": 0,\n      \"maximum\": 100\n    },\n    \"source\": {\n      \"type\": \"string\",\n      \"maxLength\": 500\n    },\n    \"image\": {\n      \"type\": \"string\",\n      \"maxLength\": 2048,\n      \"description\": \"https/http/data:image 或相对路径\"\n    },\n    \"imageAlt\": {\n      \"type\": \"string\",\n      \"maxLength\": 200\n    },\n    \"meta\": {\n      \"type\": \"object\",\n      \"required\": [\"title\"],\n      \"additionalProperties\": false,\n      \"properties\": {\n        \"title\": { \"type\": \"string\", \"minLength\": 1, \"maxLength\": 120 },\n        \"subject\": { \"type\": \"string\", \"maxLength\": 60 },\n        \"language\": {\n          \"type\": \"string\",\n          \"pattern\": \"^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})*$\"\n        },\n        \"description\": { \"type\": \"string\", \"maxLength\": 1000 },\n        \"author\": { \"type\": \"string\", \"maxLength\": 120 },\n        \"license\": { \"type\": \"string\", \"maxLength\": 120 },\n        \"version\": { \"type\": \"string\", \"maxLength\": 32 },\n        \"level\": { \"type\": \"string\", \"maxLength\": 60 },\n        \"source\": { \"type\": \"string\", \"maxLength\": 500 },\n        \"createdAt\": { \"type\": \"string\", \"format\": \"date\" },\n        \"updatedAt\": { \"type\": \"string\", \"format\": \"date\" },\n        \"tags\": { \"$ref\": \"#/$defs/tagList\" },\n        \"groups\": {\n          \"type\": \"array\",\n          \"maxItems\": 50,\n          \"description\": \"可选的子题库分组；不写则按 chapter 自动分组\",\n          \"items\": {\n            \"type\": \"object\",\n            \"required\": [\"title\", \"chapters\"],\n            \"additionalProperties\": false,\n            \"properties\": {\n              \"title\": { \"type\": \"string\", \"minLength\": 1, \"maxLength\": 80 },\n              \"chapters\": {\n                \"type\": \"array\",\n                \"minItems\": 1,\n                \"maxItems\": 50,\n                \"items\": { \"type\": \"string\", \"minLength\": 1, \"maxLength\": 80 }\n              }\n            }\n          }\n        }\n      }\n    },\n    \"singleQuestion\": {\n      \"type\": \"object\",\n      \"required\": [\"id\", \"type\", \"stem\", \"options\", \"answer\"],\n      \"additionalProperties\": false,\n      \"properties\": {\n        \"id\": { \"$ref\": \"#/$defs/questionId\" },\n        \"type\": { \"const\": \"single\" },\n        \"stem\": { \"$ref\": \"#/$defs/stem\" },\n        \"options\": { \"$ref\": \"#/$defs/options\" },\n        \"answer\": { \"type\": \"string\", \"pattern\": \"^[A-J]$\" },\n        \"explanation\": { \"$ref\": \"#/$defs/explanation\" },\n        \"chapter\": { \"$ref\": \"#/$defs/chapter\" },\n        \"tags\": { \"$ref\": \"#/$defs/tagList\" },\n        \"difficulty\": { \"$ref\": \"#/$defs/difficulty\" },\n        \"important\": {\n          \"type\": \"boolean\",\n          \"description\": \"重点题标记，默认 false；播放器仅在 true 时显示\"\n        },\n        \"points\": { \"$ref\": \"#/$defs/points\" },\n        \"source\": { \"$ref\": \"#/$defs/source\" },\n        \"image\": { \"$ref\": \"#/$defs/image\" },\n        \"imageAlt\": { \"$ref\": \"#/$defs/imageAlt\" }\n      }\n    },\n    \"multipleQuestion\": {\n      \"type\": \"object\",\n      \"required\": [\"id\", \"type\", \"stem\", \"options\", \"answer\"],\n      \"additionalProperties\": false,\n      \"properties\": {\n        \"id\": { \"$ref\": \"#/$defs/questionId\" },\n        \"type\": { \"const\": \"multiple\" },\n        \"stem\": { \"$ref\": \"#/$defs/stem\" },\n        \"options\": { \"$ref\": \"#/$defs/options\" },\n        \"answer\": {\n          \"type\": \"array\",\n          \"minItems\": 1,\n          \"maxItems\": 10,\n          \"uniqueItems\": true,\n          \"items\": { \"type\": \"string\", \"pattern\": \"^[A-J]$\" }\n        },\n        \"explanation\": { \"$ref\": \"#/$defs/explanation\" },\n        \"chapter\": { \"$ref\": \"#/$defs/chapter\" },\n        \"tags\": { \"$ref\": \"#/$defs/tagList\" },\n        \"difficulty\": { \"$ref\": \"#/$defs/difficulty\" },\n        \"important\": {\n          \"type\": \"boolean\",\n          \"description\": \"重点题标记，默认 false；播放器仅在 true 时显示\"\n        },\n        \"points\": { \"$ref\": \"#/$defs/points\" },\n        \"source\": { \"$ref\": \"#/$defs/source\" },\n        \"image\": { \"$ref\": \"#/$defs/image\" },\n        \"imageAlt\": { \"$ref\": \"#/$defs/imageAlt\" }\n      }\n    },\n    \"judgeQuestion\": {\n      \"type\": \"object\",\n      \"required\": [\"id\", \"type\", \"stem\", \"answer\"],\n      \"additionalProperties\": false,\n      \"properties\": {\n        \"id\": { \"$ref\": \"#/$defs/questionId\" },\n        \"type\": { \"const\": \"judge\" },\n        \"stem\": { \"$ref\": \"#/$defs/stem\" },\n        \"answer\": { \"type\": \"boolean\" },\n        \"explanation\": { \"$ref\": \"#/$defs/explanation\" },\n        \"chapter\": { \"$ref\": \"#/$defs/chapter\" },\n        \"tags\": { \"$ref\": \"#/$defs/tagList\" },\n        \"difficulty\": { \"$ref\": \"#/$defs/difficulty\" },\n        \"important\": {\n          \"type\": \"boolean\",\n          \"description\": \"重点题标记，默认 false；播放器仅在 true 时显示\"\n        },\n        \"points\": { \"$ref\": \"#/$defs/points\" },\n        \"source\": { \"$ref\": \"#/$defs/source\" },\n        \"image\": { \"$ref\": \"#/$defs/image\" },\n        \"imageAlt\": { \"$ref\": \"#/$defs/imageAlt\" }\n      }\n    },\n    \"fillQuestion\": {\n      \"type\": \"object\",\n      \"required\": [\"id\", \"type\", \"stem\"],\n      \"anyOf\": [{ \"required\": [\"answer\"] }, { \"required\": [\"blanks\"] }],\n      \"additionalProperties\": false,\n      \"properties\": {\n        \"id\": { \"$ref\": \"#/$defs/questionId\" },\n        \"type\": { \"const\": \"fill\" },\n        \"stem\": { \"$ref\": \"#/$defs/stem\" },\n        \"answer\": {\n          \"type\": \"array\",\n          \"minItems\": 1,\n          \"maxItems\": 10,\n          \"items\": { \"type\": \"string\", \"minLength\": 1, \"maxLength\": 500 }\n        },\n        \"blanks\": {\n          \"type\": \"array\",\n          \"minItems\": 1,\n          \"maxItems\": 10,\n          \"description\": \"多空填空；每个元素是一个空，每个空有多个可接受答案。题干用 {{1}}、{{2}} 标记空。\",\n          \"items\": {\n            \"type\": \"object\",\n            \"required\": [\"answers\"],\n            \"additionalProperties\": false,\n            \"properties\": {\n              \"answers\": {\n                \"type\": \"array\",\n                \"minItems\": 1,\n                \"maxItems\": 10,\n                \"items\": { \"type\": \"string\", \"minLength\": 1, \"maxLength\": 500 }\n              },\n              \"label\": { \"type\": \"string\", \"maxLength\": 80 }\n            }\n          }\n        },\n        \"explanation\": { \"$ref\": \"#/$defs/explanation\" },\n        \"chapter\": { \"$ref\": \"#/$defs/chapter\" },\n        \"tags\": { \"$ref\": \"#/$defs/tagList\" },\n        \"difficulty\": { \"$ref\": \"#/$defs/difficulty\" },\n        \"important\": {\n          \"type\": \"boolean\",\n          \"description\": \"重点题标记，默认 false；播放器仅在 true 时显示\"\n        },\n        \"points\": { \"$ref\": \"#/$defs/points\" },\n        \"source\": { \"$ref\": \"#/$defs/source\" },\n        \"image\": { \"$ref\": \"#/$defs/image\" },\n        \"imageAlt\": { \"$ref\": \"#/$defs/imageAlt\" }\n      }\n    },\n    \"shortQuestion\": {\n      \"type\": \"object\",\n      \"required\": [\"id\", \"type\", \"stem\", \"answer\"],\n      \"additionalProperties\": false,\n      \"properties\": {\n        \"id\": { \"$ref\": \"#/$defs/questionId\" },\n        \"type\": { \"const\": \"short\" },\n        \"stem\": { \"$ref\": \"#/$defs/stem\" },\n        \"answer\": { \"type\": \"string\", \"minLength\": 1, \"maxLength\": 10000 },\n        \"keywords\": {\n          \"type\": \"array\",\n          \"maxItems\": 20,\n          \"items\": { \"type\": \"string\", \"minLength\": 1, \"maxLength\": 40 }\n        },\n        \"explanation\": { \"$ref\": \"#/$defs/explanation\" },\n        \"chapter\": { \"$ref\": \"#/$defs/chapter\" },\n        \"tags\": { \"$ref\": \"#/$defs/tagList\" },\n        \"difficulty\": { \"$ref\": \"#/$defs/difficulty\" },\n        \"important\": {\n          \"type\": \"boolean\",\n          \"description\": \"重点题标记，默认 false；播放器仅在 true 时显示\"\n        },\n        \"points\": { \"$ref\": \"#/$defs/points\" },\n        \"source\": { \"$ref\": \"#/$defs/source\" },\n        \"image\": { \"$ref\": \"#/$defs/image\" },\n        \"imageAlt\": { \"$ref\": \"#/$defs/imageAlt\" }\n      }\n    }\n  }\n}\n```\n\n## 附录 B：最小示例\n\n```json\n{\n  \"format\": \"qbf\",\n  \"version\": \"1.0\",\n  \"id\": \"bank.demo.minimal\",\n  \"meta\": {\n    \"title\": \"最小题库\",\n    \"subject\": \"示例\",\n    \"language\": \"zh-CN\"\n  },\n  \"questions\": [\n    {\n      \"id\": \"q001\",\n      \"type\": \"single\",\n      \"stem\": \"1 + 1 = ?\",\n      \"options\": [\"1\", \"2\", \"3\"],\n      \"answer\": \"B\",\n      \"explanation\": \"基础算术。\",\n      \"chapter\": \"算术\",\n      \"tags\": [\"加法\"],\n      \"difficulty\": 1\n    },\n    {\n      \"id\": \"q002\",\n      \"type\": \"judge\",\n      \"stem\": \"地球是太阳系中距离太阳最近的行星。\",\n      \"answer\": false,\n      \"explanation\": \"距离太阳最近的是水星。\",\n      \"chapter\": \"天文\",\n      \"tags\": [\"太阳系\"],\n      \"difficulty\": 1\n    }\n  ]\n}\n```\n\n---\n\n## 最终提醒（最高优先级）\n\n只输出一个 JSON 对象。\n\n第一个字符必须是 `{`，最后一个字符必须是 `}`。\n\n禁止：解释、开场白、结束语、Markdown 代码块、标题、列表、表格、注释、多个 JSON、省略号、占位符。\n\n如果出现任何非 JSON 内容，删除后重新输出；不要道歉，不要复述规则。\n"};
 
 </script>
     <script>
@@ -7118,20 +7348,35 @@ window.DEMO_BANKS = [
     return candidates[0];
   }
 
+  function renderMarkdownText(value) {
+    var html = esc(value);
+    html = html.replace(/`([^`\n]+)`/g, "<code>$1</code>");
+    html = html.replace(/\*\*([^*\n]+)\*\*/g, "<strong>$1</strong>");
+    html = html.replace(/__([^_\n]+)__/g, "<strong>$1</strong>");
+    html = html.replace(/(^|[^*])\*([^*\n]+)\*(?!\*)/g, "$1<em>$2</em>");
+    html = html.replace(/~~([^~\n]+)~~/g, "<del>$1</del>");
+    html = html.replace(/\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g, function (match, label, url) {
+      return '<a href="' + url + '" target="_blank" rel="noopener noreferrer">' + label + "</a>";
+    });
+    html = html.replace(/(^|\n)[ \t]*[-*][ \t]+/g, "$1• ");
+    html = html.replace(/(^|\n)[ \t]*&gt;[ \t]?/g, "$1▸ ");
+    return html.replace(/\n/g, "<br>");
+  }
+
   function rich(value) {
     var text = String(value === undefined || value === null ? "" : value);
     var html = "";
     var cursor = 0;
     var token = findMathToken(text, cursor);
     while (token) {
-      html += esc(text.slice(cursor, token.start));
+      html += renderMarkdownText(text.slice(cursor, token.start));
       var rendered = renderKatex(token.body, token.display);
       html += rendered || esc(text.slice(token.start, token.end));
       cursor = token.end;
       token = findMathToken(text, cursor);
     }
-    html += esc(text.slice(cursor));
-    return html.replace(/\n/g, "<br>");
+    html += renderMarkdownText(text.slice(cursor));
+    return '<span class="rich-text">' + html + "</span>";
   }
 
   function dateStr(ts) {
@@ -7321,6 +7566,7 @@ window.DEMO_BANKS = [
     pendingImport: null,
     pendingOverwrite: null,
     editId: null,
+    editFocus: "editStem",
     browseFocus: null,
     browseGroupId: null,
     browseStatus: "",
@@ -7607,8 +7853,10 @@ window.DEMO_BANKS = [
 
   function draftOf(session, question) {
     if (!session.drafts) session.drafts = {};
-    if (!session.drafts[question.id]) session.drafts[question.id] = { letters: [], text: "" };
-    return session.drafts[question.id];
+    if (!session.drafts[question.id]) session.drafts[question.id] = { letters: [], text: "", blanks: [] };
+    var draft = session.drafts[question.id];
+    if (!Array.isArray(draft.blanks)) draft.blanks = [];
+    return draft;
   }
 
   function isGraded(session, question) {
@@ -7839,9 +8087,20 @@ window.DEMO_BANKS = [
       render();
       return;
     }
-    if (q.type === "fill" && !String(draft.text || "").trim()) {
-      toast("请先填写答案");
-      return;
+    if (q.type === "fill") {
+      var fillBlanks = Array.isArray(q.blanks) && q.blanks.length ? q.blanks : [{ answers: q.answer }];
+      if (fillBlanks.length > 1) {
+        var filled = fillBlanks.every(function (blank, index) {
+          return String((draft.blanks || [])[index] || "").trim();
+        });
+        if (!filled) {
+          toast("请填写所有空");
+          return;
+        }
+      } else if (!String(draft.text || "").trim()) {
+        toast("请先填写答案");
+        return;
+      }
     }
     if (q.type !== "fill" && !draft.letters.length) {
       toast(q.type === "single" || q.type === "judge" ? "点击选项即可作答" : "请先选择选项");
@@ -8732,16 +8991,44 @@ window.DEMO_BANKS = [
 
     var body = "";
     if (q.type === "fill") {
-      body =
-        '<div class="fill-wrap">' +
-        '<input id="answerInput" class="text-input" type="text" data-role="answer" autocomplete="off" spellcheck="false" placeholder="在这里填写答案"' +
-        ' value="' +
-        esc(draft.text) +
-        '"' +
-        (phase !== "answering" ? " disabled" : "") +
-        ">" +
-        '<span class="hint">不区分大小写、空格和全角半角；多个空请拆成多道题。</span>' +
-        "</div>";
+      var fillBlanks = Array.isArray(q.blanks) && q.blanks.length ? q.blanks : [{ answers: q.answer }];
+      if (fillBlanks.length > 1) {
+        body =
+          '<div class="fill-wrap fill-multi">' +
+          fillBlanks
+            .map(function (blank, index) {
+              var value = (draft.blanks || [])[index] || "";
+              return (
+                '<label class="fill-blank"><span>空 ' +
+                (index + 1) +
+                (blank.label ? " · " + esc(blank.label) : "") +
+                "</span>" +
+                '<input class="text-input" type="text" data-role="answer" data-blank-index="' +
+                index +
+                '" autocomplete="off" spellcheck="false" placeholder="填写第 ' +
+                (index + 1) +
+                ' 空" value="' +
+                esc(value) +
+                '"' +
+                (phase !== "answering" ? " disabled" : "") +
+                "></label>"
+              );
+            })
+            .join("") +
+          '<span class="hint">每个空都必须填写；不区分大小写、空格和全角半角。</span>' +
+          "</div>";
+      } else {
+        body =
+          '<div class="fill-wrap">' +
+          '<input id="answerInput" class="text-input" type="text" data-role="answer" autocomplete="off" spellcheck="false" placeholder="在这里填写答案"' +
+          ' value="' +
+          esc(draft.text) +
+          '"' +
+          (phase !== "answering" ? " disabled" : "") +
+          ">" +
+          '<span class="hint">不区分大小写、空格和全角半角。</span>' +
+          "</div>";
+      }
     } else if (q.type === "short") {
       body =
         '<textarea id="answerInput" class="text-area" data-role="answer" rows="5" placeholder="先写下你的答案，提交后对照参考答案自评"' +
@@ -8847,6 +9134,10 @@ window.DEMO_BANKS = [
       var isCorrect = results[q.id] === "correct";
       var answerText = answerDisplay(q);
       var answerLabel = q.type === "short" ? "参考答案" : "正确答案";
+      var fillDetails =
+        q.type === "fill" && Array.isArray(q.blanks) && q.blanks.length > 1
+          ? C.grade(q, draft).blanks
+          : null;
       feedback =
         '<div class="feedback ' +
         (isCorrect ? "ok" : "bad") +
@@ -8859,9 +9150,32 @@ window.DEMO_BANKS = [
         "：<b>" +
         rich(answerText) +
         "</b></div>" +
-        (!isCorrect && q.type === "fill" ? '<div class="fb-line">你的答案：' + esc(draft.text) + "</div>" : "") +
+        (!isCorrect && q.type === "fill"
+          ? '<div class="fb-line">你的答案：' +
+            rich(fillDetails ? (draft.blanks || []).join("；") : draft.text) +
+            "</div>"
+          : "") +
         (!isCorrect && (q.type === "single" || q.type === "multiple" || q.type === "judge") && draft.letters.length
           ? '<div class="fb-line">你的选择：' + esc(draft.letters.join("、")) + "</div>"
+          : "") +
+        (fillDetails
+          ? '<div class="fb-blank-list">' +
+            fillDetails
+              .map(function (item, index) {
+                return (
+                  '<div class="fb-blank ' +
+                  (item.correct ? "ok" : "bad") +
+                  '">空 ' +
+                  (index + 1) +
+                  "：" +
+                  (item.text ? rich(item.text) : "（未填）") +
+                  " → " +
+                  item.expected.map(rich).join(" / ") +
+                  "</div>"
+                );
+              })
+              .join("") +
+            "</div>"
           : "") +
         (q.explanation
           ? '<div class="fb-exp"><b>解析：</b>' + rich(q.explanation) + "</div>"
@@ -10938,17 +11252,28 @@ window.DEMO_BANKS = [
       }) || null;
     }
     ui.editId = q ? q.id : null;
-    $("#dlgEditorTitle").textContent = q ? "编辑题目" : "新增题目";
+    ui.editFocus = "editStem";
+    $("#editTitleText").textContent = q ? "编辑题目" : "新增题目";
     $("#editType").value = q ? q.type : "single";
     $("#editStem").value = q ? q.stem : "";
     $("#editOptions").value = q && q.options && q.type !== "judge" ? q.options.join("\n") : "";
     var answer = "";
+    var blanksValue = "";
     if (q) {
       if (q.type === "single" || q.type === "multiple") answer = q.answer.join(",");
       else if (q.type === "judge") answer = q.answer[0] === "true" ? "对" : "错";
       else answer = q.answer.join(q.type === "fill" ? "|" : "\n");
+      if (q.type === "fill") {
+        var blanks = Array.isArray(q.blanks) && q.blanks.length ? q.blanks : [{ answers: q.answer }];
+        blanksValue = blanks
+          .map(function (blank) {
+            return blank.answers.join("|");
+          })
+          .join("\n");
+      }
     }
     $("#editAnswer").value = answer;
+    $("#editBlanks").value = blanksValue;
     $("#editExplanation").value = q ? q.explanation : "";
     $("#editChapter").value = q ? q.chapter : "";
     $("#editTags").value = q ? (q.tags || []).join("|") : "";
@@ -10961,15 +11286,33 @@ window.DEMO_BANKS = [
   function updateEditorFields() {
     var type = $("#editType").value;
     var choice = type === "single" || type === "multiple";
+    var fill = type === "fill";
     $("#editOptionsWrap").hidden = !choice;
+    $("#editAnswerWrap").hidden = fill;
+    $("#editBlanksWrap").hidden = !fill;
     var hints = {
       single: "单选填单个字母，例如 B",
       multiple: "多选填字母，用逗号分隔，例如 A,C",
       judge: "判断填 对 / 错",
-      fill: "多个可接受答案用 | 分隔，例如 H2O|水",
+      fill: "在下方按空填写答案",
       short: "填写参考答案"
     };
     $("#editAnswerHint").textContent = hints[type] || "";
+  }
+
+  function insertEditorMarkdown(button) {
+    var target = document.getElementById(ui.editFocus || "editStem") || $("#editStem");
+    if (!target || (target.tagName !== "TEXTAREA" && target.tagName !== "INPUT")) target = $("#editStem");
+    if (!target) return;
+    var before = button.dataset.before || "";
+    var after = button.dataset.after || "";
+    var start = target.selectionStart === undefined ? target.value.length : target.selectionStart;
+    var end = target.selectionEnd === undefined ? target.value.length : target.selectionEnd;
+    var selected = target.value.slice(start, end);
+    target.value = target.value.slice(0, start) + before + selected + after + target.value.slice(end);
+    target.focus();
+    var caret = start + before.length + selected.length;
+    if (typeof target.setSelectionRange === "function") target.setSelectionRange(caret, caret);
   }
 
   function saveEditor() {
@@ -11023,16 +11366,32 @@ window.DEMO_BANKS = [
       answer = /^(对|正确|true|1|是)$/i.test(rawAnswer) ? ["true"] : ["false"];
       options = ["正确", "错误"];
     } else if (type === "fill") {
-      answer = rawAnswer
-        .split(/[|｜]/)
-        .map(function (item) {
-          return item.trim();
+      var blankLines = $("#editBlanks")
+        .value.split("\n")
+        .map(function (line) {
+          return line.trim();
         })
         .filter(Boolean);
-      if (!answer.length) {
-        toast("请填写填空答案");
+      if (!blankLines.length && rawAnswer) blankLines = [rawAnswer];
+      var blanks = blankLines.map(function (line) {
+        return {
+          answers: line
+            .split(/[|｜]/)
+            .map(function (item) {
+              return item.trim();
+            })
+            .filter(Boolean)
+        };
+      });
+      if (!blanks.length || blanks.some(function (blank) { return !blank.answers.length; })) {
+        toast("请填写填空答案；每个空至少一个答案");
         return;
       }
+      if (blanks.length > 10) {
+        toast("填空题最多支持 10 个空");
+        return;
+      }
+      answer = blanks[0].answers.slice();
       options = [];
     } else {
       if (!rawAnswer) {
@@ -11055,6 +11414,8 @@ window.DEMO_BANKS = [
     q.stem = stem;
     q.options = options;
     q.answer = answer;
+    q.blanks = type === "fill" ? blanks : null;
+    q.multiBlank = type === "fill" && blanks && blanks.length > 1;
     q.explanation = $("#editExplanation").value.trim();
     q.chapter = $("#editChapter").value.trim();
     q.tags = $("#editTags")
@@ -11083,7 +11444,17 @@ window.DEMO_BANKS = [
   }
 
   function answerDisplay(q) {
-    if (q.type === "fill") return q.answer.join(" / ");
+    if (q.type === "fill") {
+      var blanks = Array.isArray(q.blanks) && q.blanks.length ? q.blanks : [{ answers: q.answer }];
+      if (blanks.length > 1) {
+        return blanks
+          .map(function (blank, index) {
+            return "空 " + (index + 1) + "：" + blank.answers.join(" / ");
+          })
+          .join("\n");
+      }
+      return blanks[0].answers.join(" / ");
+    }
     if (q.type === "short") return q.answer.join("\n");
     if (q.type === "single" || q.type === "multiple" || q.type === "judge") {
       return q.answer
@@ -12049,6 +12420,9 @@ window.DEMO_BANKS = [
     "editor-save": function () {
       saveEditor();
     },
+    "md-insert": function (el) {
+      insertEditorMarkdown(el);
+    },
     "back-home": function () {
       if (ui.view === "practice" && ui.session && !ui.session.done) {
         openDialog("#dlgExit");
@@ -12255,7 +12629,12 @@ window.DEMO_BANKS = [
     var q = currentQuestion();
     if (!session || !q) return;
     var draft = draftOf(session, q);
-    draft.text = el.value;
+    if (el.dataset && el.dataset.blankIndex !== undefined) {
+      var blankIndex = Number(el.dataset.blankIndex);
+      if (Number.isFinite(blankIndex)) draft.blanks[blankIndex] = el.value;
+    } else {
+      draft.text = el.value;
+    }
     save();
   }
 
@@ -12437,6 +12816,16 @@ window.DEMO_BANKS = [
       });
     }
 
+    var editorDialog = $("#dlgEditor");
+    if (editorDialog) {
+      editorDialog.addEventListener("focusin", function (event) {
+        var target = event.target;
+        if (target && (target.tagName === "TEXTAREA" || target.tagName === "INPUT") && target.id) {
+          ui.editFocus = target.id;
+        }
+      });
+    }
+
     var dragDepth = 0;
     document.addEventListener("dragenter", function (event) {
       if (!event.dataTransfer || Array.prototype.indexOf.call(event.dataTransfer.types || [], "Files") < 0) return;
@@ -12588,7 +12977,7 @@ window.DEMO_BANKS = [
     }
 
     window.QRH = Object.assign(window.QRH || {}, {
-      version: "2.6.0",
+      version: "2.7.0",
       importBank: importBankApi,
       importFromUrl: importFromUrl,
       extractText: extractAiFileText,

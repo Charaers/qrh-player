@@ -26,7 +26,7 @@ QRH 同时提供 **QBF 1.0（Question Bank Format）** 开放题库标准：题�
 | --- | --- | --- |
 | 浏览器 / 单文件 | 双击 `index.html`，或 `dist/*-单文件版.html` | ✅ |
 | PWA | 部署到 HTTPS 静态托管 → 手机「添加到主屏幕」 | ✅ |
-| Android APK | 直接安装 [`dist/QRH-2.6.0.apk`](dist/QRH-2.6.0.apk)（597 KB，含 ? 教程 / PDF/Word / LaTeX / 自动分批） | ✅ 已在 Android 14 模拟器验证 |
+| Android APK | 直接安装 [`dist/QRH-2.7.0.apk`](dist/QRH-2.7.0.apk)（601 KB，含多空填空 / 富文本 / PDF/Word / LaTeX） | ✅ 已在 Android 14 模拟器验证 |
 | iOS IPA | 需要 macOS + Xcode + Apple 签名 | ⛔ 暂无，见 [mobile/README.md](mobile/README.md) |
 
 APK 是 **debug 签名**，可直接侧载自用；重新构建：
@@ -41,7 +41,7 @@ powershell -ExecutionPolicy Bypass -File tools/build-apk.ps1
 
 ## PWA（手机安装到桌面）
 
-PWA 资源已生成在 `dist/pwa/`，压缩包为 [`dist/QRH-PWA.zip`](dist/QRH-PWA.zip)（约 610 KB，含 PDF.js / KaTeX）：
+PWA 资源已生成在 `dist/pwa/`，压缩包为 [`dist/QRH-PWA.zip`](dist/QRH-PWA.zip)（约 620 KB，含 PDF.js / KaTeX）：
 
 - **部署**：把 `dist/pwa` 整个目录上传到任意 HTTPS 静态托管即可，例如 Netlify Drop（直接拖文件夹）、GitHub Pages、Vercel、Cloudflare Pages。
 - **本地预览**：`node tools/serve.js 8080 --dir dist/pwa`（只有 `localhost` 能注册 Service Worker；局域网 http 不行）。
@@ -150,7 +150,7 @@ node tools/qbf-cli.js convert bank.qbf.json --to legacy -o 旧格式.json
 
 ## 播放器功能
 
-- **五种题型**：单选、多选、判断、填空、简答（简答对照参考答案自评，提示关键词命中）。
+- **五种题型**：单选、多选、判断、填空（支持单空和多空）、简答（简答对照参考答案自评，提示关键词命中）。
 - **点击即答**：单选题和判断题点击选项立即判题，不需要再点「提交答案」；多选、填空、简答仍保留提交按钮。
 - **题型筛选**：单选 / 多选 / 判断 / 填空 / 简答独立开关，默认全选，至少保留一种；题型数量实时显示，练习与智能推荐随选择收窄。
 - **智能练习**：按「错题 > 到期复习 > 薄弱 > 学习中 > 生题 > 熟题」的优先级自动组题，重点题加权，默认 20 题；首页有掌握度分布与一键入口。
@@ -165,6 +165,7 @@ node tools/qbf-cli.js convert bank.qbf.json --to legacy -o 旧格式.json
 - **导出**：按 QBF 1.0 导出题库（可给任意兼容播放器），导出全部备份、从备份恢复。
 - **界面**：桌面 / 手机自适应、深色模式、键盘快捷键（`A–D` / `1–9` 选择，`Enter` 提交，`←` `→` 切换，`S` 收藏）。
 - **配图**：QBF 支持 `image` / `imageAlt`，播放器会渲染（URL、相对路径或 data URI）。
+- **题库内富文本**：题干、选项、答案、解析和笔记支持安全 Markdown（加粗、斜体、行内代码、链接、列表、引用），HTML 仍被禁止。
 - **LaTeX 公式**：题干、选项、答案、解析和笔记支持 `$...$`、`$$...$$`、`\(...\)`、`\[...\]`，用 KaTeX 渲染；公式外文本仍按纯文本转义。
 
 ## 目录结构

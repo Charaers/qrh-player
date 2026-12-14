@@ -487,6 +487,23 @@ test("自动检测题量：JSON 题库", () => {
   });
   assert.strictEqual(C.detectQuestionCount(text), 2);
 });
+test("多空填空逐空判题", () => {
+  const bank = C.normalizeBank({
+    meta: { title: "多空测试" },
+    questions: [
+      {
+        type: "fill",
+        stem: "1+1={{1}}，2+2={{2}}",
+        blanks: [{ answers: ["2"] }, { answers: ["4", "四"] }]
+      }
+    ]
+  }).bank;
+  const q = bank.questions[0];
+  assert.strictEqual(q.blanks.length, 2);
+  assert.strictEqual(C.grade(q, { blanks: ["2", "四"] }).correct, true);
+  assert.strictEqual(C.grade(q, { blanks: ["2", "5"] }).correct, false);
+  assert.strictEqual(C.grade(q, { blanks: ["2", ""] }).correct, false);
+});
 
 /* ------------------------------ 子题库 ------------------------------ */
 group("子题库");

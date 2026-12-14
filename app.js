@@ -220,20 +220,35 @@
     return candidates[0];
   }
 
+  function renderMarkdownText(value) {
+    var html = esc(value);
+    html = html.replace(/`([^`\n]+)`/g, "<code>$1</code>");
+    html = html.replace(/\*\*([^*\n]+)\*\*/g, "<strong>$1</strong>");
+    html = html.replace(/__([^_\n]+)__/g, "<strong>$1</strong>");
+    html = html.replace(/(^|[^*])\*([^*\n]+)\*(?!\*)/g, "$1<em>$2</em>");
+    html = html.replace(/~~([^~\n]+)~~/g, "<del>$1</del>");
+    html = html.replace(/\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g, function (match, label, url) {
+      return '<a href="' + url + '" target="_blank" rel="noopener noreferrer">' + label + "</a>";
+    });
+    html = html.replace(/(^|\n)[ \t]*[-*][ \t]+/g, "$1• ");
+    html = html.replace(/(^|\n)[ \t]*&gt;[ \t]?/g, "$1▸ ");
+    return html.replace(/\n/g, "<br>");
+  }
+
   function rich(value) {
     var text = String(value === undefined || value === null ? "" : value);
     var html = "";
     var cursor = 0;
     var token = findMathToken(text, cursor);
     while (token) {
-      html += esc(text.slice(cursor, token.start));
+      html += renderMarkdownText(text.slice(cursor, token.start));
       var rendered = renderKatex(token.body, token.display);
       html += rendered || esc(text.slice(token.start, token.end));
       cursor = token.end;
       token = findMathToken(text, cursor);
     }
-    html += esc(text.slice(cursor));
-    return html.replace(/\n/g, "<br>");
+    html += renderMarkdownText(text.slice(cursor));
+    return '<span class="rich-text">' + html + "</span>";
   }
 
   function dateStr(ts) {
@@ -423,6 +438,7 @@
     pendingImport: null,
     pendingOverwrite: null,
     editId: null,
+    editFocus: "editStem",
     browseFocus: null,
     browseGroupId: null,
     browseStatus: "",
@@ -709,8 +725,10 @@
 
   function draftOf(session, question) {
     if (!session.drafts) session.drafts = {};
-    if (!session.drafts[question.id]) session.drafts[question.id] = { letters: [], text: "" };
-    return session.drafts[question.id];
+    if (!session.drafts[question.id]) session.drafts[question.id] = { letters: [], text: "", blanks: [] };
+    var draft = session.drafts[question.id];
+    if (!Array.isArray(draft.blanks)) draft.blanks = [];
+    return draft;
   }
 
   function isGraded(session, question) {
@@ -941,9 +959,20 @@
       render();
       return;
     }
-    if (q.type === "fill" && !String(draft.text || "").trim()) {
-      toast("请先填写答案");
-      return;
+    if (q.type === "fill") {
+      var fillBlanks = Array.isArray(q.blanks) && q.blanks.length ? q.blanks : [{ answers: q.answer }];
+      if (fillBlanks.length > 1) {
+        var filled = fillBlanks.every(function (blank, index) {
+          return String((draft.blanks || [])[index] || "").trim();
+        });
+        if (!filled) {
+          toast("请填写所有空");
+          return;
+        }
+      } else if (!String(draft.text || "").trim()) {
+        toast("请先填写答案");
+        return;
+      }
     }
     if (q.type !== "fill" && !draft.letters.length) {
       toast(q.type === "single" || q.type === "judge" ? "点击选项即可作答" : "请先选择选项");
@@ -1834,16 +1863,44 @@
 
     var body = "";
     if (q.type === "fill") {
-      body =
-        '<div class="fill-wrap">' +
-        '<input id="answerInput" class="text-input" type="text" data-role="answer" autocomplete="off" spellcheck="false" placeholder="在这里填写答案"' +
-        ' value="' +
-        esc(draft.text) +
-        '"' +
-        (phase !== "answering" ? " disabled" : "") +
-        ">" +
-        '<span class="hint">不区分大小写、空格和全角半角；多个空请拆成多道题。</span>' +
-        "</div>";
+      var fillBlanks = Array.isArray(q.blanks) && q.blanks.length ? q.blanks : [{ answers: q.answer }];
+      if (fillBlanks.length > 1) {
+        body =
+          '<div class="fill-wrap fill-multi">' +
+          fillBlanks
+            .map(function (blank, index) {
+              var value = (draft.blanks || [])[index] || "";
+              return (
+                '<label class="fill-blank"><span>空 ' +
+                (index + 1) +
+                (blank.label ? " · " + esc(blank.label) : "") +
+                "</span>" +
+                '<input class="text-input" type="text" data-role="answer" data-blank-index="' +
+                index +
+                '" autocomplete="off" spellcheck="false" placeholder="填写第 ' +
+                (index + 1) +
+                ' 空" value="' +
+                esc(value) +
+                '"' +
+                (phase !== "answering" ? " disabled" : "") +
+                "></label>"
+              );
+            })
+            .join("") +
+          '<span class="hint">每个空都必须填写；不区分大小写、空格和全角半角。</span>' +
+          "</div>";
+      } else {
+        body =
+          '<div class="fill-wrap">' +
+          '<input id="answerInput" class="text-input" type="text" data-role="answer" autocomplete="off" spellcheck="false" placeholder="在这里填写答案"' +
+          ' value="' +
+          esc(draft.text) +
+          '"' +
+          (phase !== "answering" ? " disabled" : "") +
+          ">" +
+          '<span class="hint">不区分大小写、空格和全角半角。</span>' +
+          "</div>";
+      }
     } else if (q.type === "short") {
       body =
         '<textarea id="answerInput" class="text-area" data-role="answer" rows="5" placeholder="先写下你的答案，提交后对照参考答案自评"' +
@@ -1949,6 +2006,10 @@
       var isCorrect = results[q.id] === "correct";
       var answerText = answerDisplay(q);
       var answerLabel = q.type === "short" ? "参考答案" : "正确答案";
+      var fillDetails =
+        q.type === "fill" && Array.isArray(q.blanks) && q.blanks.length > 1
+          ? C.grade(q, draft).blanks
+          : null;
       feedback =
         '<div class="feedback ' +
         (isCorrect ? "ok" : "bad") +
@@ -1961,9 +2022,32 @@
         "：<b>" +
         rich(answerText) +
         "</b></div>" +
-        (!isCorrect && q.type === "fill" ? '<div class="fb-line">你的答案：' + esc(draft.text) + "</div>" : "") +
+        (!isCorrect && q.type === "fill"
+          ? '<div class="fb-line">你的答案：' +
+            rich(fillDetails ? (draft.blanks || []).join("；") : draft.text) +
+            "</div>"
+          : "") +
         (!isCorrect && (q.type === "single" || q.type === "multiple" || q.type === "judge") && draft.letters.length
           ? '<div class="fb-line">你的选择：' + esc(draft.letters.join("、")) + "</div>"
+          : "") +
+        (fillDetails
+          ? '<div class="fb-blank-list">' +
+            fillDetails
+              .map(function (item, index) {
+                return (
+                  '<div class="fb-blank ' +
+                  (item.correct ? "ok" : "bad") +
+                  '">空 ' +
+                  (index + 1) +
+                  "：" +
+                  (item.text ? rich(item.text) : "（未填）") +
+                  " → " +
+                  item.expected.map(rich).join(" / ") +
+                  "</div>"
+                );
+              })
+              .join("") +
+            "</div>"
           : "") +
         (q.explanation
           ? '<div class="fb-exp"><b>解析：</b>' + rich(q.explanation) + "</div>"
@@ -4040,17 +4124,28 @@
       }) || null;
     }
     ui.editId = q ? q.id : null;
-    $("#dlgEditorTitle").textContent = q ? "编辑题目" : "新增题目";
+    ui.editFocus = "editStem";
+    $("#editTitleText").textContent = q ? "编辑题目" : "新增题目";
     $("#editType").value = q ? q.type : "single";
     $("#editStem").value = q ? q.stem : "";
     $("#editOptions").value = q && q.options && q.type !== "judge" ? q.options.join("\n") : "";
     var answer = "";
+    var blanksValue = "";
     if (q) {
       if (q.type === "single" || q.type === "multiple") answer = q.answer.join(",");
       else if (q.type === "judge") answer = q.answer[0] === "true" ? "对" : "错";
       else answer = q.answer.join(q.type === "fill" ? "|" : "\n");
+      if (q.type === "fill") {
+        var blanks = Array.isArray(q.blanks) && q.blanks.length ? q.blanks : [{ answers: q.answer }];
+        blanksValue = blanks
+          .map(function (blank) {
+            return blank.answers.join("|");
+          })
+          .join("\n");
+      }
     }
     $("#editAnswer").value = answer;
+    $("#editBlanks").value = blanksValue;
     $("#editExplanation").value = q ? q.explanation : "";
     $("#editChapter").value = q ? q.chapter : "";
     $("#editTags").value = q ? (q.tags || []).join("|") : "";
@@ -4063,15 +4158,33 @@
   function updateEditorFields() {
     var type = $("#editType").value;
     var choice = type === "single" || type === "multiple";
+    var fill = type === "fill";
     $("#editOptionsWrap").hidden = !choice;
+    $("#editAnswerWrap").hidden = fill;
+    $("#editBlanksWrap").hidden = !fill;
     var hints = {
       single: "单选填单个字母，例如 B",
       multiple: "多选填字母，用逗号分隔，例如 A,C",
       judge: "判断填 对 / 错",
-      fill: "多个可接受答案用 | 分隔，例如 H2O|水",
+      fill: "在下方按空填写答案",
       short: "填写参考答案"
     };
     $("#editAnswerHint").textContent = hints[type] || "";
+  }
+
+  function insertEditorMarkdown(button) {
+    var target = document.getElementById(ui.editFocus || "editStem") || $("#editStem");
+    if (!target || (target.tagName !== "TEXTAREA" && target.tagName !== "INPUT")) target = $("#editStem");
+    if (!target) return;
+    var before = button.dataset.before || "";
+    var after = button.dataset.after || "";
+    var start = target.selectionStart === undefined ? target.value.length : target.selectionStart;
+    var end = target.selectionEnd === undefined ? target.value.length : target.selectionEnd;
+    var selected = target.value.slice(start, end);
+    target.value = target.value.slice(0, start) + before + selected + after + target.value.slice(end);
+    target.focus();
+    var caret = start + before.length + selected.length;
+    if (typeof target.setSelectionRange === "function") target.setSelectionRange(caret, caret);
   }
 
   function saveEditor() {
@@ -4125,16 +4238,32 @@
       answer = /^(对|正确|true|1|是)$/i.test(rawAnswer) ? ["true"] : ["false"];
       options = ["正确", "错误"];
     } else if (type === "fill") {
-      answer = rawAnswer
-        .split(/[|｜]/)
-        .map(function (item) {
-          return item.trim();
+      var blankLines = $("#editBlanks")
+        .value.split("\n")
+        .map(function (line) {
+          return line.trim();
         })
         .filter(Boolean);
-      if (!answer.length) {
-        toast("请填写填空答案");
+      if (!blankLines.length && rawAnswer) blankLines = [rawAnswer];
+      var blanks = blankLines.map(function (line) {
+        return {
+          answers: line
+            .split(/[|｜]/)
+            .map(function (item) {
+              return item.trim();
+            })
+            .filter(Boolean)
+        };
+      });
+      if (!blanks.length || blanks.some(function (blank) { return !blank.answers.length; })) {
+        toast("请填写填空答案；每个空至少一个答案");
         return;
       }
+      if (blanks.length > 10) {
+        toast("填空题最多支持 10 个空");
+        return;
+      }
+      answer = blanks[0].answers.slice();
       options = [];
     } else {
       if (!rawAnswer) {
@@ -4157,6 +4286,8 @@
     q.stem = stem;
     q.options = options;
     q.answer = answer;
+    q.blanks = type === "fill" ? blanks : null;
+    q.multiBlank = type === "fill" && blanks && blanks.length > 1;
     q.explanation = $("#editExplanation").value.trim();
     q.chapter = $("#editChapter").value.trim();
     q.tags = $("#editTags")
@@ -4185,7 +4316,17 @@
   }
 
   function answerDisplay(q) {
-    if (q.type === "fill") return q.answer.join(" / ");
+    if (q.type === "fill") {
+      var blanks = Array.isArray(q.blanks) && q.blanks.length ? q.blanks : [{ answers: q.answer }];
+      if (blanks.length > 1) {
+        return blanks
+          .map(function (blank, index) {
+            return "空 " + (index + 1) + "：" + blank.answers.join(" / ");
+          })
+          .join("\n");
+      }
+      return blanks[0].answers.join(" / ");
+    }
     if (q.type === "short") return q.answer.join("\n");
     if (q.type === "single" || q.type === "multiple" || q.type === "judge") {
       return q.answer
@@ -5151,6 +5292,9 @@
     "editor-save": function () {
       saveEditor();
     },
+    "md-insert": function (el) {
+      insertEditorMarkdown(el);
+    },
     "back-home": function () {
       if (ui.view === "practice" && ui.session && !ui.session.done) {
         openDialog("#dlgExit");
@@ -5357,7 +5501,12 @@
     var q = currentQuestion();
     if (!session || !q) return;
     var draft = draftOf(session, q);
-    draft.text = el.value;
+    if (el.dataset && el.dataset.blankIndex !== undefined) {
+      var blankIndex = Number(el.dataset.blankIndex);
+      if (Number.isFinite(blankIndex)) draft.blanks[blankIndex] = el.value;
+    } else {
+      draft.text = el.value;
+    }
     save();
   }
 
@@ -5539,6 +5688,16 @@
       });
     }
 
+    var editorDialog = $("#dlgEditor");
+    if (editorDialog) {
+      editorDialog.addEventListener("focusin", function (event) {
+        var target = event.target;
+        if (target && (target.tagName === "TEXTAREA" || target.tagName === "INPUT") && target.id) {
+          ui.editFocus = target.id;
+        }
+      });
+    }
+
     var dragDepth = 0;
     document.addEventListener("dragenter", function (event) {
       if (!event.dataTransfer || Array.prototype.indexOf.call(event.dataTransfer.types || [], "Files") < 0) return;
@@ -5690,7 +5849,7 @@
     }
 
     window.QRH = Object.assign(window.QRH || {}, {
-      version: "2.6.0",
+      version: "2.7.0",
       importBank: importBankApi,
       importFromUrl: importFromUrl,
       extractText: extractAiFileText,

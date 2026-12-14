@@ -217,11 +217,13 @@
     }
 
     var rawAnswer = pick(raw, ["answer", "answers", "correct", "key", "答案"]);
+    var rawBlanks = pick(raw, ["blanks", "blankAnswers", "空答案"]);
     var options = normalizeOptions(pick(raw, ["options", "choices", "选项"]));
     var type = normalizeType(pick(raw, ["type", "questionType", "kind", "题型"])) || inferType(stem, options, rawAnswer);
     if (type === "judge") options = ["正确", "错误"];
 
     var answer = [];
+    var blanks = null;
     if (type === "judge") {
       var letter = judgeLetter(rawAnswer);
       if (!letter) {
@@ -241,10 +243,16 @@
       }
       if (type === "single" && answer.length > 1) type = "multiple";
     } else if (type === "fill") {
-      answer = toAnswerList(rawAnswer);
-      if (!answer.length) {
-        warnings.push("第 " + no + " 题（填空题）缺少答案，已跳过");
-        return null;
+      blanks = normalizeBlanks(rawBlanks);
+      if (blanks && blanks.length) {
+        answer = blanks[0].answers.slice();
+      } else {
+        answer = toAnswerList(rawAnswer);
+        if (!answer.length) {
+          warnings.push("第 " + no + " 题（填空题）缺少答案，已跳过");
+          return null;
+        }
+        blanks = [{ answers: answer.slice() }];
       }
     } else {
       var reference = Array.isArray(rawAnswer) ? rawAnswer.join("\n") : String(rawAnswer === undefined || rawAnswer === null ? "" : rawAnswer);
@@ -264,6 +272,8 @@
       stem: stem,
       options: type === "fill" || type === "short" ? null : options,
       answer: answer,
+      blanks: type === "fill" ? blanks : null,
+      multiBlank: type === "fill" && blanks && blanks.length > 1,
       keywords: type === "short" ? splitList(pick(raw, ["keywords", "关键词", "keyPoints"])) : [],
       explanation: String(pick(raw, ["explanation", "analysis", "comment", "解析", "答案解析"]) || "").trim(),
       chapter: String(pick(raw, ["chapter", "section", "章节", "知识点"]) || "").trim(),
@@ -274,6 +284,33 @@
       image: safeImageUrl(pick(raw, ["image", "图片"])),
       imageAlt: String(pick(raw, ["imageAlt", "图片说明"]) || "").trim()
     };
+  }
+
+  function normalizeBlanks(value) {
+    if (!Array.isArray(value) || !value.length) return null;
+    var blanks = [];
+    for (var i = 0; i < value.length; i += 1) {
+      var item = value[i];
+      var answers = [];
+      if (typeof item === "string") {
+        answers = toAnswerList(item);
+      } else if (Array.isArray(item)) {
+        answers = item
+          .map(function (answer) { return String(answer === undefined || answer === null ? "" : answer).trim(); })
+          .filter(Boolean);
+      } else if (item && typeof item === "object") {
+        answers = toAnswerList(item.answers || item.answer || item.答案);
+        if (!answers.length && Array.isArray(item.accepted)) {
+          answers = item.accepted.map(function (answer) { return String(answer || "").trim(); }).filter(Boolean);
+        }
+      }
+      if (!answers.length) return null;
+      blanks.push({
+        answers: answers,
+        label: item && typeof item === "object" && item.label ? String(item.label).trim() : ""
+      });
+    }
+    return blanks;
   }
 
   /**
@@ -551,9 +588,31 @@
     var q = question;
 
     if (q.type === "fill") {
+      var blanks = Array.isArray(q.blanks) && q.blanks.length ? q.blanks : [{ answers: q.answer }];
+      if (blanks.length > 1) {
+        var responses = Array.isArray(response.blanks) ? response.blanks : [];
+        var details = blanks.map(function (blank, index) {
+          var text = responses[index] === undefined || responses[index] === null ? "" : String(responses[index]);
+          var hit = blank.answers.some(function (item) { return normalizeText(item) === normalizeText(text); });
+          return {
+            label: blank.label || "第 " + (index + 1) + " 空",
+            text: text,
+            expected: blank.answers,
+            correct: !!text.trim() && hit
+          };
+        });
+        return {
+          correct: details.every(function (item) { return item.correct; }),
+          expected: details
+            .map(function (item, index) { return (index + 1) + ". " + item.expected.join(" / "); })
+            .join("；"),
+          picked: details.map(function (item) { return item.text; }).join("；"),
+          blanks: details
+        };
+      }
       var text = response.text === undefined || response.text === null ? "" : String(response.text);
-      var hit = q.answer.some(function (item) { return normalizeText(item) === normalizeText(text); });
-      return { correct: !!text.trim() && hit, expected: q.answer.join(" / "), picked: text };
+      var hit = blanks[0].answers.some(function (item) { return normalizeText(item) === normalizeText(text); });
+      return { correct: !!text.trim() && hit, expected: blanks[0].answers.join(" / "), picked: text };
     }
 
     if (q.type === "short") {

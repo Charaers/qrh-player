@@ -1235,6 +1235,47 @@ function connect(ws) {
     check("LaTeX 公式渲染", (await evaluate("!!document.querySelector('.q-stem math')")) === true);
     await backHome();
 
+    console.log("\n多空填空 / 富文本");
+    const multiBank = {
+      format: "qbf",
+      version: "1.0",
+      id: "bank.multi.blank",
+      meta: { title: "多空富文本测试", subject: "测试", language: "zh-CN" },
+      questions: [
+        {
+          id: "q001",
+          type: "fill",
+          stem: "**计算**：$x=1$ 时，$x+1=$ {{1}}，$x+3=$ {{2}}。",
+          blanks: [{ answers: ["2"], label: "第一空" }, { answers: ["4", "四"] }],
+          explanation: "**基础**运算。"
+        }
+      ]
+    };
+    await evaluate(
+      "(function(){window.QRH.importBank(" +
+        JSON.stringify(multiBank) +
+        ",{force:true});return true;})()"
+    );
+    await click('[data-act="mode"][data-mode="all"]');
+    check("多空填空渲染两个输入", (await evaluate("document.querySelectorAll('.fill-blank input').length")) === 2);
+    check(
+      "题干 Markdown 加粗",
+      (await evaluate("!!document.querySelector('.q-stem strong')")) === true
+    );
+    await evaluate(
+      "(function(){var inputs=document.querySelectorAll('.fill-blank input');" +
+        "inputs[0].value='2';inputs[0].dispatchEvent(new Event('input',{bubbles:true}));" +
+        "inputs[1].value='四';inputs[1].dispatchEvent(new Event('input',{bubbles:true}));" +
+        "document.querySelector('[data-act=\"submit\"]').click();})()"
+    );
+    await sleep(200);
+    check(
+      "多空全部答对",
+      (await evaluate("document.querySelectorAll('.fb-blank.ok').length")) === 2 &&
+        (await evaluate("document.querySelector('.fb-title').textContent")).indexOf("回答正确") >= 0
+    );
+    await backHome();
+
     check("页面无脚本异常 / console.error", consoleErrors.length === 0, consoleErrors.join("\n       "));
 
     ws.close();

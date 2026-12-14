@@ -28,6 +28,7 @@
     optionLength: 500,
     answerAlternatives: 10,
     answerLength: 500,
+    blanks: 10,
     shortAnswer: 10000,
     keywords: 20,
     keywordLength: 40,
@@ -367,6 +368,7 @@
 
       var allowed = ["id", "type", "stem", "explanation", "chapter", "tags", "difficulty", "points", "source", "image", "imageAlt", "important", "answer"];
       if (type === "single" || type === "multiple") allowed.push("options");
+      if (type === "fill") allowed.push("blanks");
       if (type === "short") allowed.push("keywords");
       Object.keys(question).forEach(function (key) {
         if (allowed.indexOf(key) < 0) {
@@ -381,8 +383,40 @@
           err(base + "/answer", "QBF018", "判断题 answer 必须是 true 或 false");
         }
       } else if (type === "fill") {
-        if (!Array.isArray(question.answer) || question.answer.length === 0) {
-          err(base + "/answer", "QBF019", "填空题 answer 必须是非空字符串数组（每个元素是一种可接受答案）");
+        if (Array.isArray(question.blanks)) {
+          if (!question.blanks.length || question.blanks.length > (LIMITS.blanks || 10)) {
+            err(base + "/blanks", "QBF031", "填空题 blanks 必须是 1–" + (LIMITS.blanks || 10) + " 个空");
+          } else {
+            question.blanks.forEach(function (blank, blankIndex) {
+              var blankPath = base + "/blanks/" + blankIndex;
+              if (!isObject(blank)) {
+                err(blankPath, "QBF031", "每个空必须是对象");
+                return;
+              }
+              if (!Array.isArray(blank.answers) || !blank.answers.length) {
+                err(blankPath + "/answers", "QBF031", "每个空必须提供非空 answers 数组");
+                return;
+              }
+              if (blank.answers.length > LIMITS.answerAlternatives) {
+                err(blankPath + "/answers", "QBF031", "每个空最多 " + LIMITS.answerAlternatives + " 个可接受答案");
+              }
+              blank.answers.forEach(function (alt, altIndex) {
+                if (!isNonEmptyString(alt)) {
+                  err(blankPath + "/answers/" + altIndex, "QBF031", "填空答案不能为空");
+                } else if (lengthOf(alt) > LIMITS.answerLength) {
+                  err(blankPath + "/answers/" + altIndex, "QBF031", "填空答案超过 " + LIMITS.answerLength + " 字");
+                }
+              });
+              if (hasOwn(blank, "label") && lengthOf(blank.label) > 80) {
+                err(blankPath + "/label", "QBF031", "空的说明不能超过 80 字");
+              }
+            });
+          }
+          if (hasOwn(question, "answer")) {
+            warn(base + "/answer", "QBF031", "同时存在 blanks 和 answer，播放器以 blanks 为准");
+          }
+        } else if (!Array.isArray(question.answer) || question.answer.length === 0) {
+          err(base + "/answer", "QBF019", "填空题 answer 必须是非空字符串数组（每个元素是一种可接受答案），或使用 blanks 定义多个空");
         } else if (question.answer.length > LIMITS.answerAlternatives) {
           err(base + "/answer", "QBF019", "填空题可接受答案最多 " + LIMITS.answerAlternatives + " 个");
         } else {
@@ -529,7 +563,20 @@
         base.options = ["正确", "错误"];
         base.answer = [q.answer ? "A" : "B"];
       } else if (q.type === "fill") {
-        base.answer = q.answer.slice();
+        var blanks = Array.isArray(q.blanks) && q.blanks.length ? q.blanks : null;
+        if (blanks) {
+          base.answer = blanks[0].answers.slice();
+          if (blanks.length > 1) {
+            base.blanks = blanks.map(function (blank) {
+              return {
+                answers: blank.answers.slice(),
+                ...(blank.label ? { label: blank.label } : {})
+              };
+            });
+          }
+        } else {
+          base.answer = q.answer.slice();
+        }
       } else if (q.type === "short") {
         base.answer = [q.answer];
         base.keywords = Array.isArray(q.keywords) ? q.keywords.slice() : [];
@@ -595,9 +642,21 @@
         var raw = Array.isArray(q.answer) ? q.answer[0] : q.answer;
         out.answer = raw === true || raw === "A" || raw === "对" || raw === "正确";
       } else if (out.type === "fill") {
-        out.answer = (Array.isArray(q.answer) ? q.answer : [q.answer]).filter(function (v) {
-          return String(v || "").trim() !== "";
-        });
+        var blankList = Array.isArray(q.blanks) && q.blanks.length ? q.blanks : null;
+        if (blankList && blankList.length > 1) {
+          out.blanks = blankList.map(function (blank) {
+            var entry = {
+              answers: (blank.answers || []).map(function (value) { return String(value); }).filter(Boolean)
+            };
+            if (blank.label) entry.label = String(blank.label);
+            return entry;
+          });
+          out.answer = out.blanks[0].answers.slice();
+        } else {
+          out.answer = (Array.isArray(q.answer) ? q.answer : [q.answer]).filter(function (v) {
+            return String(v || "").trim() !== "";
+          });
+        }
       } else if (out.type === "short") {
         out.answer = Array.isArray(q.answer) ? q.answer.join("\n") : String(q.answer || "");
         if (Array.isArray(q.keywords) && q.keywords.length) out.keywords = q.keywords.slice();

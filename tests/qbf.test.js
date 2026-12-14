@@ -145,6 +145,31 @@ test("填空题答案为空", () => {
   data.questions[0] = { id: "q001", type: "fill", stem: "水的化学式是 ____", answer: [] };
   assert.ok(codes(QBF.validate(data)).includes("QBF019"));
 });
+test("多空填空可校验并往返", () => {
+  const data = clone();
+  data.questions[0] = {
+    id: "q001",
+    type: "fill",
+    stem: "1+1={{1}}，2+2={{2}}",
+    blanks: [{ answers: ["2"] }, { answers: ["4", "四"] }]
+  };
+  const checked = QBF.validate(data);
+  assert.ok(checked.ok, JSON.stringify(checked.errors));
+  const bank = QBF.toBank(data);
+  assert.strictEqual(bank.questions[0].blanks.length, 2);
+  const back = QBF.fromBank(bank);
+  assert.deepStrictEqual(back.questions[0].blanks[1].answers, ["4", "四"]);
+});
+test("多空填空缺答案", () => {
+  const data = clone();
+  data.questions[0] = {
+    id: "q001",
+    type: "fill",
+    stem: "1+1={{1}}",
+    blanks: [{ answers: [] }]
+  };
+  assert.ok(codes(QBF.validate(data)).includes("QBF031"));
+});
 test("简答题缺参考答案", () => {
   const data = clone();
   data.questions[0] = { id: "q001", type: "short", stem: "简述……" };
