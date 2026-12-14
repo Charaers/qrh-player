@@ -13904,6 +13904,10 @@ window.DEMO_BANKS = [
       countInstruction +=
         "\n严格保留原题型：原文单选题必须输出 single 并保留 options；多选题输出 multiple 并保留 options；判断题输出 judge；填空题输出 fill；只有原文明确是简答/论述且没有选项时才输出 short。绝对禁止把选择题、判断题、填空题改成简答题，也不要删除原有选项。";
     }
+    if (!chapterPlan || !chapterPlan.unique.length) {
+      countInstruction +=
+        "\n资料中没有可识别的显式章节标题。请根据题目内容自动划分清晰、数量合理的章节（通常 3–8 章），使用简短主题名，不要把「一、简答题」「二、论述题」等题型标题当作章节名。";
+    }
     var batchSource = batch.oneShot ? source : sourceForBatch(source, batch);
     var user =
       countInstruction +
@@ -14358,7 +14362,7 @@ window.DEMO_BANKS = [
     var chapterPlan = chapterPlanForSource(source, detected);
     var chapterIndex = chapterIndexForSource(source);
 
-    function finishAiResult(result) {
+    function finishAiResult(result, skipChapterCleanup) {
       if (strictType) {
         var questions = result.bank.questions || [];
         var allShort = questions.length > 0 && questions.every(function (question) { return question.type === "short"; });
@@ -14377,12 +14381,14 @@ window.DEMO_BANKS = [
           }
         });
       }
-      if (chapterPlan.chapters.length === detected && result.bank.questions.length === detected) {
-        result.bank.questions.forEach(function (question, index) {
-          if (chapterPlan.chapters[index]) question.chapter = chapterPlan.chapters[index];
-        });
+      if (!skipChapterCleanup) {
+        if (chapterPlan.chapters.length === detected && result.bank.questions.length === detected) {
+          result.bank.questions.forEach(function (question, index) {
+            if (chapterPlan.chapters[index]) question.chapter = chapterPlan.chapters[index];
+          });
+        }
+        normalizeQuestionChapters(result.bank.questions, chapterIndex);
       }
-      normalizeQuestionChapters(result.bank.questions, chapterIndex);
       result.shortfall = detected > 0 ? Math.max(0, detected - result.bank.questions.length) : 0;
       setAiBusy(false);
       result.fromAI = true;
@@ -14478,6 +14484,7 @@ window.DEMO_BANKS = [
           };
           var unitDetected = C.detectQuestionCount(unit.source);
           var unitChapterPlan = chapterPlanForSource(unit.source, unitDetected);
+          var unitChapterIndex = chapterIndexForSource(unit.source);
           return requestAiBank(unitConfig, buildAiMessages(unit.source, unitBatch, unit.images, unitChapterPlan, strictType)).then(function (result) {
             if (unitChapterPlan.chapters.length === unitDetected && result.bank.questions.length === unitDetected) {
               result.bank.questions.forEach(function (question, questionIndex) {
@@ -14485,6 +14492,13 @@ window.DEMO_BANKS = [
                   question.chapter = unitChapterPlan.chapters[questionIndex];
                 }
               });
+            } else if (unitChapterIndex.order.length === 1) {
+              var unitChapterTitle = unitChapterIndex.byKey[unitChapterIndex.order[0]].title;
+              result.bank.questions.forEach(function (question) {
+                question.chapter = unitChapterTitle;
+              });
+            } else if (unitChapterIndex.order.length > 1) {
+              normalizeQuestionChapters(result.bank.questions, unitChapterIndex);
             }
             fileResults.push(result);
           });
@@ -14492,7 +14506,7 @@ window.DEMO_BANKS = [
       });
       fileChain
         .then(function () {
-          finishAiResult(mergeAiBatches(fileResults, { dedup: false }));
+          finishAiResult(mergeAiBatches(fileResults, { dedup: false }), true);
         })
         .catch(function (error) {
           ui.aiSkipOneShot = false;
