@@ -1421,7 +1421,7 @@ function connect(ws) {
         JSON.stringify("http://127.0.0.1:" + apiPort + "/v1") +
         ";var m=document.querySelector('#aiModel');m.value='mock-model';" +
         "var k=document.querySelector('#aiKey');k.value='test-key';" +
-        "var s=document.querySelector('#aiSource');s.value='第一章 基础\\n1. 第一题\\n第二章 进阶\\n2. 第二题\\n3. 第三题';s.dispatchEvent(new Event('input',{bubbles:true}));})()"
+        "var s=document.querySelector('#aiSource');s.value='第一章 基础\\n一、简答题\\n1. 第一题\\n第一章\\n第二章 进阶\\n2. 第二题\\n3. 第三题';s.dispatchEvent(new Event('input',{bubbles:true}));})()"
     );
     await click('[data-act="ai-generate"]');
     await waitFor(async function () {

@@ -5115,10 +5115,103 @@
     return [text, fileText].filter(Boolean).join("\n\n");
   }
 
+  function chapterNumber(value) {
+    var text = String(value || "").trim();
+    if (/^\d+$/.test(text)) return String(Number(text));
+    var digits = { 零: 0, 〇: 0, 一: 1, 二: 2, 三: 3, 四: 4, 五: 5, 六: 6, 七: 7, 八: 8, 九: 9 };
+    if (text === "十") return "10";
+    var tenIndex = text.indexOf("十");
+    if (tenIndex >= 0) {
+      var tens = tenIndex === 0 ? 1 : digits[text.charAt(tenIndex - 1)];
+      var ones = tenIndex === text.length - 1 ? 0 : digits[text.charAt(tenIndex + 1)];
+      if (tens != null && ones != null) return String(tens * 10 + ones);
+    }
+    return digits[text] != null ? String(digits[text]) : "";
+  }
+
+  function chapterKeyForText(value) {
+    var text = String(value || "").trim();
+    var match = text.match(/第\s*([一二三四五六七八九十百零〇0-9]+)\s*章/);
+    if (match) return "chap:" + chapterNumber(match[1]);
+    match = text.match(/第\s*([一二三四五六七八九十百零〇0-9]+)\s*(?:篇|部分|单元)/);
+    if (match) return "part:" + chapterNumber(match[1]);
+    match = text.match(/(?:Chapter|Unit)\s*(\d+)/i);
+    if (match) return "chap:" + String(Number(match[1]));
+    return "";
+  }
+
+  function chapterIndexForSource(source) {
+    var byKey = Object.create(null);
+    var sections = Object.create(null);
+    var order = [];
+    var currentKey = "";
+    var topPattern = /^\s*(?:#{1,3}\s*)?(第\s*[一二三四五六七八九十百零〇0-9]+\s*(?:章|篇|部分|单元)|(?:Chapter|Unit)\s*\d+)(.*)$/i;
+    var sectionPattern = /^\s*(?:#{1,3}\s*)?(?:第\s*[一二三四五六七八九十百零〇0-9]+\s*节|[一二三四五六七八九十百零〇]+[、.．]|[（(][一二三四五六七八九十百零〇]+[）)])\s*(.*)$/;
+    String(source || "").split(/\r?\n/).forEach(function (line) {
+      var top = line.match(topPattern);
+      if (top) {
+        var key = chapterKeyForText(top[1]);
+        var raw = line.trim().replace(/^#+\s*/, "");
+        if (!byKey[key]) {
+          byKey[key] = { title: raw };
+          order.push(key);
+        } else if (
+          !byKey[key].title.replace(/^第\s*[一二三四五六七八九十百零〇0-9]+\s*(?:章|篇|部分|单元)\s*/, "").trim() &&
+          String(top[2] || "").trim()
+        ) {
+          byKey[key].title = raw;
+        }
+        currentKey = key;
+        return;
+      }
+      var section = line.match(sectionPattern);
+      if (section && currentKey) {
+        var sectionTitle = String(section[1] || "").trim();
+        if (sectionTitle) sections[sectionTitle] = currentKey;
+        var sectionRaw = line.trim().replace(/^#+\s*/, "");
+        if (sectionRaw) sections[sectionRaw] = currentKey;
+      }
+    });
+    return { byKey: byKey, sections: sections, order: order };
+  }
+
+  function normalizeQuestionChapters(questions, index) {
+    if (!index || !index.order || !index.order.length) return;
+    (questions || []).forEach(function (question) {
+      var chapter = String(question.chapter || "").trim();
+      if (!chapter) return;
+      var key = chapterKeyForText(chapter);
+      if (key && index.byKey[key]) {
+        question.chapter = index.byKey[key].title;
+        return;
+      }
+      var stripped = chapter.replace(/^(?:[一二三四五六七八九十百零〇]+[、.．]|[（(][一二三四五六七八九十百零〇]+[）)]|第\s*[一二三四五六七八九十百零〇0-9]+\s*节)\s*/, "").trim();
+      if (index.sections[chapter]) {
+        var mapped = index.byKey[index.sections[chapter]];
+        if (mapped) {
+          question.chapter = mapped.title;
+          return;
+        }
+      }
+      if (index.sections[stripped]) {
+        var mappedTitle = index.byKey[index.sections[stripped]];
+        if (mappedTitle) {
+          question.chapter = mappedTitle.title;
+          return;
+        }
+      }
+      if (/简答|论述|名词解释|辨析|单选|多选|判断|填空|材料题|案例分析|计算题/.test(chapter)) {
+        question.chapter = "综合";
+        return;
+      }
+      if (chapter !== "绪论" && chapter !== "未分章") question.chapter = "综合";
+    });
+  }
+
   function chapterPlanForSource(source, detected) {
     if (!detected) return { chapters: [], unique: [] };
     var questionPattern = /^(?:\s*(?:第\s*)?[0-9０-９]{1,3}\s*[.、．)）:：]\s*\S|\s*[（(]\s*[0-9０-９]{1,3}\s*[）)]\s*\S|\s*(?:Q|Question)\s*[0-9０-９]{1,3}\b|\s*第\s*[0-9０-９]{1,3}\s*题\b)/i;
-    var chapterPattern = /^\s*(?:#{1,3}\s+\S.*|第[一二三四五六七八九十百零〇\d]+[章节篇单元部分].*|(?:Chapter|Unit|Section)\s+\d+.*|[一二三四五六七八九十百零〇]+[、.．]\s*\S.*|[（(][一二三四五六七八九十百零〇]+[）)]\s*\S.*)$/i;
+    var chapterPattern = /^\s*(?:#{1,3}\s+)?(?:第[一二三四五六七八九十百零〇0-9]+\s*(?:章|篇|部分|单元)|(?:Chapter|Unit)\s+\d+).*$/i;
     var chapters = [];
     var headings = [];
     var current = "";
@@ -5670,6 +5763,7 @@
     var strictType = true;
     var aiMode = ($("#aiMode") && $("#aiMode").value) || "files";
     var chapterPlan = chapterPlanForSource(source, detected);
+    var chapterIndex = chapterIndexForSource(source);
 
     function finishAiResult(result) {
       if (strictType) {
@@ -5695,6 +5789,7 @@
           if (chapterPlan.chapters[index]) question.chapter = chapterPlan.chapters[index];
         });
       }
+      normalizeQuestionChapters(result.bank.questions, chapterIndex);
       result.shortfall = detected > 0 ? Math.max(0, detected - result.bank.questions.length) : 0;
       setAiBusy(false);
       result.fromAI = true;
