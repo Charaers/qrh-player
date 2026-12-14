@@ -52,11 +52,15 @@ function build(options) {
   html = html.replace(/<script src="core\.js"><\/script>/, () => inlineJs(read("core.js")));
   html = html.replace(/<script src="qbf\.js"><\/script>/, () => inlineJs(read("qbf.js")));
   html = html.replace(/<script src="llm-kit\.js"><\/script>/, () => inlineJs(read("llm-kit.js")));
+  html = html.replace(/<script src="vendor\/katex\/katex\.min\.js"><\/script>/, () => inlineJs(read("vendor/katex/katex.min.js")));
+  html = html.replace(/<script src="vendor\/pdfjs\/pdf\.min\.js"><\/script>/, () => inlineJs(read("vendor/pdfjs/pdf.min.js")));
+  html = html.replace(/<script src="vendor\/fflate\/fflate\.min\.js"><\/script>/, () => inlineJs(read("vendor/fflate/fflate.min.js")));
   html = html.replace(/<script src="samples\.js"><\/script>/, () => inlineJs(read("samples.js")));
   html = html.replace(
     /<script src="app\.js"><\/script>/,
     () =>
-      (bank ? "\n<script>window.__QBF_BANK__ = " + JSON.stringify(bank).replace(/<\/script/gi, "<\\/script") + ";</script>\n" : "") +
+      "<script>window.__QRH_SINGLE_FILE__ = true;</script>\n" +
+      (bank ? "<script>window.__QBF_BANK__ = " + JSON.stringify(bank).replace(/<\/script/gi, "<\\/script") + ";</script>\n" : "") +
       inlineJs(read("app.js"))
   );
 
@@ -71,9 +75,14 @@ function build(options) {
     }
   }
 
+  const pdfWorker = read("vendor/pdfjs/pdf.worker.min.js").replace(/<\/script/gi, "<\\/script");
   html = html.replace(
     "</body>",
-    () => '<div class="footer" style="border:0;padding-top:0">单文件离线版 · 题库格式 QBF 1.0 · 数据保存在本机</div>\n</body>'
+    () =>
+      '<script id="pdfWorkerSource" type="text/plain">' +
+      pdfWorker +
+      "</script>\n" +
+      '<div class="footer" style="border:0;padding-top:0">单文件离线版 · 题库格式 QBF 1.0 · 数据保存在本机</div>\n</body>'
   );
 
   const base = bank && bank.meta && bank.meta.title ? String(bank.meta.title).replace(/[\\/:*?"<>|]/g, "-") : "QRH";

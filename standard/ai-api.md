@@ -47,13 +47,30 @@ https://api.example.com
 
 - 直接粘贴文本
 - 添加 `.txt` / `.md` / `.markdown` / `.csv` / `.json` / `.log`
+- 添加 `.pdf`（可提取文字的 PDF）和 `.docx`（Word）
 - 最多 10 个文件
-- 单个文本文件不超过 2 MB
+- 单个文本文件不超过 2 MB；PDF / Word 不超过 20 MB
 - 资料总长度上限约 120,000 字
 
-PDF、Word、PPT、Excel 不直接解析，请先转成文本。纯文本题库文件（QBF JSON、旧版 JSON、CSV）可以直接上传。
+扫描版 PDF 没有文字层，需要先 OCR；旧版 `.doc`、PPT、Excel 不直接解析，请另存为 docx / 文本。纯文本题库文件（QBF JSON、旧版 JSON、CSV）可以直接上传。
 
-## 4. 生成流程
+PDF 使用 PDF.js 提取文字，Word 使用 fflate 解压 docx 后读取 `word/document.xml`。两者都在浏览器本地解析，文件不会上传到 QRH 服务器。
+
+## 4. LaTeX 公式
+
+题干、选项、解析、答案都可以写 LaTeX：
+
+```text
+行内：$x^2 + y^2 = r^2$
+独立：$$\int_0^1 x^2 dx$$
+兼容：\(...\) 和 \[...\]
+```
+
+- 生成提示词已经要求模型对数学内容使用 LaTeX
+- 播放器用 KaTeX 渲染，公式外文本仍会转义，题库不能注入 HTML
+- 不支持 LaTeX 的播放器可以原样显示这些标记
+
+## 5. 生成流程
 
 ```text
 资料文本
@@ -74,7 +91,7 @@ OpenAI 兼容接口
 - 有警告或同名题库时，会先显示预览 / 覆盖确认
 - 模型输出 JSON 外的文字或代码块时，会尝试自动提取
 
-## 5. API Key 安全
+## 6. API Key 安全
 
 - Key 只保存在当前浏览器，除非勾选「记住 API Key」；否则只存在当前页面内存
 - 记住的 Key 写在 `localStorage` 的 `qrh.ai.key.v1`，**不会写进 QRH 备份 JSON**
@@ -86,7 +103,7 @@ OpenAI 兼容接口
 - 不要在公共电脑上勾选记住 Key
 - 这是纯前端调用，没有 QRH 服务器参与，也无法替你隐藏 Key；公开部署时请使用受限 Key
 
-## 6. 常见错误
+## 7. 常见错误
 
 | 提示 | 原因 |
 | --- | --- |

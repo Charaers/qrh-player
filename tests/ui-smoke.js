@@ -141,7 +141,7 @@ function connect(ws) {
           id: "bank.ai.generated",
           meta: { title: "AI 生成测试", subject: "测试", language: "zh-CN" },
           questions: [
-            { id: "q001", type: "judge", stem: "AI 生成并导入成功", answer: true }
+            { id: "q001", type: "judge", stem: "当 $x=1$ 时，$x^2$ 等于 1", answer: true }
           ]
         };
         res.writeHead(200, {
@@ -838,6 +838,15 @@ function connect(ws) {
       (await evaluate("location.href")) === standaloneUrl &&
         (await evaluate("!!document.querySelector('.hero')")) === true
     );
+    const pdfBase64 = fs
+      .readFileSync(path.join(root, "tests", "fixtures", "sample.pdf"))
+      .toString("base64");
+    const pdfText = await evaluate(
+      "(async function(){var b=Uint8Array.from(atob(" +
+        JSON.stringify(pdfBase64) +
+        "),c=>c.charCodeAt(0));var f=new File([b],'sample.pdf',{type:'application/pdf'});return await window.QRH.extractText(f);})()"
+    );
+    check("单文件版 PDF 文本提取", pdfText.indexOf("QRH PDF Test") >= 0, pdfText.slice(0, 200));
     await screenshot("standalone");
 
     console.log("\nPWA / Service Worker（HTTP）");
@@ -1171,6 +1180,19 @@ function connect(ws) {
       )
     );
     await screenshot("ai-generated");
+
+    const docxBase64 =
+      "UEsDBBQAAAAIAMphjl2d41zIzAAAAAoBAAARAAAAd29yZC9kb2N1bWVudC54bWyzsa/IzVEoSy0qzszPs1Uy1DNQUkjNS85PycxLt1UKDXHTtVBSKC5JzEtJzMnPS7VVqkwtVrK3sym3SslPLs1NzStRABqQV2xVbquUUVJSYKWvX5yckZqbWKyXX5CaB5RLyy/KTSwBcovS9cvzi1IKivKTU4uLgebn5ugbGRiY6ecmZuYpgYxMyk+pBNEFIKIIRJTYhQO1KDyb1v5s4eJnW7tfrJ9qow8SBpFFYLIAXcfzNWue7Op5tm6rgkpFnJEKFvX6MKv0Ed6wAwBQSwECFAAUAAAACADKYY5dneNcyMwAAAAKAQAAEQAAAAAAAAAAAAAAgAEAAAAAd29yZC9kb2N1bWVudC54bWxQSwUGAAAAAAEAAQA/AAAA+wAAAAAA";
+    const docxText = await evaluate(
+      "(async function(){var b=Uint8Array.from(atob(" +
+        JSON.stringify(docxBase64) +
+        "),c=>c.charCodeAt(0));var f=new File([b],'test.docx',{type:'application/vnd.openxmlformats-officedocument.wordprocessingml.document'});return await window.QRH.extractText(f);})()"
+    );
+    check("Word DOCX 文本提取", docxText.indexOf("Word 文档测试") >= 0, docxText);
+
+    await click('[data-act="mode"][data-mode="all"]');
+    check("LaTeX 公式渲染", (await evaluate("!!document.querySelector('.q-stem math')")) === true);
+    await backHome();
 
     check("页面无脚本异常 / console.error", consoleErrors.length === 0, consoleErrors.join("\n       "));
 

@@ -9,9 +9,9 @@
 
 param(
   [string]$Asset = "dist\计算机网络-单文件版.html",
-  [string]$Out = "dist\QRH-2.4.0.apk",
-  [int]$VersionCode = 15,
-  [string]$VersionName = "2.4.0"
+  [string]$Out = "dist\QRH-2.5.0.apk",
+  [int]$VersionCode = 16,
+  [string]$VersionName = "2.5.0"
 )
 
 $ErrorActionPreference = "Stop"

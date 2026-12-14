@@ -3,7 +3,7 @@
  * 仅在 http(s) 下生效（file:// 打开时不会注册），用于 PWA 安装与离线使用。
  * 更新前端文件后，请把 CACHE 版本号 +1，旧缓存会在 activate 时清理。
  */
-const CACHE = "qrh-v2.4.0";
+const CACHE = "qrh-v2.5.0";
 const ASSETS = [
   "./",
   "./index.html",
@@ -13,6 +13,10 @@ const ASSETS = [
   "./llm-kit.js",
   "./samples.js",
   "./app.js",
+  "./vendor/katex/katex.min.js",
+  "./vendor/pdfjs/pdf.min.js",
+  "./vendor/pdfjs/pdf.worker.min.js",
+  "./vendor/fflate/fflate.min.js",
   "./manifest.webmanifest",
   "./icons/icon-192.png",
   "./icons/icon-512.png",

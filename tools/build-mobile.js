@@ -65,6 +65,9 @@ fs.readdirSync(iconsSource).forEach((file) => {
   bytes += fs.statSync(path.join(iconsTarget, file)).size;
 });
 
+const vendorTarget = path.join(WWW, "vendor");
+fs.cpSync(path.join(ROOT, "vendor"), vendorTarget, { recursive: true });
+
 fs.writeFileSync(
   path.join(MOBILE, "www", "README.txt"),
   "此目录由 node tools/build-mobile.js 自动生成，请勿直接修改；改根目录的播放器文件后重新运行。\n",

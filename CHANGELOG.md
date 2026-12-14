@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.5.0
+
+- AI 生成支持上传 PDF（可提取文字）和 Word `.docx`，本地提取后发送给模型。
+- 题干、选项、答案、解析、笔记支持 LaTeX：`$...$`、`$$...$$`、`\(...\)`、`\[...\]`，用 KaTeX 渲染。
+- QBF 1.0、LLM 规则包加入 LaTeX 约定，AI 生成数学题时会输出 LaTeX。
+- 内置 KaTeX / PDF.js / fflate，全部离线可用；新增 [THIRD-PARTY.md](THIRD-PARTY.md)。
+- 新增 PDF / DOCX / LaTeX 渲染测试。
+
 ## 2.4.0
 
 - 新增内置 AI 生成：配置任意 OpenAI 兼容 API（DeepSeek / OpenAI / Qwen / Moonshot / OpenRouter / Ollama / 自建代理）。

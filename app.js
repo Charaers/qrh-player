@@ -83,6 +83,7 @@
   var AI_KEY_STORAGE = "qrh.ai.key.v1";
   var AI_MAX_FILES = 10;
   var AI_MAX_FILE_BYTES = 2 * 1024 * 1024;
+  var AI_MAX_DOC_BYTES = 20 * 1024 * 1024;
   var AI_MAX_SOURCE_CHARS = 120000;
 
   /** DeepSeek 支持 ?q= 预填；这里放一段足够模型理解任务的短指令 */
@@ -118,8 +119,120 @@
     });
   }
 
+  function isEscaped(text, index) {
+    var count = 0;
+    for (var i = index - 1; i >= 0 && text.charAt(i) === "\\"; i -= 1) count += 1;
+    return count % 2 === 1;
+  }
+
+  function renderKatex(expression, displayMode) {
+    if (!window.katex || typeof window.katex.renderToString !== "function") return "";
+    try {
+      return window.katex.renderToString(expression, {
+        displayMode: Boolean(displayMode),
+        throwOnError: false,
+        strict: "ignore",
+        output: "mathml",
+        trust: false
+      });
+    } catch (error) {
+      return "";
+    }
+  }
+
+  function findMathToken(text, from) {
+    var candidates = [];
+
+    var displayDollar = text.indexOf("$$", from);
+    if (displayDollar >= 0 && !isEscaped(text, displayDollar)) {
+      var displayEnd = text.indexOf("$$", displayDollar + 2);
+      if (displayEnd > displayDollar + 2) {
+        candidates.push({
+          start: displayDollar,
+          end: displayEnd + 2,
+          body: text.slice(displayDollar + 2, displayEnd),
+          display: true,
+          priority: 1
+        });
+      }
+    }
+
+    var bracket = text.indexOf("\\[", from);
+    if (bracket >= 0) {
+      var bracketEnd = text.indexOf("\\]", bracket + 2);
+      if (bracketEnd > bracket + 2) {
+        candidates.push({
+          start: bracket,
+          end: bracketEnd + 2,
+          body: text.slice(bracket + 2, bracketEnd),
+          display: true,
+          priority: 2
+        });
+      }
+    }
+
+    var paren = text.indexOf("\\(", from);
+    if (paren >= 0) {
+      var parenEnd = text.indexOf("\\)", paren + 2);
+      if (parenEnd > paren + 2) {
+        candidates.push({
+          start: paren,
+          end: parenEnd + 2,
+          body: text.slice(paren + 2, parenEnd),
+          display: false,
+          priority: 3
+        });
+      }
+    }
+
+    var dollar = text.indexOf("$", from);
+    while (dollar >= 0) {
+      if (
+        !isEscaped(text, dollar) &&
+        text.charAt(dollar + 1) !== "$" &&
+        !/\s/.test(text.charAt(dollar + 1)) &&
+        dollar + 1 < text.length
+      ) {
+        var close = dollar + 1;
+        while ((close = text.indexOf("$", close)) >= 0) {
+          if (!isEscaped(text, close) && !/\s/.test(text.charAt(close - 1))) break;
+          close += 1;
+        }
+        if (close > dollar + 1) {
+          candidates.push({
+            start: dollar,
+            end: close + 1,
+            body: text.slice(dollar + 1, close),
+            display: false,
+            priority: 4
+          });
+        }
+        break;
+      }
+      dollar = text.indexOf("$", dollar + 1);
+    }
+
+    if (!candidates.length) return null;
+    candidates.sort(function (a, b) {
+      return a.start - b.start || a.priority - b.priority;
+    });
+    return candidates[0];
+  }
+
   function rich(value) {
-    return esc(value).replace(/\n/g, "<br>");
+    var text = String(value === undefined || value === null ? "" : value);
+    var html = "";
+    var cursor = 0;
+    var token = findMathToken(text, cursor);
+    while (token) {
+      html += esc(text.slice(cursor, token.start));
+      var rendered = renderKatex(token.body, token.display);
+      html += rendered || esc(text.slice(token.start, token.end));
+      cursor = token.end;
+      token = findMathToken(text, cursor);
+    }
+    html += esc(text.slice(cursor));
+    return html.replace(/\n/g, "<br>");
   }
 
   function dateStr(ts) {
@@ -1810,7 +1923,7 @@
         '<div class="feedback" role="status">' +
         '<div class="fb-title">参考答案</div>' +
         '<div class="fb-answer">' +
-        esc(q.answer.join("\n")) +
+        rich(q.answer.join("\n")) +
         "</div>" +
         (q.keywords && q.keywords.length
           ? '<div class="fb-line">关键词命中 ' +
@@ -1837,7 +1950,7 @@
         '<div class="fb-line">' +
         answerLabel +
         "：<b>" +
-        esc(answerText) +
+        rich(answerText) +
         "</b></div>" +
         (!isCorrect && q.type === "fill" ? '<div class="fb-line">你的答案：' + esc(draft.text) + "</div>" : "") +
         (!isCorrect && (q.type === "single" || q.type === "multiple" || q.type === "judge") && draft.letters.length
@@ -1854,7 +1967,7 @@
         '<div class="note-preview"><div class="note-head"><b>我的笔记</b><button class="btn btn-ghost btn-sm" type="button" data-act="note-open">' +
         (qNote ? "编辑笔记" : "记笔记") +
         "</button></div>" +
-        (qNote ? '<p class="note-text">' + esc(qNote) + "</p>" : '<p class="muted">还没有笔记，记下易错点或解题思路。</p>') +
+        (qNote ? '<p class="note-text">' + rich(qNote) + "</p>" : '<p class="muted">还没有笔记，记下易错点或解题思路。</p>') +
         "</div>";
     }
 
@@ -2795,6 +2908,103 @@
       .join("");
   }
 
+  function configurePdfWorker() {
+    if (!window.pdfjsLib) throw new Error("PDF 解析库没有加载");
+    var options = window.pdfjsLib.GlobalWorkerOptions;
+    if (options.workerSrc) return;
+    var workerSource = document.getElementById("pdfWorkerSource");
+    if (workerSource && window.__QRH_SINGLE_FILE__) {
+      options.workerSrc = URL.createObjectURL(
+        new Blob([workerSource.textContent], { type: "text/javascript" })
+      );
+    } else {
+      options.workerSrc = new URL("vendor/pdfjs/pdf.worker.min.js", location.href).href;
+    }
+  }
+
+  function extractPdfText(file) {
+    return file.arrayBuffer().then(function (buffer) {
+      configurePdfWorker();
+      return window.pdfjsLib.getDocument({ data: new Uint8Array(buffer) }).promise;
+    }).then(function (pdf) {
+      var pageCount = Math.min(pdf.numPages, 100);
+      var chunks = [];
+      var chain = Promise.resolve();
+      for (var pageNo = 1; pageNo <= pageCount; pageNo += 1) {
+        (function (number) {
+          chain = chain.then(function () {
+            return pdf.getPage(number).then(function (page) {
+              return page.getTextContent().then(function (content) {
+                var line = "";
+                (content.items || []).forEach(function (item) {
+                  line += item.str || "";
+                  if (item.hasEOL) {
+                    chunks.push(line);
+                    line = "";
+                  } else {
+                    line += " ";
+                  }
+                });
+                if (line.trim()) chunks.push(line);
+              });
+            });
+          });
+        })(pageNo);
+      }
+      return chain.then(function () {
+        try {
+          pdf.destroy();
+        } catch (error) {
+          /* 忽略 */
+        }
+        var text = chunks.join("\n").replace(/\n{3,}/g, "\n\n").trim();
+        if (!text) throw new Error("PDF 没有可提取文字，可能是扫描版，请先 OCR");
+        return text;
+      });
+    });
+  }
+
+  function extractDocxText(file) {
+    return file.arrayBuffer().then(function (buffer) {
+      if (!window.fflate || typeof window.fflate.unzipSync !== "function") {
+        throw new Error("DOCX 解析库没有加载");
+      }
+      var zip = window.fflate.unzipSync(new Uint8Array(buffer));
+      var entry = zip["word/document.xml"];
+      if (!entry) throw new Error("DOCX 里没有 word/document.xml");
+      var xml = new TextDecoder("utf-8").decode(entry);
+      var doc = new DOMParser().parseFromString(xml, "application/xml");
+      if (doc.getElementsByTagName("parsererror").length) throw new Error("DOCX 内容解析失败");
+      var paragraphs = doc.getElementsByTagName("w:p");
+      var lines = [];
+      for (var i = 0; i < paragraphs.length; i += 1) {
+        var texts = paragraphs[i].getElementsByTagName("w:t");
+        var line = "";
+        for (var j = 0; j < texts.length; j += 1) line += texts[j].textContent || "";
+        if (line.trim()) lines.push(line);
+      }
+      var text = lines.join("\n").trim();
+      if (!text) {
+        text = xml
+          .replace(/<w:tab\/>/g, "\t")
+          .replace(/<\/w:p>/g, "\n")
+          .replace(/<[^>]+>/g, "")
+          .replace(/&lt;/g, "<")
+          .replace(/&gt;/g, ">")
+          .replace(/&amp;/g, "&")
+          .trim();
+      }
+      if (!text) throw new Error("Word 文档没有可提取文字");
+      return text;
+    });
+  }
+
+  function extractAiFileText(file) {
+    if (/\.pdf$/i.test(file.name)) return extractPdfText(file);
+    if (/\.docx$/i.test(file.name)) return extractDocxText(file);
+    return readFileText(file);
+  }
+
   function handleAiFiles(fileList) {
     var files = Array.prototype.slice.call(fileList || []);
     if (!files.length) return Promise.resolve();
@@ -2805,15 +3015,26 @@
     return files
       .reduce(function (chain, file) {
         return chain.then(function () {
-          if (/\.(pdf|docx?|pptx?|xlsx?)$/i.test(file.name)) {
-            toast("「" + file.name + "」需要先转成文本再添加", "bad");
+          var isPdf = /\.pdf$/i.test(file.name);
+          var isDocx = /\.docx$/i.test(file.name);
+          if (/\.(doc|pptx?|xlsx?)$/i.test(file.name) && !isDocx) {
+            toast("「" + file.name + "」暂不支持，请另存为 .docx 或转成文本", "bad");
             return;
           }
-          if (file.size > AI_MAX_FILE_BYTES) {
-            toast("「" + file.name + "」超过 2 MB，请拆分后再试", "bad");
+          var limit = isPdf || isDocx ? AI_MAX_DOC_BYTES : AI_MAX_FILE_BYTES;
+          if (file.size > limit) {
+            toast(
+              "「" +
+                file.name +
+                "」超过 " +
+                Math.round(limit / 1024 / 1024) +
+                " MB，请拆分后再试",
+              "bad"
+            );
             return;
           }
-          return readFileText(file)
+          if (isPdf || isDocx) setAiStatus("正在解析「" + file.name + "」…");
+          return extractAiFileText(file)
             .then(function (text) {
               var clean = String(text || "").trim();
               if (!clean) {
@@ -2829,9 +3050,13 @@
               }
               ui.aiFiles.push({ name: file.name, text: clean });
               renderAiFiles();
+              setAiStatus("已解析「" + file.name + "」，共 " + clean.length + " 字", "ok");
             })
-            .catch(function () {
-              toast("「" + file.name + "」读取失败，请确认是 UTF-8 文本", "bad");
+            .catch(function (error) {
+              toast(
+                "「" + file.name + "」解析失败：" + (error && error.message ? error.message : "未知错误"),
+                "bad"
+              );
             });
         });
       }, Promise.resolve())
@@ -3995,22 +4220,22 @@
           (badges ? '<span class="browse-groups">' + badges + "</span>" : "") +
           "</div>" +
           '<p class="browse-stem">' +
-          esc(q.stem) +
+          rich(q.stem) +
           "</p>" +
           (q.options && q.options.length
             ? '<div class="browse-options">' +
               q.options
                 .map(function (option, index) {
-                  return "<div><b>" + C.LETTERS[index] + "</b> " + esc(option) + "</div>";
+                  return "<div><b>" + C.LETTERS[index] + "</b> " + rich(option) + "</div>";
                 })
                 .join("") +
               "</div>"
             : "") +
           '<div class="browse-answer"><b>答案：</b><span>' +
-          esc(answerDisplay(q)) +
+          rich(answerDisplay(q)) +
           "</span></div>" +
-          (q.explanation ? '<div class="browse-exp"><b>解析：</b>' + esc(q.explanation) + "</div>" : "") +
-          (note ? '<div class="browse-note"><b>笔记：</b>' + esc(note) + "</div>" : "") +
+          (q.explanation ? '<div class="browse-exp"><b>解析：</b>' + rich(q.explanation) + "</div>" : "") +
+          (note ? '<div class="browse-note"><b>笔记：</b>' + rich(note) + "</div>" : "") +
           '<div class="browse-actions">' +
           '<button class="btn btn-ghost btn-sm" type="button" data-act="browse-note" data-id="' +
           esc(q.id) +
@@ -4061,10 +4286,10 @@
             (groupBadges(bank, q) ? '<span class="browse-groups">' + groupBadges(bank, q) + "</span>" : "") +
             "</div>" +
             '<p class="note-stem">' +
-            esc(q.stem) +
+            rich(q.stem) +
             "</p>" +
             '<p class="note-text">' +
-            esc(notes[q.id]) +
+            rich(notes[q.id]) +
             "</p>" +
             '<div class="browse-actions">' +
             '<button class="btn btn-ghost btn-sm" type="button" data-act="note-open-question" data-id="' +
@@ -5098,9 +5323,10 @@
     }
 
     window.QRH = Object.assign(window.QRH || {}, {
-      version: "2.4.0",
+      version: "2.5.0",
       importBank: importBankApi,
       importFromUrl: importFromUrl,
+      extractText: extractAiFileText,
       openImport: openImport
     });
 

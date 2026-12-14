@@ -26,7 +26,7 @@ QRH 同时提供 **QBF 1.0（Question Bank Format）** 开放题库标准：题�
 | --- | --- | --- |
 | 浏览器 / 单文件 | 双击 `index.html`，或 `dist/*-单文件版.html` | ✅ |
 | PWA | 部署到 HTTPS 静态托管 → 手机「添加到主屏幕」 | ✅ |
-| Android APK | 直接安装 [`dist/QRH-2.4.0.apk`](dist/QRH-2.4.0.apk)（101 KB，QRH 2.4.0） | ✅ 已在 Android 14 模拟器验证 |
+| Android APK | 直接安装 [`dist/QRH-2.5.0.apk`](dist/QRH-2.5.0.apk)（593 KB，含 PDF/Word 解析与 LaTeX 渲染） | ✅ 已在 Android 14 模拟器验证 |
 | iOS IPA | 需要 macOS + Xcode + Apple 签名 | ⛔ 暂无，见 [mobile/README.md](mobile/README.md) |
 
 APK 是 **debug 签名**，可直接侧载自用；重新构建：
@@ -41,7 +41,7 @@ powershell -ExecutionPolicy Bypass -File tools/build-apk.ps1
 
 ## PWA（手机安装到桌面）
 
-PWA 资源已生成在 `dist/pwa/`，压缩包为 [`dist/QRH-PWA.zip`](dist/QRH-PWA.zip)（约 113 KB）：
+PWA 资源已生成在 `dist/pwa/`，压缩包为 [`dist/QRH-PWA.zip`](dist/QRH-PWA.zip)（约 610 KB，含 PDF.js / KaTeX）：
 
 - **部署**：把 `dist/pwa` 整个目录上传到任意 HTTPS 静态托管即可，例如 Netlify Drop（直接拖文件夹）、GitHub Pages、Vercel、Cloudflare Pages。
 - **本地预览**：`node tools/serve.js 8080 --dir dist/pwa`（只有 `localhost` 能注册 Service Worker；局域网 http 不行）。
@@ -55,7 +55,7 @@ PWA 资源已生成在 `dist/pwa/`，压缩包为 [`dist/QRH-PWA.zip`](dist/QRH-
 
 - **下载题库规则一键包**：[题库规则一键包.md](题库规则一键包.md)（约 24 KB，单文件，直接上传给大模型）
 - **去 DeepSeek 生成**：自动打开 `https://chat.deepseek.com/?q=...` 并预填生成指令，同时把指令复制到剪贴板兜底；受浏览器安全限制，一键包与资料仍需手动上传
-- **用 API 生成**：在 QRH 内填写服务商、Base URL、模型和 API Key，上传 txt / md / csv / json 资料，自动调用模型生成 QBF、校验、修复并导入；支持 DeepSeek、OpenAI、通义千问、Moonshot、OpenRouter、Ollama 等 OpenAI 兼容接口
+- **用 API 生成**：在 QRH 内填写服务商、Base URL、模型和 API Key，上传 txt / md / csv / json / PDF / Word（docx）资料，自动调用模型生成 QBF、校验、修复并导入；支持 DeepSeek、OpenAI、通义千问、Moonshot、OpenRouter、Ollama 等 OpenAI 兼容接口
 - **复制规则包**：把完整 Markdown 复制到剪贴板，适合直接粘贴到任意模型
 
 API Key 只保存在本机，可选记住；不会写进备份。完整配置、支持的文件和常见错误见 [standard/ai-api.md](standard/ai-api.md)。
@@ -150,13 +150,14 @@ node tools/qbf-cli.js convert bank.qbf.json --to legacy -o 旧格式.json
 - **三级标签**：一级题型（自动）→ 二级知识点（`chapter` + `tags`）→ 三级重点题（`important`，仅重点题显示）；首页支持「只看重点题」筛选。
 - **子题库**：默认按 `chapter` 自动分组，也可用 `meta.groups` 跨章节自定义；首页可切换「总题库 / 子题库」，子题库与章节都支持多选，练习范围取并集，至少保留一项。
 - **导入**：QBF 1.0、旧版 JSON、CSV / TSV（Excel 复制粘贴）、拖拽、多选文件、API / URL 自动导入；兼容 UTF-8 与 GBK。
-- **AI 生成题库**：一键下载 QBF 规则包、复制规则包、跳转 DeepSeek 并预填严格 JSON 指令；也可在软件内配置任意 OpenAI 兼容 API，上传资料后自动生成、校验、修复并导入。规则包强约束「首字符 `{`、末字符 `}`」，导入器可自动提取被文字/代码块包裹的 JSON。
+- **AI 生成题库**：一键下载 QBF 规则包、复制规则包、跳转 DeepSeek 并预填严格 JSON 指令；也可在软件内配置任意 OpenAI 兼容 API，上传 txt / md / csv / json / PDF / Word（docx）资料后自动生成、校验、修复并导入。规则包强约束「首字符 `{`、末字符 `}`」，导入器可自动提取被文字/代码块包裹的 JSON。
 - **七种模式**：智能、顺序、随机、错题重练、今日复习、收藏题、只练新题；支持章节 / 知识点 / 掌握度筛选与每轮题量。
 - **记忆曲线**：答对后 1 天 → 3 天 → 按难度递增（简化 SM-2）；答错当天重现并进错题本，连续答对两次自动移出。
 - **统计**：总正确率、分章节正确率、薄弱知识点、掌握度分布、今日练习量、连续打卡。
 - **导出**：按 QBF 1.0 导出题库（可给任意兼容播放器），导出全部备份、从备份恢复。
 - **界面**：桌面 / 手机自适应、深色模式、键盘快捷键（`A–D` / `1–9` 选择，`Enter` 提交，`←` `→` 切换，`S` 收藏）。
 - **配图**：QBF 支持 `image` / `imageAlt`，播放器会渲染（URL、相对路径或 data URI）。
+- **LaTeX 公式**：题干、选项、答案、解析和笔记支持 `$...$`、`$$...$$`、`\(...\)`、`\[...\]`，用 KaTeX 渲染；公式外文本仍按纯文本转义。
 
 ## 目录结构
 
@@ -173,6 +174,7 @@ qrh/
 ├─ manifest.webmanifest        # PWA 清单
 ├─ sw.js                       # PWA Service Worker
 ├─ icons/                      # PWA / App 图标
+├─ vendor/                     # KaTeX / PDF.js / fflate（本地离线）
 ├─ standard/                   # QBF 1.0 规范、Schema、提示词、示例
 ├─ 示例题库/                    # 示例题库源文件（旧版 JSON）
 ├─ tools/
@@ -235,4 +237,6 @@ powershell -ExecutionPolicy Bypass -File tools/build-apk.ps1
 
 ## License
 
-QRH 代码采用 **MIT License**，版权声明为 `Copyright (c) 2026 QRH contributors`，完整条款见 [LICENSE](LICENSE)。MIT 仅覆盖代码，不覆盖第三方题库内容。
+QRH 代码采用 **MIT License**，版权声明为 `Copyright (c) 2026 QRH contributors`，完整条款见 [LICENSE](LICENSE)。MIT 仅覆盖 QRH 代码，不覆盖第三方题库内容。
+
+内置的 KaTeX、PDF.js、fflate 仍归各自作者所有，许可证与版本见 [THIRD-PARTY.md](THIRD-PARTY.md)。

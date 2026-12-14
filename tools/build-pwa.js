@@ -40,6 +40,16 @@ fs.readdirSync(iconsSource).forEach((file) => {
   bytes += fs.statSync(target).size;
 });
 
+const vendorTarget = path.join(OUT, "vendor");
+fs.cpSync(path.join(ROOT, "vendor"), vendorTarget, { recursive: true });
+function dirSize(dir) {
+  return fs.readdirSync(dir, { withFileTypes: true }).reduce((sum, entry) => {
+    const target = path.join(dir, entry.name);
+    return sum + (entry.isDirectory() ? dirSize(target) : fs.statSync(target).size);
+  }, 0);
+}
+bytes += dirSize(vendorTarget);
+
 /* Netlify / Cloudflare Pages 会读取这个文件；GitHub Pages 忽略它，无副作用 */
 fs.writeFileSync(
   path.join(OUT, "_headers"),

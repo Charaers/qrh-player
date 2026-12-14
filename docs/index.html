@@ -260,11 +260,11 @@
           <input
             id="aiFileInput"
             type="file"
-            accept=".txt,.md,.markdown,.csv,.json,.qbf.json,.log"
+            accept=".txt,.md,.markdown,.csv,.json,.qbf.json,.log,.pdf,.docx"
             multiple
             hidden
           />
-          <span class="hint">支持 txt / md / csv / json；PDF、Word 请先转成文本</span>
+          <span class="hint">支持 txt / md / csv / json / PDF / Word（docx）；扫描版 PDF 需先 OCR</span>
         </div>
         <div id="aiFileList" class="ai-file-list"></div>
 
@@ -502,6 +502,9 @@
     <script src="core.js"></script>
     <script src="qbf.js"></script>
     <script src="llm-kit.js"></script>
+    <script src="vendor/katex/katex.min.js"></script>
+    <script src="vendor/pdfjs/pdf.min.js"></script>
+    <script src="vendor/fflate/fflate.min.js"></script>
     <script src="samples.js"></script>
     <script src="app.js"></script>
   </body>
