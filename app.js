@@ -322,6 +322,7 @@
     var el = document.createElement("div");
     el.className = "toast" + (type ? " " + type : "");
     el.textContent = message;
+    applyI18n(el);
     pushToast(el, message);
   }
 
@@ -339,6 +340,7 @@
     });
     el.appendChild(text);
     el.appendChild(button);
+    applyI18n(el);
     pushToast(el, message, duration || 5000);
   }
 
@@ -394,6 +396,7 @@
       settings: {
         statsFollowFilter: false,
         timerEnabled: false,
+        lang: "zh",
         recentBanks: [],
         lastBackupAt: null
       }
@@ -415,9 +418,10 @@
   if (!state.notes || typeof state.notes !== "object") state.notes = {};
   if (!state.tagGroups || typeof state.tagGroups !== "object") state.tagGroups = {};
   state.settings = Object.assign(
-    { statsFollowFilter: false, timerEnabled: false, recentBanks: [], lastBackupAt: null },
+    { statsFollowFilter: false, timerEnabled: false, lang: "zh", recentBanks: [], lastBackupAt: null },
     state.settings || {}
   );
+  if (state.settings.lang !== "en") state.settings.lang = "zh";
   state.settings.ai = Object.assign(
     {
       preset: "deepseek",
@@ -449,6 +453,7 @@
     groupQid: null,
     aiFiles: [],
     aiBusy: false,
+    tutorialTopic: "home",
     installPrompt: null,
     lastFocus: null,
     focusStack: [],
@@ -2302,15 +2307,45 @@
       "</section>";
   }
 
+  function currentLang() {
+    return state.settings.lang === "en" ? "en" : "zh";
+  }
+
+  function applyI18n(root) {
+    if (!window.QRH_I18N) return;
+    if (currentLang() === "en") window.QRH_I18N.apply(root || document.body);
+    else window.QRH_I18N.restore();
+  }
+
+  function syncLangButton() {
+    var button = $("#langBtn");
+    if (button) button.textContent = currentLang() === "en" ? "中文" : "EN";
+    document.documentElement.lang = currentLang() === "en" ? "en" : "zh-CN";
+  }
+
+  function setLanguage(lang) {
+    state.settings.lang = lang === "en" ? "en" : "zh";
+    save();
+    syncLangButton();
+    render();
+    applyI18n(document.body);
+    if ($("#dlgTutorial") && $("#dlgTutorial").open) {
+      openTutorial(ui.tutorialTopic || "home");
+    }
+  }
+
   function render() {
     if (!state.banks[state.activeId]) state.activeId = state.order[0] || null;
     renderChrome();
     if (!state.order.length) {
       renderEmpty();
+      applyI18n(document.body);
       return;
     }
     if (ui.view === "practice" && ui.session) renderPractice();
     else renderHome();
+    applyI18n(document.body);
+    syncLangButton();
   }
 
   /* ------------------------------ 导入 / 导出 ------------------------------ */
@@ -4076,6 +4111,7 @@
     } else {
       dialog.setAttribute("open", "");
     }
+    applyI18n(dialog);
     var focusable = dialog.querySelector(
       'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
     );
@@ -4954,6 +4990,75 @@
     }
   };
 
+  var HELP_EN = {
+    home:
+      "<h3>First steps</h3><ol>" +
+      "<li>Click Import bank in the top right and drop a QBF / JSON / CSV file, or use Generate with API.</li>" +
+      "<li>Choose All questions or a sub-bank, then select chapters and question types.</li>" +
+      "<li>Pick a practice mode. Wrong answers enter the wrong book; correct answers are scheduled for review.</li>" +
+      "<li>Cards in Learning overview are clickable: weak topics, wrong book, due today and not practiced.</li>" +
+      "</ol>" +
+      "<h3>Layout</h3><p><b>Top bar</b>: switch bank, import, guide and format help. <b>Home</b>: bank summary, scope, filters, modes and stats. <b>Tools</b>: browse banks, notes and tag groups.</p>" +
+      "<div class='tutorial-callout'>Everything is stored in this browser. Back up before changing devices or clearing browser data.</div>",
+    practice:
+      "<h3>Answering</h3><ul>" +
+      "<li>Single choice and true/false are graded as soon as you click an option.</li>" +
+      "<li>Multiple choice, fill-in and short answer use Submit.</li>" +
+      "<li>Shortcuts: A–D options, Enter submit/next, ← → previous/next, S bookmark.</li>" +
+      "<li>Short answers are self-assessed; keywords are hints only.</li>" +
+      "</ul>" +
+      "<h3>Answer sheet</h3><p>Filter by all / wrong / unanswered / bookmarked, or jump to a number. Bookmark, add to a tag group, edit the question, or write a note after answering.</p>" +
+      "<h3>Leaving</h3><p>Progress is saved automatically. The back button asks before leaving; choose Save and exit to continue later.</p>",
+    stats:
+      "<h3>Weak topics</h3><p>Numbers are the count of current wrong-book questions grouped by topic, not the number of wrong attempts. Click a chip to open those questions.</p>" +
+      "<h3>Mastery</h3><ul><li><b>New</b>: never practiced.</li><li><b>Weak</b>: wrong before or low accuracy.</li><li><b>Learning</b>: some correct answers, not stable yet.</li><li><b>Familiar</b>: at least 2 correct and 70% accuracy.</li><li><b>Mastered</b>: at least 4 correct, 3 in a row, 80% accuracy, not in wrong book.</li></ul>" +
+      "<h3>Counts</h3><p>Wrong book, bookmarks, due today and not practiced are buttons. Open them to view questions or practice only that list.</p>" +
+      "<div class='tutorial-callout'>Due today follows the review schedule and includes overdue items. It is different from the wrong book.</div>",
+    import:
+      "<h3>Three ways to import</h3><ol><li><b>Files</b>: drop .qbf.json / .json / .csv; multiple files are allowed.</li><li><b>Paste</b>: paste model JSON or CSV copied from Excel.</li><li><b>API / URL</b>: enter an endpoint that returns a bank; it must allow CORS.</li></ol>" +
+      "<h3>Format</h3><p>QBF 1.0 is recommended. Legacy JSON and CSV are also supported. See Format for fields.</p>" +
+      "<h3>Preview</h3><ul><li>Invalid questions trigger a preview; you can import only valid questions.</li><li>A same-name bank shows a diff instead of overwriting silently.</li><li>After import the new bank becomes active.</li></ul>" +
+      "<div class='tutorial-callout'>No bank yet? Use Generate with API and let a model build QBF from your material.</div>",
+    ai:
+      "<h3>Setup</h3><ol><li>Create an API key in your model provider console.</li><li>Find an OpenAI-compatible Base URL and model name.</li><li>Open Import bank → Generate with API.</li></ol>" +
+      "<div class='tutorial-actions'><button class='btn btn-sm btn-primary' type='button' data-act='help' data-topic='ai-key'>How to create an API key</button></div>" +
+      "<h3>Fill in</h3><ul><li><b>Provider</b>: choose a preset, then edit Base URL or model if needed.</li><li><b>Base URL</b>: usually ends with /v1; QRH appends /chat/completions.</li><li><b>Model</b>: e.g. deepseek-chat, gpt-4o-mini, qwen-plus.</li><li><b>API key</b>: paste it; only check Remember to store it locally.</li></ul>" +
+      "<h3>Material and generation</h3><ul><li>Paste text or add txt / md / csv / json / PDF / Word (docx).</li><li>PDF and Word are parsed locally; scanned PDFs need OCR first.</li><li>Question count is detected automatically and large banks are generated in batches with no fixed cap.</li><li>Results are validated as QBF, repaired once if needed, then imported.</li></ul>" +
+      "<div class='tutorial-callout'>The API key is sent only to the Base URL you enter. Browser CORS may block some providers; use a compatible endpoint or proxy in that case.</div>",
+    "ai-key":
+      "<h3>General steps</h3><ol><li>Sign in to the provider console.</li><li>Open API keys / API 密钥.</li><li>Create a key and copy it; many keys are shown once.</li><li>Paste it into QRH and choose the matching Base URL and model.</li></ol>" +
+      "<div class='tutorial-provider'><b>DeepSeek</b><p>Base URL: <code>https://api.deepseek.com/v1</code>; model: <code>deepseek-chat</code>.</p><div class='tutorial-actions'><button class='btn btn-sm' type='button' data-act='open-url' data-url='https://platform.deepseek.com/api_keys'>Open DeepSeek console</button></div></div>" +
+      "<div class='tutorial-provider'><b>OpenAI</b><p>Base URL: <code>https://api.openai.com/v1</code>; model: <code>gpt-4o-mini</code> etc.</p><div class='tutorial-actions'><button class='btn btn-sm' type='button' data-act='open-url' data-url='https://platform.openai.com/api-keys'>Open OpenAI console</button></div></div>" +
+      "<div class='tutorial-provider'><b>Qwen (Alibaba Cloud Bailian)</b><p>Base URL: <code>https://dashscope.aliyuncs.com/compatible-mode/v1</code>; model: <code>qwen-plus</code>.</p><div class='tutorial-actions'><button class='btn btn-sm' type='button' data-act='open-url' data-url='https://bailian.console.aliyun.com/'>Open Bailian console</button></div></div>" +
+      "<div class='tutorial-provider'><b>Moonshot</b><p>Base URL: <code>https://api.moonshot.cn/v1</code>; model: <code>moonshot-v1-8k</code>.</p><div class='tutorial-actions'><button class='btn btn-sm' type='button' data-act='open-url' data-url='https://platform.moonshot.cn/console/api-keys'>Open Moonshot console</button></div></div>" +
+      "<div class='tutorial-provider'><b>OpenRouter</b><p>Base URL: <code>https://openrouter.ai/api/v1</code>; model: <code>openrouter/auto</code> or a specific model ID.</p><div class='tutorial-actions'><button class='btn btn-sm' type='button' data-act='open-url' data-url='https://openrouter.ai/keys'>Open OpenRouter keys</button></div></div>" +
+      "<div class='tutorial-provider'><b>Local Ollama</b><p>Base URL: <code>http://localhost:11434/v1</code>; use a downloaded model name such as <code>llama3.1</code>; API key can be empty. For cross-origin access set <code>OLLAMA_ORIGINS=*</code> and restart (local use only).</p><div class='tutorial-actions'><button class='btn btn-sm' type='button' data-act='open-url' data-url='https://ollama.com/download'>Download Ollama</button></div></div>" +
+      "<div class='tutorial-callout'>Treat an API key like a password: never post it publicly, put it in a bank, or commit it to GitHub. Do not check Remember on a shared computer.</div>",
+    notes:
+      "<h3>Writing a note</h3><p>After an answer is shown, use My notes under the question and click Add note. You can also add notes from Browse banks.</p>" +
+      "<h3>Finding notes</h3><ul><li>Home → My notes lists all notes.</li><li>The question shows its note when you see it again.</li><li>Browse search also searches note text.</li></ul><p>Notes are stored locally per bank and included in Back up all data.</p>",
+    groups:
+      "<h3>Create</h3><p>Open Tag groups on Home or the 🏷 icon while practicing, enter a name and create a group such as Wrong or Before the exam.</p>" +
+      "<h3>Add questions</h3><ul><li>Browse banks → Add to tag group.</li><li>Practice → 🏷 at the top right of the question.</li><li>One group can contain many questions; one question can be in several groups.</li></ul><p>Home → Tag groups lets you view, delete or browse a group. Group badges appear on questions while practicing.</p>",
+    browse:
+      "<h3>What you see</h3><p>All stems, options, answers, explanations, chapters, tags, notes and groups in the current bank. Search stem / chapter / topic / note / group, and filter by type.</p>" +
+      "<h3>What you can do</h3><ul><li>Add a note, add to a tag group, or edit the question.</li><li>When opened from wrong / bookmarked / due / unseen, use Practice these to start a focused session.</li><li>Opened from a tag group, only that group is shown.</li></ul>",
+    report:
+      "<h3>Report contents</h3><ul><li>Total, practiced, accuracy, wrong book, bookmarks and due today.</li><li>Accuracy by type, chapter and sub-bank.</li><li>A small-sample warning prevents judging mastery from 1–2 questions.</li></ul><p>Export CSV to continue in Excel.</p>",
+    editor:
+      "<h3>Edit a question</h3><p>Use the edit icon on the practice page or Edit question in Browse banks. Change stem, options, answer, explanation, chapter, tags, difficulty and important flag.</p>" +
+      "<h3>Add a question</h3><p>Use Add question in Bank management. For fill-in, put one blank per line; separate accepted answers for the same blank with |. Use {{1}}, {{2}} in the stem for multiple blanks.</p>" +
+      "<p>Markdown is supported for rich text; use $...$ or $$...$$ for LaTeX.</p>",
+    backup:
+      "<h3>Where data lives</h3><p>Banks, progress, notes and tag groups live in this browser's localStorage and are never uploaded to a QRH server.</p>" +
+      "<h3>Backup</h3><ol><li>Home → Bank management → Back up all data.</li><li>A QRH-backup-DATE.json file is downloaded; back up before changing devices or clearing browser data.</li><li>Restore with Restore backup; same-name banks and progress are merged.</li></ol>" +
+      "<div class='tutorial-callout'>Clearing browser data or uninstalling the app removes progress. API keys are not included in the backup; enter them again on a new device.</div>"
+  };
+
+  Object.keys(HELP_EN).forEach(function (key) {
+    if (HELP_TOPICS[key]) HELP_TOPICS[key].enBody = HELP_EN[key];
+  });
+
   function helpButton(topic, label) {
     return (
       '<button class="help-btn" type="button" data-act="help" data-topic="' +
@@ -4983,10 +5088,11 @@
 
   function openTutorial(topic) {
     var item = HELP_TOPICS[topic] || HELP_TOPICS.home;
+    ui.tutorialTopic = topic;
     var title = $("#dlgTutorialTitle");
     var body = $("#tutorialBody");
     if (title) title.textContent = item.title;
-    if (body) body.innerHTML = item.body;
+    if (body) body.innerHTML = currentLang() === "en" && item.enBody ? item.enBody : item.body;
     openDialog("#dlgTutorial");
   }
 
@@ -5168,6 +5274,9 @@
     },
     "help": function (el) {
       openTutorial(el.dataset.topic || "home");
+    },
+    "lang-toggle": function () {
+      setLanguage(currentLang() === "en" ? "zh" : "en");
     },
     "tutorial-close": function () {
       closeDialog("#dlgTutorial");
@@ -5838,18 +5947,21 @@
 
     var params = new URLSearchParams(location.search);
 
+    document.documentElement.lang = currentLang() === "en" ? "en" : "zh-CN";
+    syncLangButton();
     var embedded = importEmbeddedBank();
     if (!embedded && params.get("demo") === "1") {
       importDemo({ silent: true });
     }
     render();
+    applyI18n(document.body);
 
     if (!storageOk) {
       toast("浏览器禁用了本地存储，本次练习记录无法保存", "bad");
     }
 
     window.QRH = Object.assign(window.QRH || {}, {
-      version: "2.7.0",
+      version: "2.8.0",
       importBank: importBankApi,
       importFromUrl: importFromUrl,
       extractText: extractAiFileText,

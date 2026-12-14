@@ -1276,6 +1276,48 @@ function connect(ws) {
     );
     await backHome();
 
+    console.log("\n中英文切换");
+    await click('[data-act="lang-toggle"]');
+    check("切换到英文", (await evaluate("document.documentElement.lang")) === "en");
+    check(
+      "英文首页文案",
+      (await evaluate("document.body.textContent")).indexOf("Learning overview") >= 0
+    );
+    await screenshot("home-en");
+    await click('[data-act="import-open"]');
+    check(
+      "英文导入弹窗",
+      (await evaluate("document.querySelector('#dlgImportTitle').textContent")).indexOf("Import bank") >= 0
+    );
+    await screenshot("import-en");
+    await click('[data-act="ai-open"]');
+    check(
+      "英文 AI 弹窗",
+      (await evaluate("document.querySelector('#dlgAiTitle').textContent")).indexOf("Generate a bank") >= 0
+    );
+    await screenshot("ai-en");
+    await click('[data-act="ai-close"]');
+    await click('[data-act="close-import"]');
+    await click('[data-act="mode"][data-mode="all"]');
+    check(
+      "英文做题页",
+      (await evaluate("document.querySelector('.side-head h3').textContent")).indexOf("Answer sheet") >= 0
+    );
+    await screenshot("practice-en");
+    await backHome();
+    await click('[data-act="help"][data-topic="home"]');
+    check(
+      "英文教程",
+      (await evaluate("document.querySelector('#tutorialBody').textContent")).indexOf("First steps") >= 0
+    );
+    await click('[data-act="tutorial-close"]');
+    await click('[data-act="lang-toggle"]');
+    check("切回中文", (await evaluate("document.documentElement.lang")) === "zh-CN");
+    check(
+      "中文首页文案",
+      (await evaluate("document.body.textContent")).indexOf("学习概览") >= 0
+    );
+
     check("页面无脚本异常 / console.error", consoleErrors.length === 0, consoleErrors.join("\n       "));
 
     ws.close();

@@ -2,7 +2,7 @@
 
 | 文件 | 说明 |
 | --- | --- |
-| `QRH-2.7.0.apk` | Android 安装包（约 601 KB，debug 签名），QRH 2.7.0 |
+| `QRH-2.8.0.apk` | Android 安装包（约 613 KB，debug 签名），QRH 2.8.0 |
 | `QRH-PWA.zip` | PWA 部署包（约 610 KB），上传到任意 HTTPS 静态托管后「添加到主屏幕」 |
 | `pwa/` | 解压后的 PWA 目录，可直接拖进 Netlify Drop 或上传到 GitHub Pages |
 | `题库规则一键包.md` | 可直接上传给 DeepSeek 的 QBF 规则包（约 24 KB，强制只输出 JSON） |
@@ -11,8 +11,8 @@
 
 ## Android APK
 
-- 文件：`QRH-2.7.0.apk`（614,949 字节，SHA-256 `067DE12D6C06786456EDAB5C7A27C47AC2377DB6BB2D3B3F50F94AC0FD631B16`）
-- 安装：把 APK 传到 Android 手机，允许「安装未知应用」后打开；或用 `adb install -r QRH-2.7.0.apk`。
+- 文件：`QRH-2.8.0.apk`（627,237 字节，SHA-256 `F70BC6AFBF654DC015627657245927D1BC36B8A7A30BC7396F14A197E3318D37`）
+- 安装：把 APK 传到 Android 手机，允许「安装未知应用」后打开；或用 `adb install -r QRH-2.8.0.apk`。
 - 这是 **debug 签名**，用于自用 / 测试，可直接侧载；上架 Google Play 需要用自己的 release keystore 重新签名并构建 AAB。
 - 在 Android 14 模拟器上已验证：冷启动、题库加载、答题、三级标签、强制停止后进度保留、系统文件选择器均正常。
 - 重新构建：`powershell -ExecutionPolicy Bypass -File tools/build-apk.ps1`，需要 JDK 17/21 与 Android SDK（`platforms;android-34`、`build-tools;34.0.0`），详见 [mobile/README.md](../mobile/README.md)。

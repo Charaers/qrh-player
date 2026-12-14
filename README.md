@@ -1,5 +1,7 @@
 # QRH · Quick Review Helper
 
+**简体中文** | [English](README.en.md)
+
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
 **在线试用**：<https://charaers.github.io/qrh-player/> · [GitHub Releases](https://github.com/Charaers/qrh-player/releases)
@@ -26,7 +28,7 @@ QRH 同时提供 **QBF 1.0（Question Bank Format）** 开放题库标准：题�
 | --- | --- | --- |
 | 浏览器 / 单文件 | 双击 `index.html`，或 `dist/*-单文件版.html` | ✅ |
 | PWA | 部署到 HTTPS 静态托管 → 手机「添加到主屏幕」 | ✅ |
-| Android APK | 直接安装 [`dist/QRH-2.7.0.apk`](dist/QRH-2.7.0.apk)（601 KB，含多空填空 / 富文本 / PDF/Word / LaTeX） | ✅ 已在 Android 14 模拟器验证 |
+| Android APK | 直接安装 [`dist/QRH-2.8.0.apk`](dist/QRH-2.8.0.apk)（613 KB，含中英文 / 多空填空 / 富文本 / PDF/Word） | ✅ 已在 Android 14 模拟器验证 |
 | iOS IPA | 需要 macOS + Xcode + Apple 签名 | ⛔ 暂无，见 [mobile/README.md](mobile/README.md) |
 
 APK 是 **debug 签名**，可直接侧载自用；重新构建：
@@ -41,7 +43,7 @@ powershell -ExecutionPolicy Bypass -File tools/build-apk.ps1
 
 ## PWA（手机安装到桌面）
 
-PWA 资源已生成在 `dist/pwa/`，压缩包为 [`dist/QRH-PWA.zip`](dist/QRH-PWA.zip)（约 620 KB，含 PDF.js / KaTeX）：
+PWA 资源已生成在 `dist/pwa/`，压缩包为 [`dist/QRH-PWA.zip`](dist/QRH-PWA.zip)（约 631 KB，含 PDF.js / KaTeX）：
 
 - **部署**：把 `dist/pwa` 整个目录上传到任意 HTTPS 静态托管即可，例如 Netlify Drop（直接拖文件夹）、GitHub Pages、Vercel、Cloudflare Pages。
 - **本地预览**：`node tools/serve.js 8080 --dir dist/pwa`（只有 `localhost` 能注册 Service Worker；局域网 http 不行）。
@@ -99,7 +101,7 @@ QBF = **Q**uestion **B**ank **F**ormat，专为「播放器与题库分离」「
 - 三级标签：`type`（题型）→ `chapter` + `tags`（知识方向）→ `important`（重点题，默认 false，仅 true 时显示）
 - 子题库：默认按 `chapter` 自动分组，`meta.groups` 可用 `{title, chapters}` 跨章节合并；播放器可在总题库/子题库间切换，并支持多选子题库 / 多选章节
 - 严格校验 + 错误码（`QBF001` 起），错误带 JSON 路径，可直接回传给模型修复
-- 纯文本、禁止 HTML，未知字段只警告，1.x 向后兼容
+- 文本字段支持安全 Markdown（加粗、斜体、代码、链接、列表）与 LaTeX，禁止 HTML；未知字段只警告，1.x 向后兼容
 
 最小示例：
 
@@ -167,6 +169,7 @@ node tools/qbf-cli.js convert bank.qbf.json --to legacy -o 旧格式.json
 - **配图**：QBF 支持 `image` / `imageAlt`，播放器会渲染（URL、相对路径或 data URI）。
 - **题库内富文本**：题干、选项、答案、解析和笔记支持安全 Markdown（加粗、斜体、行内代码、链接、列表、引用），HTML 仍被禁止。
 - **LaTeX 公式**：题干、选项、答案、解析和笔记支持 `$...$`、`$$...$$`、`\(...\)`、`\[...\]`，用 KaTeX 渲染；公式外文本仍按纯文本转义。
+- **中英文切换**：顶部 `EN / 中文` 按钮实时切换界面和内置教程，语言随备份保存；题干、选项等题库内容保持原文。
 
 ## 目录结构
 
@@ -234,7 +237,7 @@ powershell -ExecutionPolicy Bypass -File tools/build-apk.ps1
 
 ## 已知限制 / 继续做
 
-- 不支持多空填空（1.0 单空）、公式渲染、题库内富文本。
+- 已支持多空填空、LaTeX 公式和安全 Markdown 富文本；暂不支持原始 HTML、公式编辑器可视化拖拽。
 - 无账号与云同步；PWA 需要 HTTPS 才能安装到手机桌面。
 - 未内置模拟考试（计时 / 组卷 / 交卷统计），可作为下一个功能。
 - 可以继续接：大模型自动出题与解析、OCR 导入、Word / Excel 直接导入、班级 / 家长报告、Filesystem 自动备份。
