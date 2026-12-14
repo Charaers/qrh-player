@@ -2405,14 +2405,15 @@ kbd {
 
 .ai-generate-row {
   display: flex;
-  align-items: flex-end;
+  align-items: center;
   gap: 14px;
   flex-wrap: wrap;
 }
 
-.ai-count {
-  width: 120px;
-  margin: 0;
+.ai-auto-note {
+  color: var(--text-3);
+  font-size: 12px;
+  font-weight: 600;
 }
 
 .ai-status {

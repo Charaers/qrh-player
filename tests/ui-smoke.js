@@ -1161,7 +1161,7 @@ function connect(ws) {
     );
     check(
       "AI 自动检测题量",
-      (await evaluate("document.querySelector('#aiCount').value")) === "3"
+      (await evaluate("document.querySelector('#aiStatus').textContent")).indexOf("3 题") >= 0
     );
     await screenshot("ai-dialog");
     await click('[data-act="ai-generate"]');

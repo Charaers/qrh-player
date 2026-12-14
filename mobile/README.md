@@ -8,7 +8,7 @@
 | PWA（添加到主屏幕） | 一个 HTTPS 静态托管 | 手机桌面图标 + 离线 | 不想上架、快速分发 |
 | Capacitor 壳 | Android SDK / macOS + Xcode | `.apk` / `.aab` / `.ipa` | 应用商店、独立 App |
 
-> 当前仓库已经产出一个可安装的 Android APK：[`dist/QRH-2.5.0.apk`](../dist/QRH-2.5.0.apk)（593 KB，debug 签名，已在 Android 14 模拟器上验证冷启动、答题、进度持久化和文件导入）。
+> 当前仓库已经产出一个可安装的 Android APK：[`dist/QRH-2.5.1.apk`](../dist/QRH-2.5.1.apk)（593 KB，debug 签名，已在 Android 14 模拟器上验证冷启动、答题、进度持久化和文件导入）。
 >
 > - **Android**：可以用本仓库的轻量原生壳 `mobile/android-shell` + `tools/build-apk.ps1`（只需 JDK + Android SDK，不需要 Gradle / Android Studio），也可以用下面的 Capacitor 方案。
 > - **iOS**：IPA 必须用 macOS + Xcode + Apple 开发者签名构建。当前环境是 Windows，**无法直接生成可安装的 IPA**；iPhone 可先用 PWA，或在 Mac 上按 §4 操作。
@@ -35,7 +35,7 @@ npm install
 
 ## 2.5 轻量构建 APK（无需 Gradle / Android Studio）
 
-仓库里的 `mobile/android-shell` 是一个最小原生 WebView 壳（Manifest + MainActivity + FileChooserClient + 图标），配合 `tools/build-apk.ps1` 直接调用 `aapt2 / javac / d8 / zipalign / apksigner`，几秒就能出包。`dist/QRH-2.5.0.apk` 就是这样生成的。
+仓库里的 `mobile/android-shell` 是一个最小原生 WebView 壳（Manifest + MainActivity + FileChooserClient + 图标），配合 `tools/build-apk.ps1` 直接调用 `aapt2 / javac / d8 / zipalign / apksigner`，几秒就能出包。`dist/QRH-2.5.1.apk` 就是这样生成的。
 
 ### 准备
 
@@ -76,7 +76,7 @@ powershell -ExecutionPolicy Bypass -File tools/build-apk.ps1 -Asset "dist/我的
 - 改包名 / 版本号 / 应用名：`mobile/android-shell/AndroidManifest.xml`
 - 改图标：`mobile/android-shell/res/mipmap-xxxhdpi/ic_launcher.png`
 - 上架 Google Play：需 release keystore 并构建 AAB，建议改用 Capacitor + Android Studio
-- 安装：`adb install -r dist/QRH-2.5.0.apk`，或把 APK 传到手机手动安装
+- 安装：`adb install -r dist/QRH-2.5.1.apk`，或把 APK 传到手机手动安装
 
 ## 3. Capacitor 方案：Android APK / AAB
 

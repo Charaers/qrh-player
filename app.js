@@ -3187,19 +3187,9 @@
     return [text, fileText].filter(Boolean).join("\n\n");
   }
 
-  function syncAiCountMode() {
-    var auto = $("#aiAutoCount");
-    var count = $("#aiCount");
-    if (count) count.disabled = Boolean(auto && auto.checked);
-  }
-
   function updateAiCountFromSource() {
-    var auto = $("#aiAutoCount");
-    if (!auto || !auto.checked) return;
     var detected = C.detectQuestionCount(currentAiSource());
-    var count = $("#aiCount");
     if (detected) {
-      if (count) count.value = String(Math.min(50, detected));
       setAiStatus(
         detected > 50
           ? "检测到约 " + detected + " 题；单次最多生成 50 题"
@@ -3207,19 +3197,17 @@
         detected > 50 ? "error" : ""
       );
     } else {
-      if (count) count.value = "20";
       setAiStatus("未检测到明确题量，将由模型按资料判断");
     }
   }
 
-  function buildAiMessages(source, count, autoCount, detected) {
+  function buildAiMessages(source, count, detected) {
     var kit = window.QBF_KIT && window.QBF_KIT.text;
     if (!kit) throw new Error("QBF 规则包没有加载");
-    var countInstruction = autoCount
-      ? "请先自动判断资料中的题目数量。如果资料是一份试卷、题库或带题号的练习，必须覆盖资料中的全部题目，不要只生成一部分、不要合并或省略；界面估算约 " +
-        (detected || count) +
-        " 题，以资料实际内容为准。"
-      : "请生成 " + count + " 道题。";
+    var countInstruction =
+      "请先自动判断资料中的题目数量。如果资料是一份试卷、题库或带题号的练习，必须覆盖资料中的全部题目，不要只生成一部分、不要合并或省略；界面估算约 " +
+      (detected || count) +
+      " 题，以资料实际内容为准。";
     var system =
       "你是 QBF 1.0 题库生成器。严格按下面规则工作，只输出一个 JSON 对象；" +
       "第一个字符必须是 {，最后一个字符必须是 }。不要输出解释、Markdown 代码块或任何 JSON 之外的文字。\n\n" +
@@ -3277,11 +3265,6 @@
     if (remember) remember.checked = Boolean(config.rememberKey);
     var source = $("#aiSource");
     if (source) source.value = "";
-    var autoCount = $("#aiAutoCount");
-    if (autoCount) autoCount.checked = true;
-    syncAiCountMode();
-    var count = $("#aiCount");
-    if (count) count.value = "20";
     var auto = $("#aiAutoImport");
     if (auto) auto.checked = true;
     ui.aiFiles = [];
@@ -3309,15 +3292,12 @@
       return;
     }
     if (source.length > AI_MAX_SOURCE_CHARS) source = source.slice(0, AI_MAX_SOURCE_CHARS);
-    var autoCount = Boolean($("#aiAutoCount") && $("#aiAutoCount").checked);
-    var detected = autoCount ? C.detectQuestionCount(source) : 0;
-    var count = autoCount
-      ? Math.max(1, Math.min(50, detected || 20))
-      : Math.max(1, Math.min(50, Number(($("#aiCount") && $("#aiCount").value) || 20)));
+    var detected = C.detectQuestionCount(source);
+    var count = Math.max(1, Math.min(50, detected || 20));
     var autoImport = Boolean($("#aiAutoImport") && $("#aiAutoImport").checked);
     var messages;
     try {
-      messages = buildAiMessages(source, count, autoCount, detected);
+      messages = buildAiMessages(source, count, detected);
     } catch (error) {
       setAiStatus(error.message, "error");
       return;
@@ -5051,11 +5031,6 @@
       applyAiPreset(el.value);
       return;
     }
-    if (el.id === "aiAutoCount") {
-      syncAiCountMode();
-      updateAiCountFromSource();
-      return;
-    }
     if (el.id === "bankSelect") {
       switchBank(el.value);
       return;
@@ -5375,7 +5350,7 @@
     }
 
     window.QRH = Object.assign(window.QRH || {}, {
-      version: "2.5.0",
+      version: "2.5.1",
       importBank: importBankApi,
       importFromUrl: importFromUrl,
       extractText: extractAiFileText,
