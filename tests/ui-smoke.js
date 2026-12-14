@@ -163,14 +163,25 @@ function connect(ws) {
             }
           };
         } else {
+          var rangeMatch = body.match(/只生成第 (\d+)–(\d+) 题/);
+          var batchStart = rangeMatch ? Number(rangeMatch[1]) : 1;
+          var batchEnd = rangeMatch ? Number(rangeMatch[2]) : 1;
+          var batchQuestions = [];
+          for (var questionNumber = batchStart; questionNumber <= batchEnd; questionNumber += 1) {
+            batchQuestions.push({
+              id: "q" + String(questionNumber).padStart(3, "0"),
+              type: "judge",
+              stem: "第 " + questionNumber + " 题：当 $x=1$ 时，$x^2$ 等于 1",
+              chapter: "第 " + Math.ceil(questionNumber / 20) + " 章",
+              answer: true
+            });
+          }
           payload = {
             format: "qbf",
             version: "1.0",
             id: "bank.ai.generated",
             meta: { title: "AI 生成测试", subject: "测试", language: "zh-CN" },
-            questions: [
-              { id: "q001", type: "judge", stem: "第 " + aiRequests + " 批：当 $x=1$ 时，$x^2$ 等于 1", answer: true }
-            ]
+            questions: batchQuestions
           };
         }
         res.writeHead(200, {
@@ -1384,7 +1395,7 @@ function connect(ws) {
       "分批结果全部合并",
       (await evaluate(
         "(function(){var s=JSON.parse(localStorage.getItem('qrh.state.v1'));var b=s.banks[s.activeId];return b.questions.length;})()"
-      )) === 8
+      )) === 61
     );
     check("AI 生成后关闭弹窗", (await evaluate('document.querySelector("#dlgAi").open')) === false);
     check(

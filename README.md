@@ -46,7 +46,7 @@ powershell -ExecutionPolicy Bypass -File tools/build-apk.ps1
 
 ## PWA（手机安装到桌面）
 
-PWA 资源已生成在 `dist/pwa/`（3.1 Beta），压缩包为 [`dist/QRH-3.1-beta-PWA.zip`](dist/QRH-3.1-beta-PWA.zip)（约 2205 KB，含 PDF.js / KaTeX）；3.0 稳定版 PWA 在 `dist/pwa-3.0/`：
+PWA 资源已生成在 `dist/pwa/`（3.1 Beta），压缩包为 [`dist/QRH-3.1-beta-PWA.zip`](dist/QRH-3.1-beta-PWA.zip)（约 2206 KB，含 PDF.js / KaTeX）；3.0 稳定版 PWA 在 `dist/pwa-3.0/`：
 
 - **部署**：把 `dist/pwa` 整个目录上传到任意 HTTPS 静态托管即可，例如 Netlify Drop（直接拖文件夹）、GitHub Pages、Vercel、Cloudflare Pages；稳定版用 `dist/pwa-3.0`。
 - **本地预览**：`node tools/serve.js 8080 --dir dist/pwa`（只有 `localhost` 能注册 Service Worker；局域网 http 不行）；稳定版用 `dist/pwa-3.0`。

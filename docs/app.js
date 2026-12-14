@@ -5098,6 +5098,28 @@
     return [text, fileText].filter(Boolean).join("\n\n");
   }
 
+  function chapterPlanForSource(source, detected) {
+    if (!detected) return { chapters: [], unique: [] };
+    var questionPattern = /^(?:\s*(?:第\s*)?\d{1,3}\s*[.、．)）:：]\s*\S|\s*[（(]\s*\d{1,3}\s*[）)]\s*\S|\s*(?:Q|Question)\s*\d{1,3}\b|\s*第\s*\d{1,3}\s*题\b)/i;
+    var chapterPattern = /^\s*(?:#{1,3}\s+\S.*|第[一二三四五六七八九十百零〇\d]+[章节篇单元部分].*|(?:Chapter|Unit|Section)\s+\d+.*)$/i;
+    var chapters = [];
+    var current = "";
+    String(source || "").split(/\r?\n/).forEach(function (line) {
+      if (!questionPattern.test(line) && chapterPattern.test(line)) {
+        current = line.trim().replace(/^#+\s*/, "").slice(0, 120);
+        return;
+      }
+      if (questionPattern.test(line)) chapters.push(current || "未分章");
+    });
+    if (chapters.length !== detected) return { chapters: [], unique: [] };
+    var unique = [];
+    chapters.forEach(function (chapter) {
+      if (unique.indexOf(chapter) < 0) unique.push(chapter);
+    });
+    if (unique.length <= 1 && unique[0] === "未分章") return { chapters: [], unique: [] };
+    return { chapters: chapters, unique: unique };
+  }
+
   function sourceForBatch(source, batch) {
     try {
       var parsedSource = C.parseJsonLoose(source);
@@ -5119,7 +5141,7 @@
     while ((match = pattern.exec(source))) {
       markers.push(match.index);
     }
-    if (markers.length >= batch.end) {
+    if (batch.end > 0 && markers.length >= batch.end) {
       var prefix = source.slice(0, markers[0]).trim();
       if (prefix.length > 2500) prefix = prefix.slice(-2500);
       var body = source.slice(
@@ -5131,7 +5153,7 @@
     return source.length > AI_MAX_SOURCE_CHARS ? source.slice(0, AI_MAX_SOURCE_CHARS) : source;
   }
 
-  function buildAiMessages(source, batch, images) {
+  function buildAiMessages(source, batch, images, chapterPlan) {
     var kit = window.QBF_KIT && window.QBF_KIT.text;
     if (!kit) throw new Error("QBF 规则包没有加载");
     var countInstruction;
@@ -5148,6 +5170,17 @@
         "–" +
         batch.end +
         " 题。严格按资料中的题目顺序；不要生成范围外的题目，不要合并或省略，题目 id 从 q001 开始即可，最终会统一重排。";
+      if (chapterPlan && chapterPlan.unique.length) {
+        countInstruction += "\n全局章节（必须原样使用，不得新增或改写）：" + JSON.stringify(chapterPlan.unique) + "。";
+        if (chapterPlan.chapters.length >= batch.end) {
+          var localChapters = chapterPlan.chapters.slice(batch.start - 1, batch.end);
+          countInstruction +=
+            "\n本批题目对应章节（按顺序）：" +
+            localChapters
+              .map(function (chapter, index) { return batch.start + index + ":" + chapter; })
+              .join("；");
+        }
+      }
     } else {
       countInstruction =
         "请先自动判断资料中的题目数量。如果资料是一份试卷、题库或带题号的练习，必须覆盖资料中的全部题目，不要只生成一部分、不要合并或省略。";
@@ -5227,8 +5260,9 @@
     });
   }
 
-  function mergeAiBatches(results) {
+  function mergeAiBatches(results, options) {
     if (results.length === 1) return results[0];
+    var dedup = !(options && options.dedup === false);
     var first = results[0].bank;
     var seen = Object.create(null);
     var questions = [];
@@ -5239,8 +5273,8 @@
       });
       result.bank.questions.forEach(function (question) {
         var key = String(question.stem || "").trim().toLowerCase() + "|" + JSON.stringify(question.options || []) + "|" + JSON.stringify(question.answer || []);
-        if (seen[key]) return;
-        seen[key] = true;
+        if (dedup && seen[key]) return;
+        if (dedup) seen[key] = true;
         var copy = JSON.parse(JSON.stringify(question));
         copy.id = "q" + String(questions.length + 1).padStart(3, "0");
         questions.push(copy);
@@ -5602,49 +5636,68 @@
     images = images.slice(0, AI_MAX_IMAGES);
     var detected = C.detectQuestionCount(source);
     var autoImport = Boolean($("#aiAutoImport") && $("#aiAutoImport").checked);
-    var batches = [];
-    if (detected > AI_BATCH_SIZE) {
-      for (var start = 1; start <= detected; start += AI_BATCH_SIZE) {
-        batches.push({
-          index: batches.length,
-          start: start,
-          end: Math.min(start + AI_BATCH_SIZE - 1, detected),
-          total: detected,
-          count: 0
-        });
+    var chapterPlan = chapterPlanForSource(source, detected);
+    var ranges = [];
+    if (detected > 0) {
+      for (var rangeStart = 1; rangeStart <= detected; rangeStart += AI_BATCH_SIZE) {
+        ranges.push([rangeStart, Math.min(rangeStart + AI_BATCH_SIZE - 1, detected)]);
       }
-      batches.forEach(function (batch) {
-        batch.count = batches.length;
-      });
     } else {
-      batches.push({ index: 0, start: 1, end: detected || 0, total: detected, count: 1 });
+      ranges.push([0, 0]);
+    }
+    var totalBatches = ranges.length;
+
+    function generateRange(start, end) {
+      var expected = start > 0 ? end - start + 1 : 0;
+      var batch = {
+        index: start > 0 ? Math.floor((start - 1) / AI_BATCH_SIZE) : 0,
+        start: start,
+        end: end,
+        total: detected,
+        count: totalBatches
+      };
+      return requestAiBank(config, buildAiMessages(source, batch, images, chapterPlan)).then(function (result) {
+        var got = result.bank.questions.length;
+        if (expected === 0 || got >= expected) {
+          if (expected > 0 && got > expected) result.bank.questions = result.bank.questions.slice(0, expected);
+          return result;
+        }
+        if (expected <= 1) {
+          throw new Error("模型没有生成第 " + start + " 题");
+        }
+        var middle = Math.floor((start + end) / 2);
+        return generateRange(start, middle).then(function (left) {
+          return generateRange(middle + 1, end).then(function (right) {
+            return mergeAiBatches([left, right], { dedup: false });
+          });
+        });
+      });
     }
 
     setAiBusy(true);
     setAiStatus(
-      batches.length > 1
-        ? "正在分批生成，共 " + batches.length + " 批…"
+      ranges.length > 1
+        ? "正在分批生成，共 " + ranges.length + " 批（每批最多 " + AI_BATCH_SIZE + " 题）…"
         : "正在调用 " + config.model + " 生成题库…"
     );
     var results = [];
     var chain = Promise.resolve();
-    batches.forEach(function (batch) {
+    ranges.forEach(function (range, index) {
       chain = chain.then(function () {
-        if (batches.length > 1) {
+        if (ranges.length > 1) {
           setAiStatus(
             "正在生成第 " +
-              (batch.index + 1) +
+              (index + 1) +
               "/" +
-              batches.length +
+              ranges.length +
               " 批（第 " +
-              batch.start +
+              (range[0] || 1) +
               "–" +
-              batch.end +
+              (range[1] || detected) +
               " 题）…"
           );
         }
-        var messages = buildAiMessages(source, batch, images);
-        return requestAiBank(config, messages).then(function (result) {
+        return generateRange(range[0], range[1]).then(function (result) {
           results.push(result);
         });
       });
@@ -5652,7 +5705,12 @@
 
     chain
       .then(function () {
-        var result = mergeAiBatches(results);
+        var result = mergeAiBatches(results, { dedup: false });
+        if (chapterPlan.chapters.length === detected && result.bank.questions.length === detected) {
+          result.bank.questions.forEach(function (question, index) {
+            if (chapterPlan.chapters[index]) question.chapter = chapterPlan.chapters[index];
+          });
+        }
         result.shortfall = detected > 0 ? Math.max(0, detected - result.bank.questions.length) : 0;
         setAiBusy(false);
         result.fromAI = true;
