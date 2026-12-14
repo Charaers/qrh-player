@@ -87,7 +87,7 @@
   var AI_MAX_FILE_BYTES = 25 * 1024 * 1024;
   var AI_MAX_DOC_BYTES = 50 * 1024 * 1024;
   var AI_MAX_SOURCE_CHARS = 200000;
-  var AI_MAX_IMAGES = 8;
+  var AI_MAX_IMAGES = 64;
   var AI_MAX_IMAGE_BYTES = 8 * 1024 * 1024;
   var AI_MAX_AUDIO_BYTES = 50 * 1024 * 1024;
   var AI_MAX_ARCHIVE_BYTES = 100 * 1024 * 1024;
@@ -4379,7 +4379,7 @@
       configurePdfWorker();
       return window.pdfjsLib.getDocument({ data: new Uint8Array(buffer) }).promise;
     }).then(function (pdf) {
-      var pageCount = Math.min(pdf.numPages, 100);
+      var pageCount = Math.min(pdf.numPages, 500);
       var chunks = [];
       var chain = Promise.resolve();
       for (var pageNo = 1; pageNo <= pageCount; pageNo += 1) {
@@ -5169,11 +5169,7 @@
     var countInstruction;
     if (batch.oneShot) {
       countInstruction =
-        "资料检测到约 " +
-        (batch.total || "全部") +
-        " 题。请一次性生成资料中的全部题目（第 1–" +
-        (batch.total || "全部") +
-        " 题），不要分批、不要省略、不要合并。严格按资料中的题目顺序；题目 id 从 q001 开始即可，最终会统一重排。";
+        "请根据完整资料识别全部题目，并一次性生成资料中的全部题目；不要分批、不要省略、不要合并，也不要把任何预估题量当作上限。资料中实际有多少题就生成多少题，严格按资料中的题目顺序；题目 id 从 q001 开始即可，最终会统一重排。";
       if (chapterPlan && chapterPlan.unique.length) {
         countInstruction += "\n全局章节（必须原样使用，不得新增或改写）：" + JSON.stringify(chapterPlan.unique) + "。";
       }
@@ -5707,12 +5703,6 @@
       };
       requestAiBank(oneShotConfig, buildAiMessages(source, oneShotBatch, images, chapterPlan))
         .then(function (result) {
-          if (detected > 0 && result.bank.questions.length < detected) {
-            throw new Error("一次性生成未返回完整题量");
-          }
-          if (detected > 0 && result.bank.questions.length > detected) {
-            result.bank.questions = result.bank.questions.slice(0, detected);
-          }
           finishAiResult(result);
         })
         .catch(function () {
