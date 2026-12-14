@@ -11,7 +11,7 @@
 
 ## Android APK
 
-- 文件：`QRH-2.5.0.apk`（606,757 字节，SHA-256 `101514ED22E9DC1078D621E291D2C6BD95C14CCAD2045F88526A9BD7E3319DDE`）
+- 文件：`QRH-2.5.0.apk`（606,757 字节，SHA-256 `C8907CF6B3ABFD7812AE810E5F1FE1CBBD91339F1C4F00BBB7F0DBFB06F9D412`）
 - 安装：把 APK 传到 Android 手机，允许「安装未知应用」后打开；或用 `adb install -r QRH-2.5.0.apk`。
 - 这是 **debug 签名**，用于自用 / 测试，可直接侧载；上架 Google Play 需要用自己的 release keystore 重新签名并构建 AAB。
 - 在 Android 14 模拟器上已验证：冷启动、题库加载、答题、三级标签、强制停止后进度保留、系统文件选择器均正常。

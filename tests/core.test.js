@@ -464,6 +464,30 @@ test("薄弱知识点按题数统计而不是按错误次数", () => {
   assert.strictEqual(tag.wrongAttempts, 3);
 });
 
+test("自动检测题量：共 N 题", () => {
+  assert.strictEqual(C.detectQuestionCount("本试卷共 12 道题，满分 100 分"), 12);
+  assert.strictEqual(C.detectQuestionCount("Questions: 8"), 8);
+});
+
+test("自动检测题量：编号题目", () => {
+  const text = ["1. 第一题", "2. 第二题", "（3）第三题", "Q4 第四题"].join("\n");
+  assert.strictEqual(C.detectQuestionCount(text), 4);
+});
+
+test("自动检测题量：JSON 题库", () => {
+  const text = JSON.stringify({
+    format: "qbf",
+    version: "1.0",
+    id: "bank.count.test",
+    meta: { title: "题量检测" },
+    questions: [
+      { id: "q001", type: "judge", stem: "甲", answer: true },
+      { id: "q002", type: "judge", stem: "乙", answer: false }
+    ]
+  });
+  assert.strictEqual(C.detectQuestionCount(text), 2);
+});
+
 /* ------------------------------ 子题库 ------------------------------ */
 group("子题库");
 

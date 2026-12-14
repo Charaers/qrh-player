@@ -269,9 +269,13 @@
         <div id="aiFileList" class="ai-file-list"></div>
 
         <div class="ai-generate-row">
+          <label class="check-line">
+            <input id="aiAutoCount" type="checkbox" checked />
+            <span>自动检测题量</span>
+          </label>
           <label class="form-field ai-count">
             <span>题量</span>
-            <input id="aiCount" type="number" min="1" max="50" value="20" />
+            <input id="aiCount" type="number" min="1" max="50" value="20" disabled />
           </label>
           <label class="check-line">
             <input id="aiAutoImport" type="checkbox" checked />

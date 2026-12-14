@@ -55,7 +55,7 @@ PWA 资源已生成在 `dist/pwa/`，压缩包为 [`dist/QRH-PWA.zip`](dist/QRH-
 
 - **下载题库规则一键包**：[题库规则一键包.md](题库规则一键包.md)（约 24 KB，单文件，直接上传给大模型）
 - **去 DeepSeek 生成**：自动打开 `https://chat.deepseek.com/?q=...` 并预填生成指令，同时把指令复制到剪贴板兜底；受浏览器安全限制，一键包与资料仍需手动上传
-- **用 API 生成**：在 QRH 内填写服务商、Base URL、模型和 API Key，上传 txt / md / csv / json / PDF / Word（docx）资料，自动调用模型生成 QBF、校验、修复并导入；支持 DeepSeek、OpenAI、通义千问、Moonshot、OpenRouter、Ollama 等 OpenAI 兼容接口
+- **用 API 生成**：在 QRH 内填写服务商、Base URL、模型和 API Key，上传 txt / md / csv / json / PDF / Word（docx）资料，自动检测题量、生成 QBF、校验、修复并导入；支持 DeepSeek、OpenAI、通义千问、Moonshot、OpenRouter、Ollama 等 OpenAI 兼容接口
 - **复制规则包**：把完整 Markdown 复制到剪贴板，适合直接粘贴到任意模型
 
 API Key 只保存在本机，可选记住；不会写进备份。完整配置、支持的文件和常见错误见 [standard/ai-api.md](standard/ai-api.md)。

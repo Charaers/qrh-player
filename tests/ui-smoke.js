@@ -1157,7 +1157,11 @@ function connect(ws) {
         JSON.stringify("http://127.0.0.1:" + apiPort + "/v1") +
         ";var m=document.querySelector('#aiModel');m.value='mock-model';" +
         "var k=document.querySelector('#aiKey');k.value='test-key';" +
-        "var s=document.querySelector('#aiSource');s.value='测试资料：请生成一道判断题';})()"
+        "var s=document.querySelector('#aiSource');s.value='资料共 3 题：\\n1. 甲\\n2. 乙\\n3. 丙';s.dispatchEvent(new Event('input',{bubbles:true}));})()"
+    );
+    check(
+      "AI 自动检测题量",
+      (await evaluate("document.querySelector('#aiCount').value")) === "3"
     );
     await screenshot("ai-dialog");
     await click('[data-act="ai-generate"]');

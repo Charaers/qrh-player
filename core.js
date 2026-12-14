@@ -799,6 +799,51 @@
 
   /* ------------------------------ 统计 ------------------------------ */
 
+  /**
+   * 从资料文本估算题目数量。
+   * 优先识别「共 N 题」「N 道题」「questions: N」，其次数编号行，最后尝试 JSON 题库。
+   * 返回 0 表示无法判断。
+   */
+  function detectQuestionCount(text) {
+    var source = String(text || "");
+    if (!source.trim()) return 0;
+
+    var explicitPatterns = [
+      /(?:共|合计|总计)\s*(\d{1,4})\s*(?:道)?题/,
+      /(\d{1,4})\s*道题/,
+      /(?:questions?|items?)\s*[:：]\s*(\d{1,4})/i,
+      /共\s*(\d{1,4})\s*个题目/
+    ];
+    for (var i = 0; i < explicitPatterns.length; i += 1) {
+      var match = explicitPatterns[i].exec(source);
+      if (match) return Number(match[1]);
+    }
+
+    try {
+      var parsed = parseJsonLoose(source);
+      var value = parsed && parsed.value;
+      if (value && typeof value === "object") {
+        if (value.bank && typeof value.bank === "object") value = value.bank;
+        if (value.data && typeof value.data === "object") value = value.data;
+        if (Array.isArray(value.questions)) return value.questions.length;
+      }
+    } catch (error) {
+      /* 不是 JSON，继续按文本数 */
+    }
+
+    var count = 0;
+    source.split(/\r?\n/).forEach(function (line) {
+      if (
+        /^\s*(?:第\s*)?\d{1,3}\s*[.、．)）:：]\s*\S/.test(line) ||
+        /^\s*[（(]\s*\d{1,3}\s*[）)]\s*\S/.test(line) ||
+        /^\s*(?:Q|Question)\s*\d{1,3}\b/i.test(line)
+      ) {
+        count += 1;
+      }
+    });
+    return count;
+  }
+
   function computeStats(bank, progress) {
     progress = progress || {};
     var now = Date.now();
@@ -931,6 +976,7 @@
     MASTERY_LABEL: MASTERY_LABEL,
     MASTERY_ORDER: MASTERY_ORDER,
     computeStats: computeStats,
+    detectQuestionCount: detectQuestionCount,
     streakDays: streakDays,
     todayCount: todayCount
   };
