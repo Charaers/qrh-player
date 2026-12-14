@@ -298,6 +298,7 @@
     },
     state.settings.ai || {}
   );
+  delete state.settings.ai.apiKey;
 
   var ui = {
     view: "home",
@@ -2748,7 +2749,12 @@
       model: model.value.trim(),
       rememberKey: Boolean(remember && remember.checked)
     };
-    state.settings.ai = config;
+    state.settings.ai = {
+      preset: config.preset,
+      baseUrl: config.baseUrl,
+      model: config.model,
+      rememberKey: config.rememberKey
+    };
     save();
     try {
       if (config.rememberKey && key && key.value.trim()) {
@@ -2759,7 +2765,7 @@
     } catch (error) {
       /* 浏览器禁用存储时只在本次表单中使用 key */
     }
-    return config;
+    return Object.assign({}, config);
   }
 
   function applyAiPreset(presetName) {
@@ -3290,6 +3296,8 @@
   function exportAll() {
     state.settings.lastBackupAt = Date.now();
     save();
+    var settingsForBackup = JSON.parse(JSON.stringify(state.settings));
+    if (settingsForBackup.ai) delete settingsForBackup.ai.apiKey;
     var payload = {
       app: "qrh",
       version: 1,
@@ -3303,7 +3311,7 @@
       daily: state.daily,
       notes: state.notes,
       tagGroups: state.tagGroups,
-      settings: state.settings
+      settings: settingsForBackup
     };
     download("QRH备份-" + C.dateKey() + ".json", JSON.stringify(payload));
     toast("备份已导出，换设备时用「从备份恢复」导入");

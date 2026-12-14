@@ -1161,6 +1161,15 @@ function connect(ws) {
       (await evaluate("document.querySelector('.hero h1').textContent")).indexOf("AI 生成测试") >= 0
     );
     check("AI 生成后关闭弹窗", (await evaluate('document.querySelector("#dlgAi").open')) === false);
+    check(
+      "AI Key 不写入状态",
+      (await evaluate(
+        "(function(){var s=localStorage.getItem('qrh.state.v1')||'';return s.indexOf('test-key')<0 && !localStorage.getItem('qrh.ai.key.v1');})()"
+      )) === true,
+      await evaluate(
+        "JSON.stringify({key:localStorage.getItem('qrh.ai.key.v1'),remember:document.querySelector('#aiRemember')?document.querySelector('#aiRemember').checked:null,state:(localStorage.getItem('qrh.state.v1')||'').slice(-300)})"
+      )
+    );
     await screenshot("ai-generated");
 
     check("页面无脚本异常 / console.error", consoleErrors.length === 0, consoleErrors.join("\n       "));
