@@ -3058,15 +3058,19 @@
         try {
           return parseAiContent(content);
         } catch (error) {
-          if (!error.details) throw error;
-          setAiStatus("模型输出未通过校验，正在请求修复…");
+          setAiStatus("模型输出未通过解析，正在请求修复…");
+          var detail = error.details
+            ? importErrorText(error.details, "")
+            : error && error.message
+              ? error.message
+              : "输出不是有效 JSON";
           var repair = messages.concat([
             { role: "assistant", content: String(content).slice(0, 60000) },
             {
               role: "user",
               content:
-                "上面的 QBF JSON 未通过校验。请只修复下面的问题，重新输出完整 JSON；不要解释，不要 Markdown 代码块，首字符 {，末字符 }。\n\n" +
-                importErrorText(error.details, "")
+                "上面的输出无法作为 QBF 题库导入。请只修复问题，重新输出完整 JSON；不要解释，不要 Markdown 代码块，首字符 {，末字符 }。\n\n" +
+                detail
             }
           ]);
           return callAiApi(config, repair).then(parseAiContent);
