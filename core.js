@@ -912,9 +912,10 @@
     var count = 0;
     source.split(/\r?\n/).forEach(function (line) {
       if (
-        /^\s*(?:第\s*)?\d{1,3}\s*[.、．)）:：]\s*\S/.test(line) ||
-        /^\s*[（(]\s*\d{1,3}\s*[）)]\s*\S/.test(line) ||
-        /^\s*(?:Q|Question)\s*\d{1,3}\b/i.test(line)
+        /^\s*(?:第\s*)?[0-9０-９]{1,3}\s*[.、．)）:：]\s*\S/.test(line) ||
+        /^\s*[（(]\s*[0-9０-９]{1,3}\s*[）)]\s*\S/.test(line) ||
+        /^\s*(?:Q|Question)\s*[0-9０-９]{1,3}\b/i.test(line) ||
+        /^\s*第\s*[0-9０-９]{1,3}\s*题\b/.test(line)
       ) {
         count += 1;
       }

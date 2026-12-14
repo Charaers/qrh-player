@@ -176,11 +176,12 @@ function connect(ws) {
               answer: true
             });
           }
+          var chapterTest = body.indexOf("第一章 基础") >= 0;
           payload = {
             format: "qbf",
             version: "1.0",
-            id: "bank.ai.generated",
-            meta: { title: "AI 生成测试", subject: "测试", language: "zh-CN" },
+            id: chapterTest ? "bank.ai.chapters" : "bank.ai.generated",
+            meta: { title: chapterTest ? "章节测试" : "AI 生成测试", subject: "测试", language: "zh-CN" },
             questions: batchQuestions
           };
         }
@@ -1408,6 +1409,28 @@ function connect(ws) {
       )
     );
     await screenshot("ai-generated");
+    await click('[data-act="import-open"]');
+    await click('[data-act="ai-open"]');
+    await evaluate(
+      "(function(){var p=document.querySelector('#aiPreset');p.value='custom';" +
+        "var b=document.querySelector('#aiBaseUrl');b.value=" +
+        JSON.stringify("http://127.0.0.1:" + apiPort + "/v1") +
+        ";var m=document.querySelector('#aiModel');m.value='mock-model';" +
+        "var k=document.querySelector('#aiKey');k.value='test-key';" +
+        "var s=document.querySelector('#aiSource');s.value='第一章 基础\\n1. 第一题\\n第二章 进阶\\n2. 第二题\\n3. 第三题';s.dispatchEvent(new Event('input',{bubbles:true}));})()"
+    );
+    await click('[data-act="ai-generate"]');
+    await waitFor(async function () {
+      var state = await evaluate("localStorage.getItem('qrh.state.v1') || ''");
+      return state.indexOf('第一章 基础') >= 0 && state.indexOf('第二章 进阶') >= 0;
+    }, "章节按原文生成", 10000);
+    check(
+      "章节按原文回写",
+      (await evaluate(
+        "(function(){var s=JSON.parse(localStorage.getItem('qrh.state.v1'));var b=s.banks[s.activeId];return b.questions.length===3 && b.questions[0].chapter==='第一章 基础' && b.questions[2].chapter==='第二章 进阶';})()"
+      )) === true
+    );
+    await screenshot("chapters-generated");
 
     const docxBase64 =
       "UEsDBBQAAAAIAMphjl2d41zIzAAAAAoBAAARAAAAd29yZC9kb2N1bWVudC54bWyzsa/IzVEoSy0qzszPs1Uy1DNQUkjNS85PycxLt1UKDXHTtVBSKC5JzEtJzMnPS7VVqkwtVrK3sym3SslPLs1NzStRABqQV2xVbquUUVJSYKWvX5yckZqbWKyXX5CaB5RLyy/KTSwBcovS9cvzi1IKivKTU4uLgebn5ugbGRiY6ecmZuYpgYxMyk+pBNEFIKIIRJTYhQO1KDyb1v5s4eJnW7tfrJ9qow8SBpFFYLIAXcfzNWue7Op5tm6rgkpFnJEKFvX6MKv0Ed6wAwBQSwECFAAUAAAACADKYY5dneNcyMwAAAAKAQAAEQAAAAAAAAAAAAAAgAEAAAAAd29yZC9kb2N1bWVudC54bWxQSwUGAAAAAAEAAQA/AAAA+wAAAAAA";
