@@ -75,7 +75,7 @@ PDF 使用 PDF.js 提取文字，Word 使用 fflate 解压 docx 后读取 `word/
 ```text
 资料文本
    ↓
-QBF 2.0 规则包（system prompt）
+QBF 2.1 规则包（system prompt）
    ↓
 OpenAI 兼容接口
    ↓

@@ -95,7 +95,7 @@
 
   /** DeepSeek 支持 ?q= 预填；这里放一段足够模型理解任务的短指令 */
   var DEEPSEEK_PROMPT =
-    "请先阅读我上传的《题库规则一键包.md》，严格按其中 QBF 2.0 规则工作。" +
+    "请先阅读我上传的《题库规则一键包.md》，严格按其中 QBF 2.1 规则工作。" +
     "我随后会上传老师发布的题库、教材、笔记或试卷，请把它们转换成一份可导入的 QBF JSON。" +
     "只输出一个 JSON 对象：第一个字符必须是 {，最后一个字符必须是 }。" +
     "禁止输出解释、开场白、结束语、Markdown 代码块、标题、列表、表格、注释、多个 JSON、省略号或占位符；" +
@@ -237,20 +237,27 @@
     return url;
   }
 
+  function mediaMarkup(type, url, label, fallback) {
+    var safe = safeMediaUrl(url, type);
+    if (!safe) return fallback;
+    var title = label ? String(label) : "";
+    if (type === "image") {
+      return '<img class="rich-img" src="' + safe + '" alt="' + title + '" loading="lazy" referrerpolicy="no-referrer">';
+    }
+    if (type === "audio") {
+      return '<audio class="rich-audio" controls preload="metadata" src="' + safe + '"></audio>' + (title ? '<span class="media-title">' + title + "</span>" : "");
+    }
+    return '<video class="rich-video" controls preload="metadata" playsinline src="' + safe + '"></video>' + (title ? '<span class="media-title">' + title + "</span>" : "");
+  }
+
   function renderMarkdownText(value) {
     var html = esc(value);
     html = html.replace(/`([^`\n]+)`/g, "<code>$1</code>");
+    html = html.replace(/\{\{media:(image|audio|video)\|([^}|\n]+)(?:\|([^}\n]*))?\}\}/g, function (match, type, url, label) {
+      return mediaMarkup(type, url, label, match);
+    });
     html = html.replace(/\{\{(image|audio|video):([^}|\n]+)(?:\|([^}\n]*))?\}\}/g, function (match, type, url, label) {
-      var safe = safeMediaUrl(url, type);
-      if (!safe) return match;
-      var title = label ? String(label) : "";
-      if (type === "image") {
-        return '<img class="rich-img" src="' + safe + '" alt="' + title + '" loading="lazy" referrerpolicy="no-referrer">';
-      }
-      if (type === "audio") {
-        return '<audio class="rich-audio" controls preload="metadata" src="' + safe + '"></audio>' + (title ? '<span class="media-title">' + title + "</span>" : "");
-      }
-      return '<video class="rich-video" controls preload="metadata" playsinline src="' + safe + '"></video>' + (title ? '<span class="media-title">' + title + "</span>" : "");
+      return mediaMarkup(type, url, label, match);
     });
     html = html.replace(/\*\*([^*\n]+)\*\*/g, "<strong>$1</strong>");
     html = html.replace(/__([^_\n]+)__/g, "<strong>$1</strong>");
@@ -4089,12 +4096,12 @@
         "请先自动判断资料中的题目数量。如果资料是一份试卷、题库或带题号的练习，必须覆盖资料中的全部题目，不要只生成一部分、不要合并或省略。";
     }
     var system =
-      "你是 QBF 2.0 题库生成器。严格按下面规则工作，只输出一个 JSON 对象；" +
+      "你是 QBF 2.1 题库生成器。严格按下面规则工作，只输出一个 JSON 对象；" +
       "第一个字符必须是 {，最后一个字符必须是 }。不要输出解释、Markdown 代码块或任何 JSON 之外的文字。\n\n" +
       kit;
     var user =
       countInstruction +
-      "输出一份完整、可导入的 QBF 2.0 JSON。题目要覆盖资料中的不同知识点；无法确定答案的内容不要编造。" +
+      "输出一份完整、可导入的 QBF 2.1 JSON。题目要覆盖资料中的不同知识点；无法确定答案的内容不要编造。" +
       "\n\n资料开始：\n" +
       source +
       "\n资料结束。\n只输出 JSON。";
@@ -4488,7 +4495,7 @@
     try {
       var data = window.QBF.fromBank(bank);
       download(safeName(bank.meta.title) + ".qbf.json", JSON.stringify(data, null, 2));
-      toast("已导出 QBF 2.0 标准题库，可导入任意兼容播放器", "ok");
+      toast("已导出 QBF 2.1 标准题库，可导入任意兼容播放器", "ok");
     } catch (error) {
       console.error(error);
       toast("导出失败：" + error.message, "bad");
@@ -5620,7 +5627,7 @@
         "<li><b>API / URL</b>：填一个返回题库的地址，QRH 拉取后导入；接口需要允许 CORS。</li>" +
         "</ol>" +
         "<h3>格式</h3>" +
-        "<p>推荐 QBF 2.0；也兼容旧版 JSON 和 CSV。点「格式说明」可以看完整字段。</p>" +
+        "<p>推荐 QBF 2.1；也兼容旧版 JSON 和 CSV。点「格式说明」可以看完整字段。</p>" +
         "<h3>预览与覆盖</h3>" +
         "<ul>" +
         "<li>有无效题时先显示预览，可以「只导入有效题」。</li>" +
@@ -5823,7 +5830,7 @@
       "<div class='tutorial-callout'>Due today follows the review schedule and includes overdue items. It is different from the wrong book.</div>",
     import:
       "<h3>Three ways to import</h3><ol><li><b>Files</b>: drop .qbf.json / .json / .csv; multiple files are allowed.</li><li><b>Paste</b>: paste model JSON or CSV copied from Excel.</li><li><b>API / URL</b>: enter an endpoint that returns a bank; it must allow CORS.</li></ol>" +
-      "<h3>Format</h3><p>QBF 2.0 is recommended. Legacy JSON and CSV are also supported. See Format for fields.</p>" +
+      "<h3>Format</h3><p>QBF 2.1 is recommended. Legacy JSON and CSV are also supported. See Format for fields.</p>" +
       "<h3>Preview</h3><ul><li>Invalid questions trigger a preview; you can import only valid questions.</li><li>A same-name bank shows a diff instead of overwriting silently.</li><li>After import the new bank becomes active.</li></ul>" +
       "<div class='tutorial-callout'>No bank yet? Use Generate with API and let a model build QBF from your material.</div>",
     ai:

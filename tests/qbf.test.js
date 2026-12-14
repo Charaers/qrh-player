@@ -194,19 +194,19 @@ test("QBF 插图拒绝危险协议", () => {
   data.questions[0].images = [{ url: "javascript:alert(1)" }];
   assert.ok(codes(QBF.validate(data)).includes("QBF032"));
 });
-test("QBF 2.0 内联音视频媒体", () => {
+test("QBF 2.1 统一 media 指令", () => {
   const data = clone();
-  data.version = "2.0";
+  data.version = "2.1";
   data.questions[0].stem =
-    "先听 {{audio:https://example.com/listen.mp3|听力}}，再看 {{video:https://example.com/watch.mp4|视频}}，最后选择。";
+    "先听 {{media:audio|https://example.com/listen.mp3|听力}}，再看 {{media:video|https://example.com/watch.mp4|视频}}，最后选择。";
   data.questions[0].explanation = "![图](https://example.com/a.png)";
   const checked = QBF.validate(data);
   assert.ok(checked.ok, JSON.stringify(checked.errors));
 });
-test("QBF 2.0 拒绝危险媒体协议", () => {
+test("QBF 2.1 拒绝危险媒体协议", () => {
   const data = clone();
-  data.version = "2.0";
-  data.questions[0].stem = "{{audio:javascript:alert(1)|坏}}";
+  data.version = "2.1";
+  data.questions[0].stem = "{{media:audio|javascript:alert(1)|坏}}";
   assert.ok(codes(QBF.validate(data)).includes("QBF033"));
 });
 test("简答题缺参考答案", () => {
@@ -312,7 +312,7 @@ test("内部题库转换为合法 QBF 并保持答案", () => {
   const qbf = QBF.fromBank(internal);
   const check = QBF.validate(qbf);
   assert.strictEqual(check.ok, true, JSON.stringify(check.errors));
-  assert.strictEqual(qbf.version, "2.0");
+  assert.strictEqual(qbf.version, "2.1");
   assert.deepStrictEqual(qbf.meta.groups, [{ title: "基础", chapters: ["单元测试"] }]);
   assert.strictEqual(qbf.questions.length, 5);
   assert.strictEqual(qbf.questions[0].important, true);
