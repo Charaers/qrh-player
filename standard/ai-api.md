@@ -126,3 +126,8 @@ OpenAI 兼容接口
 | 请求超时（180 秒） | 模型响应太慢或网络中断 |
 
 生成结果仍然会走 QBF 校验，不会因为来自模型就跳过校验。
+
+
+## DeepSeek 音频转写
+
+选择 DeepSeek 预设时，音频文件会在浏览器本地解码并转成 16 kHz 单声道 16-bit WAV，按每段 115 秒调用 `POST https://api.deepseek.com/v1/tools/asr` 转写，再把转写文本作为资料。这样可满足 DeepSeek ASR 的 120 秒、8 MiB、16-bit PCM WAV / Ogg Opus 限制；长音频会自动分段。API Key 需要具备 ASR 调用权限；其他服务商不会自动转写音频。

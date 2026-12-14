@@ -4552,7 +4552,7 @@ body.is-dragging .drop-overlay {
           <button class="btn btn-sm" type="button" data-act="ai-pick-folder">添加文件夹</button>
           <input id="aiFileInput" type="file" multiple hidden />
           <input id="aiFolderInput" type="file" webkitdirectory directory multiple hidden />
-          <span class="hint">任意文件 / 文件夹；文本自动提取，PDF/Word/PPT/Excel/EPUB/ZIP 尽力解析，图片作为视觉输入；音视频和未知二进制仅记录元数据</span>
+          <span class="hint">任意文件 / 文件夹；文本自动提取，PDF/Word/PPT/Excel/EPUB/ZIP 尽力解析，图片作为视觉输入；选择 DeepSeek 时音频自动调用 ASR 转写；其他服务商的音视频/未知二进制仅记录元数据</span>
         </div>
         <div id="aiFileList" class="ai-file-list"></div>
 
@@ -8572,6 +8572,7 @@ window.DEMO_BANKS = [
   var AI_MAX_SOURCE_CHARS = 200000;
   var AI_MAX_IMAGES = 8;
   var AI_MAX_IMAGE_BYTES = 8 * 1024 * 1024;
+  var AI_MAX_AUDIO_BYTES = 50 * 1024 * 1024;
   var AI_BATCH_SIZE = 20;
   var ADVANCED_AI_CONSENT_VERSION = "3.1.0-beta";
   var APP_CHANNEL = window.__QRH_CHANNEL__ === "stable" ? "stable" : "beta";
@@ -8601,7 +8602,7 @@ window.DEMO_BANKS = [
         headers: headers
       });
     },
-    request: function (url, method, headers, body) {
+    request: function (url, method, headers, body, bodyBase64) {
       return new Promise(function (resolve, reject) {
         if (!window.QRHAndroid || typeof window.QRHAndroid.httpRequest !== "function") {
           reject(new Error("原生网络桥不可用"));
@@ -8610,7 +8611,17 @@ window.DEMO_BANKS = [
         var id = "r" + Date.now() + "_" + (++nativeRequestSeq);
         nativePending[id] = { resolve: resolve, reject: reject };
         try {
-          window.QRHAndroid.httpRequest(id, url, method, JSON.stringify(headers || {}), body === undefined ? null : body);
+          if (bodyBase64 && typeof window.QRHAndroid.httpRequestBase64 === "function") {
+            window.QRHAndroid.httpRequestBase64(
+              id,
+              url,
+              method,
+              JSON.stringify(headers || {}),
+              body === undefined || body === null ? "" : body
+            );
+          } else {
+            window.QRHAndroid.httpRequest(id, url, method, JSON.stringify(headers || {}), body === undefined ? null : body);
+          }
         } catch (error) {
           delete nativePending[id];
           reject(error);
@@ -8626,11 +8637,17 @@ window.DEMO_BANKS = [
     Object.keys(opts.headers || {}).forEach(function (key) {
       headers[key] = opts.headers[key];
     });
+    var binaryBody = Boolean(opts.bodyBase64);
     return window.QRHAndroidHttp.request(
       url,
       opts.method || "GET",
       headers,
-      opts.body === undefined || opts.body === null ? null : String(opts.body)
+      binaryBody
+        ? opts.bodyBase64
+        : opts.body === undefined || opts.body === null
+          ? null
+          : String(opts.body),
+      binaryBody
     ).then(function (result) {
       return {
         ok: result.status >= 200 && result.status < 300,
@@ -8690,7 +8707,14 @@ window.DEMO_BANKS = [
 
   function httpFetch(url, options) {
     var native = nativeFetch(url, options);
-    return native || fetch(url, options);
+    if (native) return native;
+    var browserOptions = Object.assign({}, options || {});
+    if (browserOptions.bodyBase64) {
+      browserOptions.body = browserOptions.bodyBytes;
+      delete browserOptions.bodyBase64;
+      delete browserOptions.bodyBytes;
+    }
+    return fetch(url, browserOptions);
   }
 
   /** DeepSeek 支持 ?q= 预填；这里放一段足够模型理解任务的短指令 */
@@ -12669,9 +12693,13 @@ window.DEMO_BANKS = [
         var meta =
           file.kind === "image"
             ? "图片 · 视觉输入"
-            : file.kind === "binary"
-              ? "仅记录元数据"
-              : String(file.text || "").length + " 字";
+            : file.kind === "audio"
+              ? file.text
+                ? "音频 · 已转写 " + String(file.text).length + " 字"
+                : "音频 · 支持时自动转写"
+              : file.kind === "binary"
+                ? "仅记录元数据"
+                : String(file.text || "").length + " 字";
         return (
           '<div class="ai-file-item" title="' +
           esc(file.warning || label) +
@@ -12854,7 +12882,9 @@ window.DEMO_BANKS = [
       });
     }
     if (/^audio\//i.test(file.type || "") || /\.(mp3|wav|ogg|m4a|aac|flac|opus)$/i.test(name)) {
-      return Promise.resolve({ kind: "binary", text: "", warning: "音频文件：当前 OpenAI 兼容文本接口不会直接读取音频内容" });
+      return fileToDataUrl(file).then(function (dataUrl) {
+        return { kind: "audio", text: "", dataUrl: dataUrl };
+      });
     }
     if (/^video\//i.test(file.type || "") || /\.(mp4|webm|mov|mkv|avi)$/i.test(name)) {
       return Promise.resolve({ kind: "binary", text: "", warning: "视频文件：当前 OpenAI 兼容文本接口不会直接读取视频内容" });
@@ -12948,7 +12978,8 @@ window.DEMO_BANKS = [
           var isPdf = /\.pdf$/i.test(name);
           var isDocx = /\.docx$/i.test(name);
           var isImage = /^image\//i.test(file.type || "") || /\.(png|jpe?g|gif|webp|bmp|svg|avif|heic)$/i.test(name);
-          var limit = isPdf || isDocx ? AI_MAX_DOC_BYTES : isImage ? AI_MAX_IMAGE_BYTES : AI_MAX_FILE_BYTES;
+          var isAudio = /^audio\//i.test(file.type || "") || /\.(mp3|wav|ogg|m4a|aac|flac|opus)$/i.test(name);
+          var limit = isPdf || isDocx ? AI_MAX_DOC_BYTES : isImage ? AI_MAX_IMAGE_BYTES : isAudio ? AI_MAX_AUDIO_BYTES : AI_MAX_FILE_BYTES;
           if (file.size > limit) {
             toast(
               "「" +
@@ -12982,6 +13013,20 @@ window.DEMO_BANKS = [
                 });
                 renderAiFiles();
                 setAiStatus("已添加图片「" + path + "」，将作为视觉输入", "ok");
+                return;
+              }
+              if (result.kind === "audio") {
+                ui.aiFiles.push({
+                  name: name,
+                  path: path,
+                  kind: "audio",
+                  text: "",
+                  dataUrl: result.dataUrl,
+                  mime: file.type || "",
+                  size: file.size
+                });
+                renderAiFiles();
+                setAiStatus("已添加音频「" + path + "」，选择 DeepSeek 生成时会自动转写", "ok");
                 return;
               }
               if (result.kind === "binary") {
@@ -13155,6 +13200,10 @@ window.DEMO_BANKS = [
         if (file.kind === "image") {
           return "--- 图片：" + label + "（作为视觉输入附在消息中） ---";
         }
+        if (file.kind === "audio") {
+          if (file.text) return "--- 音频转写：" + label + " ---\n" + file.text;
+          return "--- 音频：" + label + "（选择 DeepSeek 时自动转写） ---";
+        }
         if (file.kind === "binary") {
           return "--- 文件：" + label + "（" + (file.warning || "二进制文件") + "；内容未发送） ---";
         }
@@ -13321,6 +13370,256 @@ window.DEMO_BANKS = [
     openDialog("#dlgAi");
   }
 
+  function isDeepSeekConfig(config) {
+    return Boolean(
+      config &&
+        (config.preset === "deepseek" || /(^|\/\/)api\.deepseek\.com(\/|$)/i.test(String(config.baseUrl || "")))
+    );
+  }
+
+  function deepSeekAsrEndpoint(baseUrl) {
+    var base = String(baseUrl || "").trim().replace(/\/+$/, "");
+    if (/\/tools\/asr$/i.test(base)) return base;
+    if (/\/chat\/completions$/i.test(base)) base = base.replace(/\/chat\/completions$/i, "");
+    if (/\/v1$/i.test(base)) return base + "/tools/asr";
+    if (/^https?:\/\/api\.deepseek\.com$/i.test(base)) return base + "/v1/tools/asr";
+    return base + "/tools/asr";
+  }
+
+  function dataUrlToBytes(dataUrl) {
+    var text = String(dataUrl || "");
+    var comma = text.indexOf(",");
+    if (comma < 0) throw new Error("音频数据格式不正确");
+    var binary = atob(text.slice(comma + 1));
+    var bytes = new Uint8Array(binary.length);
+    for (var i = 0; i < binary.length; i += 1) bytes[i] = binary.charCodeAt(i);
+    return bytes;
+  }
+
+  function bytesToBase64(bytes) {
+    var value = "";
+    var step = 0x8000;
+    for (var i = 0; i < bytes.length; i += step) {
+      value += String.fromCharCode.apply(null, bytes.subarray(i, i + step));
+    }
+    return btoa(value);
+  }
+
+  function concatBytes(groups) {
+    var total = 0;
+    groups.forEach(function (group) { total += group.length; });
+    var out = new Uint8Array(total);
+    var offset = 0;
+    groups.forEach(function (group) {
+      out.set(group, offset);
+      offset += group.length;
+    });
+    return out;
+  }
+
+  function encodeWavBytes(samples, sampleRate) {
+    var buffer = new ArrayBuffer(44 + samples.length * 2);
+    var view = new DataView(buffer);
+    function text(offset, value) {
+      for (var i = 0; i < value.length; i += 1) view.setUint8(offset + i, value.charCodeAt(i));
+    }
+    text(0, "RIFF");
+    view.setUint32(4, 36 + samples.length * 2, true);
+    text(8, "WAVE");
+    text(12, "fmt ");
+    view.setUint32(16, 16, true);
+    view.setUint16(20, 1, true);
+    view.setUint16(22, 1, true);
+    view.setUint32(24, sampleRate, true);
+    view.setUint32(28, sampleRate * 2, true);
+    view.setUint16(32, 2, true);
+    view.setUint16(34, 16, true);
+    text(36, "data");
+    view.setUint32(40, samples.length * 2, true);
+    for (var i = 0; i < samples.length; i += 1) {
+      var sample = Math.max(-1, Math.min(1, samples[i]));
+      view.setInt16(44 + i * 2, sample < 0 ? sample * 0x8000 : sample * 0x7fff, true);
+    }
+    return new Uint8Array(buffer);
+  }
+
+  function decodeAudioDataUrl(dataUrl) {
+    return new Promise(function (resolve, reject) {
+      var Context = window.AudioContext || window.webkitAudioContext;
+      if (!Context) {
+        reject(new Error("当前环境不支持音频解码"));
+        return;
+      }
+      var bytes;
+      try {
+        bytes = dataUrlToBytes(dataUrl);
+      } catch (error) {
+        reject(error);
+        return;
+      }
+      var context;
+      try {
+        context = new Context();
+      } catch (error) {
+        reject(error);
+        return;
+      }
+      var copy = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength);
+      var finish = function (buffer) {
+        try { context.close(); } catch (ignored) { /* ignore */ }
+        resolve(buffer);
+      };
+      var fail = function (error) {
+        try { context.close(); } catch (ignored) { /* ignore */ }
+        reject(error || new Error("音频解码失败"));
+      };
+      try {
+        var result = context.decodeAudioData(copy, finish, fail);
+        if (result && typeof result.then === "function") {
+          result.then(finish, fail);
+        }
+      } catch (error) {
+        fail(error);
+      }
+    });
+  }
+
+  function audioChunkToWav(audioBuffer, startSec, durationSec, targetRate) {
+    var sourceRate = audioBuffer.sampleRate;
+    var total = audioBuffer.length;
+    var start = Math.max(0, Math.floor(startSec * sourceRate));
+    var end = Math.min(total, Math.floor((startSec + durationSec) * sourceRate));
+    var frames = Math.max(1, end - start);
+    var targetLength = Math.max(1, Math.round((frames / sourceRate) * targetRate));
+    var channels = audioBuffer.numberOfChannels;
+    var output = new Float32Array(targetLength);
+    function sampleAt(index) {
+      if (index < 0) index = 0;
+      if (index >= total) index = total - 1;
+      var sum = 0;
+      for (var c = 0; c < channels; c += 1) sum += audioBuffer.getChannelData(c)[index] || 0;
+      return sum / Math.max(1, channels);
+    }
+    for (var i = 0; i < targetLength; i += 1) {
+      var sourcePosition = start + (i * sourceRate) / targetRate;
+      var base = Math.floor(sourcePosition);
+      var fraction = sourcePosition - base;
+      output[i] = sampleAt(base) * (1 - fraction) + sampleAt(base + 1) * fraction;
+    }
+    return encodeWavBytes(output, targetRate);
+  }
+
+  function buildDeepSeekAudioBody(wavBytes, filename) {
+    var encoder = new TextEncoder();
+    var boundary = "----QRHDeepSeekAudio" + Date.now();
+    var head = encoder.encode(
+      "--" + boundary + "\r\n" +
+      'Content-Disposition: form-data; name="file"; filename="' + filename + '"\r\n' +
+      "Content-Type: audio/wav\r\n\r\n"
+    );
+    var tail = encoder.encode("\r\n--" + boundary + "--\r\n");
+    return {
+      body: concatBytes([head, wavBytes, tail]),
+      contentType: "multipart/form-data; boundary=" + boundary
+    };
+  }
+
+  function callDeepSeekAsr(config, bytes, filename) {
+    var endpoint = deepSeekAsrEndpoint(config.baseUrl);
+    var multipart = buildDeepSeekAudioBody(bytes, filename || "audio.wav");
+    var apiKey = config.apiKey || "";
+    return httpFetch(endpoint, {
+      method: "POST",
+      headers: {
+        Authorization: "Bearer " + apiKey,
+        "Content-Type": multipart.contentType
+      },
+      bodyBase64: bytesToBase64(multipart.body),
+      bodyBytes: multipart.body
+    }).then(function (response) {
+      return response.text().then(function (text) {
+        if (!response.ok) {
+          var detail = "HTTP " + response.status;
+          try {
+            var payload = JSON.parse(text);
+            detail = (payload && payload.error && payload.error.message) || (payload && payload.message) || detail;
+          } catch (ignored) {
+            if (text) detail = String(text).slice(0, 300);
+          }
+          throw new Error("DeepSeek 音频识别失败：" + detail);
+        }
+        var data = null;
+        try {
+          data = JSON.parse(text);
+        } catch (error) {
+          throw new Error("DeepSeek 音频识别返回不是 JSON");
+        }
+        if (!data || !data.text) throw new Error("DeepSeek 音频识别没有返回文本");
+        return String(data.text).trim();
+      });
+    });
+  }
+
+  function transcribeAudioFile(file, config) {
+    var label = file.path || file.name;
+    return decodeAudioDataUrl(file.dataUrl).then(function (audioBuffer) {
+      if (!audioBuffer || !audioBuffer.length) throw new Error("音频为空");
+      var chunkSeconds = 115;
+      var chunkCount = Math.ceil(audioBuffer.duration / chunkSeconds);
+      if (chunkCount > 30) throw new Error("音频超过约 57 分钟，请拆分后再试");
+      var transcript = "";
+      var chain = Promise.resolve();
+      for (var i = 0; i < chunkCount; i += 1) {
+        (function (index) {
+          chain = chain.then(function () {
+            setAiStatus("DeepSeek 正在转写「" + label + "」第 " + (index + 1) + "/" + chunkCount + " 段…");
+            var wav = audioChunkToWav(audioBuffer, index * chunkSeconds, chunkSeconds, 16000);
+            return callDeepSeekAsr(config, wav, "audio-" + (index + 1) + ".wav").then(function (text) {
+              if (text) transcript += (transcript ? "\n" : "") + text;
+            });
+          });
+        })(i);
+      }
+      return chain.then(function () {
+        if (!transcript.trim()) throw new Error("DeepSeek 没有转写出文字");
+        return transcript.trim();
+      });
+    }, function (decodeError) {
+      var bytes;
+      try {
+        bytes = dataUrlToBytes(file.dataUrl);
+      } catch (error) {
+        throw decodeError;
+      }
+      if (
+        /\.(wav|ogg|opus)$/i.test(file.name || "") &&
+        bytes.length <= 8 * 1024 * 1024 &&
+        bytes.length < AI_MAX_AUDIO_BYTES
+      ) {
+        return callDeepSeekAsr(config, bytes, file.name || "audio.wav").then(function (text) {
+          if (!text) throw new Error("DeepSeek 没有转写出文字");
+          return text;
+        });
+      }
+      throw decodeError;
+    });
+  }
+
+  function transcribeAiAudios(files, config) {
+    var chain = Promise.resolve();
+    files.forEach(function (file, index) {
+      chain = chain.then(function () {
+        if (file.text) return;
+        setAiStatus("DeepSeek 正在转写音频 " + (index + 1) + "/" + files.length + "：" + (file.path || file.name) + "…");
+        return transcribeAudioFile(file, config).then(function (text) {
+          file.text = text;
+          renderAiFiles();
+        });
+      });
+    });
+    return chain;
+  }
+
   function generateAiBank() {
     if (ui.aiBusy) return;
     var config = saveAiConfig();
@@ -13333,7 +13632,34 @@ window.DEMO_BANKS = [
       setAiStatus("请填写模型名称", "error");
       return;
     }
-    config.apiKey = ($("#aiKey") && $("#aiKey").value.trim()) || "";
+    config.apiKey = (($("#aiKey") && $("#aiKey").value.trim()) || aiKeyFromStorage() || "");
+    var audioToTranscribe = ui.aiFiles.filter(function (file) {
+      return file.kind === "audio" && !file.text;
+    });
+    if (audioToTranscribe.length && isDeepSeekConfig(config)) {
+      if (!config.apiKey) {
+        setAiStatus("DeepSeek 音频转写需要 API Key", "error");
+        return;
+      }
+      if (ui.aiBusy) return;
+      setAiBusy(true);
+      transcribeAiAudios(audioToTranscribe, config)
+        .then(function () {
+          setAiBusy(false);
+          setAiStatus("音频转写完成，正在生成题库…", "ok");
+          generateAiBank();
+        })
+        .catch(function (error) {
+          setAiBusy(false);
+          var message = error && error.message ? error.message : "音频转写失败";
+          setAiStatus(message, "error");
+          toast(message, "bad");
+        });
+      return;
+    }
+    if (audioToTranscribe.length && !isDeepSeekConfig(config)) {
+      setAiStatus("当前服务商不支持 DeepSeek 音频转写；音频文件只发送文件名和元数据。");
+    }
     var source = currentAiSource();
     if (!source) {
       setAiStatus("请粘贴资料或添加任意文件/文件夹", "error");

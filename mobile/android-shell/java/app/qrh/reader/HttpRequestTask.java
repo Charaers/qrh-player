@@ -1,5 +1,7 @@
 package app.qrh.reader;
 
+import android.util.Base64;
+
 import org.json.JSONObject;
 
 import java.io.BufferedReader;
@@ -25,15 +27,17 @@ public class HttpRequestTask implements Runnable {
     private final String method;
     private final String headersJson;
     private final String body;
+    private final boolean base64Body;
 
     public HttpRequestTask(WebBridge bridge, String requestId, String url,
-                           String method, String headersJson, String body) {
+                           String method, String headersJson, String body, boolean base64Body) {
         this.bridge = bridge;
         this.requestId = requestId;
         this.urlString = url;
         this.method = method;
         this.headersJson = headersJson;
         this.body = body;
+        this.base64Body = base64Body;
     }
 
     @Override
@@ -65,7 +69,9 @@ public class HttpRequestTask implements Runnable {
             }
 
             if ("POST".equals(requestMethod)) {
-                byte[] bytes = (body == null ? "" : body).getBytes(StandardCharsets.UTF_8);
+                byte[] bytes = base64Body
+                        ? Base64.decode(body == null ? "" : body, Base64.DEFAULT)
+                        : (body == null ? "" : body).getBytes(StandardCharsets.UTF_8);
                 connection.setDoOutput(true);
                 OutputStream output = connection.getOutputStream();
                 try {

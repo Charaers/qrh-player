@@ -41,7 +41,13 @@ public class WebBridge {
     @JavascriptInterface
     public void httpRequest(String requestId, String url, String method, String headersJson, String body) {
         if (requestId == null || requestId.length() == 0) return;
-        new Thread(new HttpRequestTask(this, requestId, url, method, headersJson, body)).start();
+        new Thread(new HttpRequestTask(this, requestId, url, method, headersJson, body, false)).start();
+    }
+
+    @JavascriptInterface
+    public void httpRequestBase64(String requestId, String url, String method, String headersJson, String bodyBase64) {
+        if (requestId == null || requestId.length() == 0) return;
+        new Thread(new HttpRequestTask(this, requestId, url, method, headersJson, bodyBase64, true)).start();
     }
 
     void resolve(String requestId, int status, String body, String headersJson, String error) {

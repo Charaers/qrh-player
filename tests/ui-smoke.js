@@ -1335,6 +1335,15 @@ function connect(ws) {
       "文件夹文件可进入资料列表",
       (await evaluate("document.querySelector('#aiFileList').textContent")).indexOf("my-folder/deep.txt") >= 0
     );
+    await evaluate(
+      "(function(){var dt=new DataTransfer();var g='UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=';dt.items.add(new File([Uint8Array.from(atob(g),c=>c.charCodeAt(0))],'voice.wav',{type:'audio/wav'}));var input=document.querySelector('#aiFileInput');input.files=dt.files;input.dispatchEvent(new Event('change',{bubbles:true}));})()"
+    );
+    await sleep(400);
+    check(
+      "音频进入音频资料列表",
+      (await evaluate("document.querySelector('#aiFileList').textContent")).indexOf("voice.wav") >= 0 &&
+        (await evaluate("document.querySelector('#aiFileList').textContent")).indexOf("音频") >= 0
+    );
     await screenshot("ai-dialog");
     await click('[data-act="ai-generate"]');
     await waitFor(async function () {
