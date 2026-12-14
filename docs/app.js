@@ -4288,20 +4288,23 @@
     var key = $("#aiKey");
     var remember = $("#aiRemember");
     var oneShot = $("#aiOneShot");
+    var strictType = $("#aiStrictType");
     if (!baseUrl || !model) return null;
     var config = {
       preset: preset ? preset.value : "custom",
       baseUrl: baseUrl.value.trim(),
       model: model.value.trim(),
       rememberKey: Boolean(remember && remember.checked),
-      oneShot: Boolean(oneShot && oneShot.checked)
+      oneShot: Boolean(oneShot && oneShot.checked),
+      strictType: Boolean(strictType && strictType.checked)
     };
     state.settings.ai = {
       preset: config.preset,
       baseUrl: config.baseUrl,
       model: config.model,
       rememberKey: config.rememberKey,
-      oneShot: config.oneShot
+      oneShot: config.oneShot,
+      strictType: config.strictType
     };
     save();
     try {
@@ -5163,7 +5166,7 @@
     return source.length > AI_MAX_SOURCE_CHARS ? source.slice(0, AI_MAX_SOURCE_CHARS) : source;
   }
 
-  function buildAiMessages(source, batch, images, chapterPlan) {
+  function buildAiMessages(source, batch, images, chapterPlan, strictType) {
     var kit = window.QBF_KIT && window.QBF_KIT.text;
     if (!kit) throw new Error("QBF 规则包没有加载");
     var countInstruction;
@@ -5205,6 +5208,10 @@
       "你是 QBF 2.1 题库生成器。严格按下面规则工作，只输出一个 JSON 对象；" +
       "第一个字符必须是 {，最后一个字符必须是 }。不要输出解释、Markdown 代码块或任何 JSON 之外的文字。\n\n" +
       kit;
+    if (strictType) {
+      countInstruction +=
+        "\n严格保留原题型：原文单选题必须输出 single 并保留 options；多选题输出 multiple 并保留 options；判断题输出 judge；填空题输出 fill；只有原文明确是简答/论述且没有选项时才输出 short。绝对禁止把选择题、判断题、填空题改成简答题，也不要删除原有选项。";
+    }
     var batchSource = batch.oneShot ? source : sourceForBatch(source, batch);
     var user =
       countInstruction +
@@ -5331,6 +5338,8 @@
     if (remember) remember.checked = Boolean(config.rememberKey);
     var oneShot = $("#aiOneShot");
     if (oneShot) oneShot.checked = Boolean(config.oneShot || (config.preset === "deepseek" && config.oneShot !== false));
+    var strictType = $("#aiStrictType");
+    if (strictType) strictType.checked = config.strictType !== false;
     var source = $("#aiSource");
     if (source) source.value = "";
     var auto = $("#aiAutoImport");
@@ -5654,9 +5663,28 @@
     images = images.slice(0, AI_MAX_IMAGES);
     var detected = C.detectQuestionCount(source);
     var autoImport = Boolean($("#aiAutoImport") && $("#aiAutoImport").checked);
+    var strictType = Boolean($("#aiStrictType") && $("#aiStrictType").checked);
     var chapterPlan = chapterPlanForSource(source, detected);
 
     function finishAiResult(result) {
+      if (strictType) {
+        var questions = result.bank.questions || [];
+        var allShort = questions.length > 0 && questions.every(function (question) { return question.type === "short"; });
+        var sourceHasChoice =
+          /(?:^|\n)\s*[A-DＡ-Ｄ]\s*[.、．)）:：]\s*\S/m.test(source);
+        var sourceHasJudge = /判断题|判断对错|正确[／/、\s]+错误/.test(source);
+        var hasMedia = ui.aiFiles.some(function (file) {
+          return file.kind === "image" || file.kind === "video";
+        });
+        if (allShort && (sourceHasChoice || sourceHasJudge || hasMedia)) {
+          throw new Error("模型把题目统一改成了简答题。已启用「严格保留原题型」，请重试或切换支持图像/题型的模型。");
+        }
+        questions.forEach(function (question) {
+          if (question.type === "short" && Array.isArray(question.options) && question.options.length >= 2) {
+            throw new Error("题型与选项冲突：题目被标成简答题但保留了选项。已阻止导入。");
+          }
+        });
+      }
       if (chapterPlan.chapters.length === detected && result.bank.questions.length === detected) {
         result.bank.questions.forEach(function (question, index) {
           if (chapterPlan.chapters[index]) question.chapter = chapterPlan.chapters[index];
@@ -5701,15 +5729,16 @@
         total: detected,
         count: 1
       };
-      requestAiBank(oneShotConfig, buildAiMessages(source, oneShotBatch, images, chapterPlan))
+      requestAiBank(oneShotConfig, buildAiMessages(source, oneShotBatch, images, chapterPlan, strictType))
         .then(function (result) {
           finishAiResult(result);
         })
-        .catch(function () {
-          ui.aiSkipOneShot = true;
+        .catch(function (error) {
+          ui.aiSkipOneShot = false;
           setAiBusy(false);
-          setAiStatus("一次性生成未完整返回，自动切换分批重试…");
-          generateAiBank();
+          var message = error && error.message ? error.message : "一次性生成失败";
+          setAiStatus(message, "error");
+          toast(message, "bad");
         });
       return;
     }
@@ -5733,7 +5762,7 @@
         total: detected,
         count: totalBatches
       };
-      return requestAiBank(config, buildAiMessages(source, batch, images, chapterPlan)).then(function (result) {
+      return requestAiBank(config, buildAiMessages(source, batch, images, chapterPlan, strictType)).then(function (result) {
         var got = result.bank.questions.length;
         if (expected === 0 || got >= expected) {
           if (expected > 0 && got > expected) result.bank.questions = result.bank.questions.slice(0, expected);
@@ -7140,7 +7169,7 @@
         "<ul>" +
         "<li>可粘贴文本，或添加任意文件 / 文件夹。</li>" +
         "<li>文本直接读取；PDF / Word / PPT / Excel / EPUB / ZIP 尽力提取文字；图片作为视觉输入；音视频等二进制仅记录元数据。</li>" +
-        "<li>题量完全自动判断；选择 DeepSeek 时可勾选「一次性生成全部题目」，使用大输出直接生成，失败则自动切换分批补全。</li>" +
+        "<li>题量完全自动判断；选择 DeepSeek 时可勾选「一次性生成全部题目」，使用大输出直接生成，失败会直接提示，不会自动切分。</li>" +
         "<li>生成结果会做 QBF 校验；失败会自动请求修复一次。</li>" +
         "<li>默认「生成后直接导入」，有警告或同名题库时会先预览。</li>" +
         "</ul>" +
@@ -7320,7 +7349,7 @@
       "<h3>Setup</h3><ol><li>Create an API key in your model provider console.</li><li>Find an OpenAI-compatible Base URL and model name.</li><li>Open Import bank → Generate with API.</li></ol>" +
       "<div class='tutorial-actions'><button class='btn btn-sm btn-primary' type='button' data-act='help' data-topic='ai-key'>How to create an API key</button></div>" +
       "<h3>Fill in</h3><ul><li><b>Provider</b>: choose a preset, then edit Base URL or model if needed.</li><li><b>Base URL</b>: usually ends with /v1; QRH appends /chat/completions.</li><li><b>Model</b>: e.g. deepseek-flash, gpt-4o-mini, qwen-plus.</li><li><b>API key</b>: paste it; only check Remember to store it locally.</li></ul>" +
-      "<h3>Material and generation</h3><ul><li>Paste text or add any files / folders.</li><li>Text is read directly; PDF / Word / PPT / Excel / EPUB / ZIP are parsed best-effort; images are sent as vision input; audio/video and unknown binaries only contribute metadata.</li><li>Question count is detected automatically; with DeepSeek you can enable one-shot generation using a large output budget, with automatic batch fallback.</li><li>Results are validated as QBF, repaired once if needed, then imported.</li></ul>" +
+      "<h3>Material and generation</h3><ul><li>Paste text or add any files / folders.</li><li>Text is read directly; PDF / Word / PPT / Excel / EPUB / ZIP are parsed best-effort; images are sent as vision input; audio/video and unknown binaries only contribute metadata.</li><li>Question count is detected automatically; with DeepSeek you can enable one-shot generation using a large output budget; failures are reported instead of silently splitting.</li><li>Results are validated as QBF, repaired once if needed, then imported.</li></ul>" +
       "<div class='tutorial-callout'>The API key is sent only to the Base URL you enter. Browser CORS may block some providers; use a compatible endpoint or proxy in that case.</div>",
     "ai-key":
       "<h3>General steps</h3><ol><li>Sign in to the provider console.</li><li>Open API keys / API 密钥.</li><li>Create a key and copy it; many keys are shown once.</li><li>Paste it into QRH and choose the matching Base URL and model.</li></ol>" +
