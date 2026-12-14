@@ -170,6 +170,30 @@ test("多空填空缺答案", () => {
   };
   assert.ok(codes(QBF.validate(data)).includes("QBF031"));
 });
+test("QBF 1.1 插图可校验并往返", () => {
+  const data = clone();
+  data.version = "1.1";
+  data.questions[0] = {
+    id: "q001",
+    type: "single",
+    stem: "如图所示，选择正确答案",
+    options: ["A", "B"],
+    answer: "A",
+    images: [{ url: "https://example.com/a.png", alt: "拓扑图", caption: "图 1" }]
+  };
+  const checked = QBF.validate(data);
+  assert.ok(checked.ok, JSON.stringify(checked.errors));
+  const bank = QBF.toBank(data);
+  assert.strictEqual(bank.questions[0].images[0].caption, "图 1");
+  const back = QBF.fromBank(bank);
+  assert.strictEqual(back.questions[0].images[0].url, "https://example.com/a.png");
+});
+test("QBF 插图拒绝危险协议", () => {
+  const data = clone();
+  data.version = "1.1";
+  data.questions[0].images = [{ url: "javascript:alert(1)" }];
+  assert.ok(codes(QBF.validate(data)).includes("QBF032"));
+});
 test("简答题缺参考答案", () => {
   const data = clone();
   data.questions[0] = { id: "q001", type: "short", stem: "简述……" };
@@ -273,7 +297,7 @@ test("内部题库转换为合法 QBF 并保持答案", () => {
   const qbf = QBF.fromBank(internal);
   const check = QBF.validate(qbf);
   assert.strictEqual(check.ok, true, JSON.stringify(check.errors));
-  assert.strictEqual(qbf.version, "1.0");
+  assert.strictEqual(qbf.version, "1.1");
   assert.deepStrictEqual(qbf.meta.groups, [{ title: "基础", chapters: ["单元测试"] }]);
   assert.strictEqual(qbf.questions.length, 5);
   assert.strictEqual(qbf.questions[0].important, true);

@@ -270,6 +270,16 @@ function connect(ws) {
     check("章节筛选已填充", (await evaluate("document.querySelectorAll('.chapter-chip').length")) === 6);
     check("没有横向溢出", (await evaluate("document.documentElement.scrollWidth <= window.innerWidth + 1")) === true);
     await screenshot("home");
+    check(
+      "页脚显示版本",
+      (await evaluate("document.querySelector('#footerVersion').textContent")).indexOf("QRH 3.1 Beta") >= 0
+    );
+    await click('[data-act="settings-open"]');
+    check("设置页可打开", (await evaluate("document.querySelector('#dlgSettings').open")) === true);
+    check("设置页语言按钮", (await evaluate("document.querySelector('#setLangZh').classList.contains('active')")) === true);
+    check("设置页包含高级智能", (await evaluate("document.querySelector('#settingsAdvanced').hidden")) === false);
+    await screenshot("settings");
+    await click('[data-act="settings-close"]');
 
     console.log("\n教程与 API 帮助");
     await click('[data-act="help"][data-topic="home"]');
@@ -571,7 +581,7 @@ function connect(ws) {
     );
     check("AI 生成区已加入", (await evaluate("!!document.querySelector('.ai-box')")) === true);
     const kit = await evaluate(
-      "(function(){var k=window.QBF_KIT||{};return {len:(k.text||'').length, file:k.filename, qbf:(k.text||'').indexOf('QBF 1.0')>=0};})()"
+      "(function(){var k=window.QBF_KIT||{};return {len:(k.text||'').length, file:k.filename, qbf:(k.text||'').indexOf('QBF 1.1')>=0};})()"
     );
     check("规则包已加载", kit.len > 5000 && kit.qbf === true && kit.file === "题库规则一键包.md", JSON.stringify(kit));
     await click('[data-act="copy-kit"]');
@@ -617,7 +627,7 @@ function connect(ws) {
     await screenshot("summary");
     await backHome();
 
-    console.log("\nQBF 1.0 导入与导出");
+    console.log("\nQBF 1.1 导入与导出");
     await click('[data-act="import-open"]');
     const qbfBank = JSON.stringify({
       format: "qbf",
@@ -662,7 +672,7 @@ function connect(ws) {
     check("QBF 题库题量正确", (await evaluate("document.querySelector('.hero-sub').textContent")).indexOf("2 道题") >= 0);
     check(
       "管理卡片标注 QBF 标准",
-      (await evaluate("document.querySelector('.manage-meta').textContent")).indexOf("QBF 1.0") >= 0
+      /QBF 1\.[01]/.test(await evaluate("document.querySelector('.manage-meta').textContent"))
     );
     const exported = await evaluate(
       "(function(){var s=JSON.parse(localStorage.getItem('qrh.state.v1'));var b=s.banks[s.activeId];var d=window.QBF.fromBank(b);var r=window.QBF.validate(d);return {ok:r.ok, title:d.meta.title, count:d.questions.length, format:d.format};})()"
@@ -769,7 +779,7 @@ function connect(ws) {
     check("包含 QBF 规则表", (await evaluate("document.querySelectorAll('.spec-table tr').length")) >= 7);
     check(
       "格式说明提到 QBF",
-      (await evaluate("document.querySelector('#dlgHelp').textContent")).indexOf("QBF 1.0") >= 0
+      (await evaluate("document.querySelector('#dlgHelp').textContent")).indexOf("QBF 1.1") >= 0
     );
     await screenshot("format-help");
     await click('[data-act="close-help"]');
@@ -786,7 +796,7 @@ function connect(ws) {
       "DeepSeek 链接带预填指令",
       Boolean(deepseek.url) &&
         deepseek.url.indexOf("https://chat.deepseek.com/?q=") === 0 &&
-        decodeURIComponent(deepseek.url).indexOf("QBF 1.0") >= 0,
+        decodeURIComponent(deepseek.url).indexOf("QBF 1.1") >= 0,
       JSON.stringify(deepseek)
     );
     check(
@@ -819,6 +829,12 @@ function connect(ws) {
     await click('[data-act="mode"][data-mode="all"]');
     check("移动端练习页无横向溢出", (await evaluate("document.documentElement.scrollWidth <= window.innerWidth + 2")) === true);
     await screenshot("mobile-practice");
+    await evaluate("document.documentElement.classList.add('is-mobile-shell')");
+    check(
+      "手机版隐藏快捷键",
+      (await evaluate("getComputedStyle(document.querySelector('.tips')).display")) === "none"
+    );
+    await evaluate("document.documentElement.classList.remove('is-mobile-shell')");
 
     await send("Emulation.setDeviceMetricsOverride", {
       width: 320,
@@ -878,6 +894,24 @@ function connect(ws) {
       "单文件版内置规则包",
       (await evaluate("window.QBF_KIT && window.QBF_KIT.text.length > 5000")) === true
     );
+    check(
+      "单文件版页脚版本",
+      (await evaluate("document.querySelector('#footerVersion').textContent")).indexOf("QRH 3.1 Beta · 单文件版") >= 0
+    );
+    const stableFile = Standalone.build({
+      bankFile: path.join(root, "standard", "examples", "networking.qbf.json"),
+      outFile: path.join(os.tmpdir(), "qf-standalone-stable-" + Date.now() + ".html"),
+      channel: "stable"
+    });
+    await go("file:///" + stableFile.replace(/\\/g, "/"));
+    check(
+      "3.0 单文件页脚版本",
+      (await evaluate("document.querySelector('#footerVersion').textContent")).indexOf("QRH 3.0 · 单文件版") >= 0
+    );
+    await click('[data-act="settings-open"]');
+    check("3.0 隐藏高级智能", (await evaluate("document.querySelector('#settingsAdvanced').hidden")) === true);
+    await click('[data-act="settings-close"]');
+    await go("file:///" + standaloneFile.replace(/\\/g, "/"));
     const standaloneUrl = await evaluate("location.href");
     await click(".brand");
     await sleep(200);
@@ -943,30 +977,38 @@ function connect(ws) {
     );
 
     await click('.chapter-chip[data-act="toggle-chapter"][data-chapter="传输层"]');
+    await click('[data-act="settings-open"]');
     await evaluate(
-      "(function(){var c=document.querySelector('[data-filter=\"statsFollow\"]');c.checked=true;c.dispatchEvent(new Event('change',{bubbles:true}));})()"
+      "(function(){var c=document.querySelector('#setStatsFollow');c.checked=true;c.dispatchEvent(new Event('change',{bubbles:true}));})()"
     );
+    await click('[data-act="settings-close"]');
     await sleep(180);
     check(
       "统计跟随筛选生效",
       (await evaluate("document.querySelector('.hero-sub').textContent")).indexOf("5 道题") >= 0
     );
+    await click('[data-act="settings-open"]');
     await evaluate(
-      "(function(){var c=document.querySelector('[data-filter=\"statsFollow\"]');c.checked=false;c.dispatchEvent(new Event('change',{bubbles:true}));})()"
+      "(function(){var c=document.querySelector('#setStatsFollow');c.checked=false;c.dispatchEvent(new Event('change',{bubbles:true}));})()"
     );
+    await click('[data-act="settings-close"]');
     await click('[data-act="all-chapters"]');
 
+    await click('[data-act="settings-open"]');
     await evaluate(
-      "(function(){var c=document.querySelector('[data-filter=\"timerEnabled\"]');c.checked=true;c.dispatchEvent(new Event('change',{bubbles:true}));})()"
+      "(function(){var c=document.querySelector('#setTimer');c.checked=true;c.dispatchEvent(new Event('change',{bubbles:true}));})()"
     );
+    await click('[data-act="settings-close"]');
     await click('[data-act="mode"][data-mode="all"]');
     check("答题计时显示", (await evaluate("!!document.querySelector('#practiceTimer')")) === true);
     await click('[data-act="back-home"]');
     check("退出练习有确认", (await evaluate('!!document.querySelector("#dlgExit[open]")')) === true);
     await click('[data-act="exit-save"]');
+    await click('[data-act="settings-open"]');
     await evaluate(
-      "(function(){var c=document.querySelector('[data-filter=\"timerEnabled\"]');c.checked=false;c.dispatchEvent(new Event('change',{bubbles:true}));})()"
+      "(function(){var c=document.querySelector('#setTimer');c.checked=false;c.dispatchEvent(new Event('change',{bubbles:true}));})()"
     );
+    await click('[data-act="settings-close"]');
 
     await click('[data-act="mode"][data-mode="all"]');
     check("答题卡筛选工具", (await evaluate("document.querySelectorAll('.qmap-filter').length")) >= 3);
@@ -1096,7 +1138,7 @@ function connect(ws) {
     );
 
     console.log("\n笔记 / 浏览题库 / 标签组");
-    check("首页工具入口齐全", (await evaluate("document.querySelectorAll('.tool-card').length")) === 4);
+    check("首页工具入口齐全", (await evaluate("document.querySelectorAll('.tool-card').length")) === 3);
     await click('[data-act="browse-open"]');
     check("浏览题库打开", (await evaluate('document.querySelector("#dlgBrowse").open')) === true);
     check("浏览题库显示答案", (await evaluate("document.querySelector('.browse-answer').textContent")).indexOf("正确") >= 0);
@@ -1296,8 +1338,46 @@ function connect(ws) {
     );
     await backHome();
 
+    console.log("\n插图题型");
+    const pixelPng =
+      "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Y9Zl1sAAAAASUVORK5CYII=";
+    const imageBank = {
+      format: "qbf",
+      version: "1.1",
+      id: "bank.image.test",
+      meta: { title: "插图题库测试", language: "zh-CN" },
+      questions: [
+        {
+          id: "q001",
+          type: "single",
+          stem: "**看图**：![拓扑](" + pixelPng + ") 选择 A。",
+          options: ["A", "B"],
+          answer: "A",
+          images: [{ url: pixelPng, alt: "拓扑图", caption: "图 1" }]
+        }
+      ]
+    };
+    await evaluate(
+      "(function(){window.QRH.importBank(" + JSON.stringify(imageBank) + ",{force:true});return true;})()"
+    );
+    await click('[data-act="mode"][data-mode="all"]');
+    check("题目级插图渲染", (await evaluate("document.querySelectorAll('.q-gallery .q-image').length")) === 1);
+    check("文本内 Markdown 图片渲染", (await evaluate("document.querySelectorAll('.q-stem .rich-img').length")) === 1);
+    check(
+      "插图图注显示",
+      (await evaluate("document.querySelector('.q-figure figcaption').textContent")) === "图 1"
+    );
+    await screenshot("image-question");
+    await click('.option');
+    await sleep(160);
+    await backHome();
+
     console.log("\n高级智能 Beta");
-    await click('[data-act="advanced-ai-open"]');
+    await click('[data-act="settings-open"]');
+    check("设置页有高级智能", (await evaluate("document.querySelector('#settingsAdvanced').hidden")) === false);
+    check("设置页高级智能默认关闭", (await evaluate("document.querySelector('#setAdvMaster').checked")) === false);
+    await screenshot("settings-beta");
+    await click('[data-act="settings-advanced"]');
     check("高级智能默认关闭", (await evaluate("document.querySelector('#advMaster').checked")) === false);
     check("关闭时不显示小开关", (await evaluate("document.querySelector('#advOnPanel').hidden")) === true);
     await screenshot("advanced-off");
@@ -1334,7 +1414,8 @@ function connect(ws) {
     );
     await screenshot("advanced-plan");
     await backHome();
-    await click('[data-act="advanced-ai-open"]');
+    await click('[data-act="settings-open"]');
+    await click('[data-act="settings-advanced"]');
     await evaluate(
       "(function(){var m=document.querySelector('#advMaster');m.checked=false;m.dispatchEvent(new Event('change',{bubbles:true}));})()"
     );
@@ -1342,14 +1423,17 @@ function connect(ws) {
     await click('[data-act="advanced-ai-close"]');
 
     console.log("\n中英文切换");
-    await click('[data-act="lang-toggle"]');
+    await click('[data-act="settings-open"]');
+    await click('[data-act="set-lang"][data-lang="en"]');
+    await click('[data-act="settings-close"]');
     check("切换到英文", (await evaluate("document.documentElement.lang")) === "en");
     check(
       "英文首页文案",
       (await evaluate("document.body.textContent")).indexOf("Learning overview") >= 0
     );
     await screenshot("home-en");
-    await click('[data-act="advanced-ai-open"]');
+    await click('[data-act="settings-open"]');
+    await click('[data-act="settings-advanced"]');
     check(
       "英文高级智能",
       (await evaluate("document.querySelector('#dlgAdvancedAiTitle').textContent")).indexOf("Advanced Intelligence") >= 0
@@ -1383,7 +1467,9 @@ function connect(ws) {
       (await evaluate("document.querySelector('#tutorialBody').textContent")).indexOf("First steps") >= 0
     );
     await click('[data-act="tutorial-close"]');
-    await click('[data-act="lang-toggle"]');
+    await click('[data-act="settings-open"]');
+    await click('[data-act="set-lang"][data-lang="zh"]');
+    await click('[data-act="settings-close"]');
     check("切回中文", (await evaluate("document.documentElement.lang")) === "zh-CN");
     check(
       "中文首页文案",

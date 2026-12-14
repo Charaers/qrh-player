@@ -4,7 +4,7 @@
  *   - llm-kit.js          （内联到播放器，用于下载 / 复制 / DeepSeek 按钮）
  *   - dist/题库规则一键包.md（可直接分发）
  *
- * 内容 = 手写核心规则 + 机器可读 Schema + 最小示例，保证与 QBF 1.0 同步。
+ * 内容 = 手写核心规则 + 机器可读 Schema + 最小示例，保证与 QBF 1.1 同步。
  * 运行：node tools/build-llm-kit.js
  */
 const fs = require("node:fs");
@@ -12,7 +12,7 @@ const path = require("node:path");
 
 const ROOT = path.join(__dirname, "..");
 const core = fs.readFileSync(path.join(ROOT, "standard", "llm-kit.md"), "utf8").trimEnd();
-const schema = fs.readFileSync(path.join(ROOT, "standard", "qbf-1.0.schema.json"), "utf8").trimEnd();
+const schema = fs.readFileSync(path.join(ROOT, "standard", "qbf-1.1.schema.json"), "utf8").trimEnd();
 const minimal = fs.readFileSync(path.join(ROOT, "standard", "examples", "minimal.qbf.json"), "utf8").trimEnd();
 
 const appendix = [
@@ -52,7 +52,7 @@ fs.mkdirSync(path.join(ROOT, "dist"), { recursive: true });
 fs.writeFileSync(path.join(ROOT, "dist", "题库规则一键包.md"), text, "utf8");
 
 const kit = {
-  version: "1.0",
+  version: "1.1",
   filename: "题库规则一键包.md",
   text: text
 };

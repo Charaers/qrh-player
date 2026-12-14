@@ -88,11 +88,14 @@
   var AI_MAX_DOC_BYTES = 20 * 1024 * 1024;
   var AI_MAX_SOURCE_CHARS = 120000;
   var AI_BATCH_SIZE = 20;
-  var ADVANCED_AI_CONSENT_VERSION = "2.9.0-beta";
+  var ADVANCED_AI_CONSENT_VERSION = "3.1.0-beta";
+  var APP_CHANNEL = window.__QRH_CHANNEL__ === "stable" ? "stable" : "beta";
+  var IS_BETA = APP_CHANNEL !== "stable";
+  var APP_VERSION = IS_BETA ? "3.1.0-beta" : "3.0";
 
   /** DeepSeek 支持 ?q= 预填；这里放一段足够模型理解任务的短指令 */
   var DEEPSEEK_PROMPT =
-    "请先阅读我上传的《题库规则一键包.md》，严格按其中 QBF 1.0 规则工作。" +
+    "请先阅读我上传的《题库规则一键包.md》，严格按其中 QBF 1.1 规则工作。" +
     "我随后会上传老师发布的题库、教材、笔记或试卷，请把它们转换成一份可导入的 QBF JSON。" +
     "只输出一个 JSON 对象：第一个字符必须是 {，最后一个字符必须是 }。" +
     "禁止输出解释、开场白、结束语、Markdown 代码块、标题、列表、表格、注释、多个 JSON、省略号或占位符；" +
@@ -230,6 +233,12 @@
     html = html.replace(/__([^_\n]+)__/g, "<strong>$1</strong>");
     html = html.replace(/(^|[^*])\*([^*\n]+)\*(?!\*)/g, "$1<em>$2</em>");
     html = html.replace(/~~([^~\n]+)~~/g, "<del>$1</del>");
+    html = html.replace(
+      /!\[([^\]]*)\]\((https?:\/\/[^)\s]+|data:image\/(?:png|jpe?g|webp|gif);base64,[A-Za-z0-9+/=]+)\)/g,
+      function (match, alt, url) {
+        return '<img class="rich-img" src="' + url + '" alt="' + alt + '" loading="lazy" referrerpolicy="no-referrer">';
+      }
+    );
     html = html.replace(/\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g, function (match, label, url) {
       return '<a href="' + url + '" target="_blank" rel="noopener noreferrer">' + label + "</a>";
     });
@@ -485,7 +494,7 @@
     },
     state.settings.advancedAi || {}
   );
-  if (state.settings.advancedAi.consentVersion !== ADVANCED_AI_CONSENT_VERSION) {
+  if (!IS_BETA || state.settings.advancedAi.consentVersion !== ADVANCED_AI_CONSENT_VERSION) {
     state.settings.advancedAi.enabled = false;
   }
   if (!state.aiCoach || typeof state.aiCoach !== "object") {
@@ -1597,9 +1606,6 @@
       '<button class="tool-card" type="button" data-act="groups-open"><span>标签组</span><b>' +
       groupCount +
       "</b><small>自定义题目集合</small></button>" +
-      '<button class="tool-card" type="button" data-act="advanced-ai-open"><span>高级智能 <em class="beta-badge">Beta</em></span><b>' +
-      (state.settings.advancedAi.enabled ? "开" : "关") +
-      "</b><small>AI 错因诊断 / 学习计划</small></button>" +
       "</div>";
 
     app.innerHTML =
@@ -1719,10 +1725,7 @@
       '<article class="card">' +
       '<div class="block-head stats-head"><h2>学习概览' +
       helpButton("stats") +
-      "</h2>" +
-      '<label class="switch switch-inline"><input type="checkbox" data-filter="statsFollow"' +
-      (statsFollow ? " checked" : "") +
-      "><span>统计跟随筛选</span></label></div>" +
+      "</h2></div>" +
       '<div class="accuracy-row">' +
       '<div class="ring" style="--p:' +
       (pct || 0) +
@@ -1799,12 +1802,6 @@
       storageKB +
       " KB" +
       "<br>同名题库重新导入会更新题目，题目 ID 不变的练习记录继续保留。</p>" +
-      '<div class="manage-prefs">' +
-      '<label class="switch switch-inline"><input type="checkbox" data-filter="timerEnabled"' +
-      (state.settings.timerEnabled ? " checked" : "") +
-      "><span>显示答题计时</span></label>" +
-      '<span class="muted">开启后在练习页显示本轮用时</span>' +
-      "</div>" +
       '<div class="manage-actions">' +
       '<button class="btn btn-sm" type="button" data-act="banks-open">题库列表</button>' +
       '<button class="btn btn-sm" type="button" data-act="install-app">安装到桌面</button>' +
@@ -1898,6 +1895,12 @@
     var draft = draftOf(session, q);
     var pctDone = Math.round((answered / Math.max(1, total)) * 100);
     var imageUrl = q.image ? C.safeImageUrl(q.image) : "";
+    var gallery = [];
+    if (imageUrl) gallery.push({ url: imageUrl, alt: q.imageAlt || "题目配图", caption: "" });
+    (q.images || []).forEach(function (item) {
+      var url = C.safeImageUrl(item && item.url);
+      if (url) gallery.push({ url: url, alt: (item && item.alt) || q.imageAlt || "题目配图", caption: (item && item.caption) || "" });
+    });
     var autoSubmit = q.type === "single" || q.type === "judge";
     var mastery = C.masteryOf(qs);
     var masteryDetail = qs.attempts
@@ -2247,12 +2250,22 @@
       '<h2 class="q-stem">' +
       rich(q.stem) +
       "</h2>" +
-      (imageUrl
-        ? '<img class="q-image" src="' +
-          esc(imageUrl) +
-          '" alt="' +
-          esc(q.imageAlt || "题目配图") +
-          '" loading="lazy" referrerpolicy="no-referrer">'
+      (gallery.length
+        ? '<div class="q-gallery">' +
+          gallery
+            .map(function (image) {
+              return (
+                '<figure class="q-figure"><img class="q-image" src="' +
+                esc(image.url) +
+                '" alt="' +
+                esc(image.alt) +
+                '" loading="lazy" referrerpolicy="no-referrer">' +
+                (image.caption ? "<figcaption>" + esc(image.caption) + "</figcaption>" : "") +
+                "</figure>"
+              );
+            })
+            .join("") +
+          "</div>"
         : "") +
       (autoSubmit && phase === "answering"
         ? '<p class="answer-tip">点击选项即作答，无需再点提交</p>'
@@ -2380,10 +2393,58 @@
     else window.QRH_I18N.restore();
   }
 
+  function appEdition() {
+    if (window.QRHAndroid) return currentLang() === "en" ? "Android" : "Android";
+    if (window.__QRH_SINGLE_FILE__) return currentLang() === "en" ? "Single-file" : "单文件版";
+    return "PWA / Web";
+  }
+
+  function updateFooterVersion() {
+    var el = $("#footerVersion");
+    if (!el) return;
+    el.textContent = (IS_BETA ? "QRH 3.1 Beta" : "QRH 3.0") + " · " + appEdition();
+  }
+
+  function renderSettings() {
+    var stats = $("#setStatsFollow");
+    var timer = $("#setTimer");
+    if (stats) stats.checked = Boolean(state.settings.statsFollowFilter);
+    if (timer) timer.checked = Boolean(state.settings.timerEnabled);
+    var zh = $("#setLangZh");
+    var en = $("#setLangEn");
+    if (zh) zh.classList.toggle("active", currentLang() === "zh");
+    if (en) en.classList.toggle("active", currentLang() === "en");
+    var advanced = $("#settingsAdvanced");
+    if (advanced) advanced.hidden = !IS_BETA;
+    if (IS_BETA) {
+      var master = $("#setAdvMaster");
+      if (master) master.checked = Boolean(advancedAiSettings().enabled);
+      var status = $("#settingsAdvStatus");
+      if (status) {
+        status.textContent = advancedAiSettings().enabled
+          ? "已开启；详细开关、数据范围和调用上限在详细设置中"
+          : "默认关闭；需要单独授权";
+      }
+    }
+    var version = $("#settingsVersion");
+    if (version) version.textContent = (IS_BETA ? "QRH 3.1 Beta" : "QRH 3.0") + " · " + appEdition();
+    updateFooterVersion();
+  }
+
+  function openSettings() {
+    renderSettings();
+    openDialog("#dlgSettings");
+  }
+
   function syncLangButton() {
+    var zh = $("#setLangZh");
+    var en = $("#setLangEn");
+    if (zh) zh.classList.toggle("active", currentLang() === "zh");
+    if (en) en.classList.toggle("active", currentLang() === "en");
     var button = $("#langBtn");
     if (button) button.textContent = currentLang() === "en" ? "中文" : "EN";
     document.documentElement.lang = currentLang() === "en" ? "en" : "zh-CN";
+    updateFooterVersion();
   }
 
   function setLanguage(lang) {
@@ -2391,6 +2452,7 @@
     save();
     syncLangButton();
     render();
+    renderSettings();
     applyI18n(document.body);
     if ($("#dlgTutorial") && $("#dlgTutorial").open) {
       openTutorial(ui.tutorialTopic || "home");
@@ -3379,6 +3441,8 @@
     var master = $("#advMaster");
     if (!master) return;
     master.checked = Boolean(adv.enabled);
+    var settingsMaster = $("#setAdvMaster");
+    if (settingsMaster) settingsMaster.checked = Boolean(adv.enabled);
     $("#advOnPanel").hidden = !adv.enabled;
     $("#advOffNote").hidden = Boolean(adv.enabled);
     $("#advDiagnose").checked = Boolean(adv.diagnose);
@@ -3430,6 +3494,7 @@
   }
 
   function openAdvancedAi() {
+    if (!IS_BETA) return;
     renderAdvancedAi();
     openDialog("#dlgAdvancedAi");
   }
@@ -3479,6 +3544,7 @@
     save();
     closeDialog("#dlgAiConsent");
     renderAdvancedAi();
+    renderSettings();
     if ($("#dlgAdvancedAi") && !$("#dlgAdvancedAi").open) openDialog("#dlgAdvancedAi");
     toast("高级智能已开启；关闭开关前不会发送数据", "ok");
   }
@@ -3488,6 +3554,7 @@
     adv.enabled = false;
     save();
     renderAdvancedAi();
+    renderSettings();
     toast("高级智能已关闭，不会发起新的分析", "ok");
   }
 
@@ -3597,6 +3664,7 @@
   }
 
   function maybeAutoCoach(session) {
+    if (!IS_BETA) return;
     var adv = advancedAiSettings();
     if (!adv.enabled || !adv.autoAfterSession || !advancedAiConsented()) return;
     if (!session || session.autoCoachRequested) return;
@@ -3995,12 +4063,12 @@
         "请先自动判断资料中的题目数量。如果资料是一份试卷、题库或带题号的练习，必须覆盖资料中的全部题目，不要只生成一部分、不要合并或省略。";
     }
     var system =
-      "你是 QBF 1.0 题库生成器。严格按下面规则工作，只输出一个 JSON 对象；" +
+      "你是 QBF 1.1 题库生成器。严格按下面规则工作，只输出一个 JSON 对象；" +
       "第一个字符必须是 {，最后一个字符必须是 }。不要输出解释、Markdown 代码块或任何 JSON 之外的文字。\n\n" +
       kit;
     var user =
       countInstruction +
-      "输出一份完整、可导入的 QBF 1.0 JSON。题目要覆盖资料中的不同知识点；无法确定答案的内容不要编造。" +
+      "输出一份完整、可导入的 QBF 1.1 JSON。题目要覆盖资料中的不同知识点；无法确定答案的内容不要编造。" +
       "\n\n资料开始：\n" +
       source +
       "\n资料结束。\n只输出 JSON。";
@@ -4394,7 +4462,7 @@
     try {
       var data = window.QBF.fromBank(bank);
       download(safeName(bank.meta.title) + ".qbf.json", JSON.stringify(data, null, 2));
-      toast("已导出 QBF 1.0 标准题库，可导入任意兼容播放器", "ok");
+      toast("已导出 QBF 1.1 标准题库，可导入任意兼容播放器", "ok");
     } catch (error) {
       console.error(error);
       toast("导出失败：" + error.message, "bad");
@@ -4819,6 +4887,15 @@
     $("#editTitleText").textContent = q ? "编辑题目" : "新增题目";
     $("#editType").value = q ? q.type : "single";
     $("#editStem").value = q ? q.stem : "";
+    $("#editImage").value = q ? q.image || "" : "";
+    $("#editImageAlt").value = q ? q.imageAlt || "" : "";
+    $("#editImages").value = q && Array.isArray(q.images)
+      ? q.images
+          .map(function (item) {
+            return [item.url || "", item.alt || "", item.caption || ""].join(" | ").replace(/\s+\|\s*$/, "");
+          })
+          .join("\n")
+      : "";
     $("#editOptions").value = q && q.options && q.type !== "judge" ? q.options.join("\n") : "";
     var answer = "";
     var blanksValue = "";
@@ -4977,6 +5054,22 @@
     q.stem = stem;
     q.options = options;
     q.answer = answer;
+    q.image = C.safeImageUrl($("#editImage").value.trim());
+    q.imageAlt = $("#editImageAlt").value.trim().slice(0, 200);
+    q.images = $("#editImages")
+      .value.split("\n")
+      .map(function (line) {
+        var parts = line.split("|");
+        var url = C.safeImageUrl((parts[0] || "").trim());
+        if (!url) return null;
+        return {
+          url: url,
+          alt: (parts[1] || "").trim().slice(0, 200),
+          caption: (parts[2] || "").trim().slice(0, 300)
+        };
+      })
+      .filter(Boolean)
+      .slice(0, 9);
     q.blanks = type === "fill" ? blanks : null;
     q.multiBlank = type === "fill" && blanks && blanks.length > 1;
     q.explanation = $("#editExplanation").value.trim();
@@ -5501,7 +5594,7 @@
         "<li><b>API / URL</b>：填一个返回题库的地址，QRH 拉取后导入；接口需要允许 CORS。</li>" +
         "</ol>" +
         "<h3>格式</h3>" +
-        "<p>推荐 QBF 1.0；也兼容旧版 JSON 和 CSV。点「格式说明」可以看完整字段。</p>" +
+        "<p>推荐 QBF 1.1；也兼容旧版 JSON 和 CSV。点「格式说明」可以看完整字段。</p>" +
         "<h3>预览与覆盖</h3>" +
         "<ul>" +
         "<li>有无效题时先显示预览，可以「只导入有效题」。</li>" +
@@ -5643,6 +5736,18 @@
         "</ol>" +
         "<div class=\'tutorial-callout\'>清理浏览器数据、卸载 App 会丢记录；API Key 不在备份文件里，换设备后需要重新填写。</div>"
     },
+    "settings": {
+      title: "设置教程",
+      body:
+        "<h3>通用</h3>" +
+        "<p>右上角 ⚙ 打开设置。可以切换中英文、让学习概览跟随筛选、开启练习计时。</p>" +
+        "<h3>数据</h3>" +
+        "<p>备份全部数据会导出题库、练习记录、笔记和设置；恢复备份会合并同名题库。</p>" +
+        "<h3>高级智能</h3>" +
+        "<p>3.1 Beta 中可在设置里开启高级智能；3.0 稳定版不提供。开启前必须阅读授权页。</p>" +
+        "<h3>关于</h3>" +
+        "<p>设置底部显示当前版本和题库标准；页脚也会显示版本与运行形态。</p>"
+    },
     "advanced-ai": {
       title: "高级智能教程",
       body:
@@ -5692,7 +5797,7 @@
       "<div class='tutorial-callout'>Due today follows the review schedule and includes overdue items. It is different from the wrong book.</div>",
     import:
       "<h3>Three ways to import</h3><ol><li><b>Files</b>: drop .qbf.json / .json / .csv; multiple files are allowed.</li><li><b>Paste</b>: paste model JSON or CSV copied from Excel.</li><li><b>API / URL</b>: enter an endpoint that returns a bank; it must allow CORS.</li></ol>" +
-      "<h3>Format</h3><p>QBF 1.0 is recommended. Legacy JSON and CSV are also supported. See Format for fields.</p>" +
+      "<h3>Format</h3><p>QBF 1.1 is recommended. Legacy JSON and CSV are also supported. See Format for fields.</p>" +
       "<h3>Preview</h3><ul><li>Invalid questions trigger a preview; you can import only valid questions.</li><li>A same-name bank shows a diff instead of overwriting silently.</li><li>After import the new bank becomes active.</li></ul>" +
       "<div class='tutorial-callout'>No bank yet? Use Generate with API and let a model build QBF from your material.</div>",
     ai:
@@ -5729,6 +5834,11 @@
       "<h3>Where data lives</h3><p>Banks, progress, notes and tag groups live in this browser's localStorage and are never uploaded to a QRH server.</p>" +
       "<h3>Backup</h3><ol><li>Home → Bank management → Back up all data.</li><li>A QRH-backup-DATE.json file is downloaded; back up before changing devices or clearing browser data.</li><li>Restore with Restore backup; same-name banks and progress are merged.</li></ol>" +
       "<div class='tutorial-callout'>Clearing browser data or uninstalling the app removes progress. API keys are not included in the backup; enter them again on a new device.</div>",
+    "settings":
+      "<h3>General</h3><p>Open Settings with the ⚙ button. Switch Chinese/English, make Learning overview follow filters, and show the practice timer.</p>" +
+      "<h3>Data</h3><p>Back up all data exports banks, progress, notes and settings; restore merges same-name banks.</p>" +
+      "<h3>Advanced Intelligence</h3><p>Available in 3.1 Beta and off by default; consent is required. Not included in 3.0 stable.</p>" +
+      "<h3>About</h3><p>The settings footer and page footer show the current version and edition.</p>",
     "advanced-ai":
       "<h3>What it is</h3><p>Advanced Intelligence (Beta) uses your API to analyze recent practice and produce a diagnosis and study plan. It never changes grading, mastery, the wrong book or bank content, and it never starts practice automatically.</p>" +
       "<h3>Enable</h3><ol><li>Configure Base URL, model and API key in API settings.</li><li>Open Advanced Intelligence, read the consent page, check the box and enable it.</li><li>Choose features, data scope and per-run / daily limits.</li><li>Click Analyze and generate plan; review the suggestions.</li><li>Click Start AI plan yourself to begin.</li></ol>" +
@@ -5885,7 +5995,28 @@
       saveAiConfig();
       closeDialog("#dlgAi");
     },
+    "settings-open": function () {
+      openSettings();
+    },
+    "settings-close": function () {
+      closeDialog("#dlgSettings");
+    },
+    "set-lang": function (el) {
+      setLanguage(el.dataset.lang);
+    },
+    "settings-advanced": function () {
+      if (!IS_BETA) {
+        toast("高级智能仅提供于 3.1 Beta");
+        return;
+      }
+      closeDialog("#dlgSettings");
+      openAdvancedAi();
+    },
     "advanced-ai-open": function () {
+      if (!IS_BETA) {
+        toast("高级智能仅提供于 3.1 Beta");
+        return;
+      }
       openAdvancedAi();
     },
     "advanced-ai-close": function () {
@@ -6526,6 +6657,46 @@
       });
     }
 
+    var setStats = $("#setStatsFollow");
+    if (setStats) {
+      setStats.addEventListener("change", function () {
+        state.settings.statsFollowFilter = setStats.checked;
+        save();
+        render();
+      });
+    }
+    var setTimer = $("#setTimer");
+    if (setTimer) {
+      setTimer.addEventListener("change", function () {
+        state.settings.timerEnabled = setTimer.checked;
+        save();
+        render();
+      });
+    }
+    var setAdvMaster = $("#setAdvMaster");
+    if (setAdvMaster) {
+      setAdvMaster.addEventListener("change", function () {
+        if (!IS_BETA) {
+          setAdvMaster.checked = false;
+          return;
+        }
+        if (setAdvMaster.checked) {
+          if (!advancedAiConsented()) {
+            setAdvMaster.checked = false;
+            openAiConsent();
+            return;
+          }
+          advancedAiSettings().enabled = true;
+          save();
+          renderSettings();
+          renderAdvancedAi();
+        } else {
+          disableAdvancedAi();
+          renderSettings();
+        }
+      });
+    }
+
     var advMaster = $("#advMaster");
     if (advMaster) {
       advMaster.addEventListener("change", function () {
@@ -6707,7 +6878,9 @@
     var params = new URLSearchParams(location.search);
 
     document.documentElement.lang = currentLang() === "en" ? "en" : "zh-CN";
+    if (window.QRHAndroid) document.documentElement.classList.add("is-mobile-shell");
     syncLangButton();
+    updateFooterVersion();
     var embedded = importEmbeddedBank();
     if (!embedded && params.get("demo") === "1") {
       importDemo({ silent: true });
@@ -6720,7 +6893,7 @@
     }
 
     window.QRH = Object.assign(window.QRH || {}, {
-      version: "2.9.0-beta",
+      version: APP_VERSION,
       importBank: importBankApi,
       importFromUrl: importFromUrl,
       extractText: extractAiFileText,

@@ -33,6 +33,7 @@ function inlineCss(code) {
  */
 function build(options) {
   const opts = options || {};
+  const channel = opts.channel === "stable" ? "stable" : "beta";
   let bank = opts.bank || null;
   if (!bank && opts.bankFile) {
     bank = JSON.parse(fs.readFileSync(opts.bankFile, "utf8"));
@@ -55,11 +56,12 @@ function build(options) {
   html = html.replace(/<script src="vendor\/katex\/katex\.min\.js"><\/script>/, () => inlineJs(read("vendor/katex/katex.min.js")));
   html = html.replace(/<script src="vendor\/pdfjs\/pdf\.min\.js"><\/script>/, () => inlineJs(read("vendor/pdfjs/pdf.min.js")));
   html = html.replace(/<script src="vendor\/fflate\/fflate\.min\.js"><\/script>/, () => inlineJs(read("vendor/fflate/fflate.min.js")));
+  html = html.replace(/<script src="vendor\/i18n\.js"><\/script>/, () => inlineJs(read("vendor/i18n.js")));
   html = html.replace(/<script src="samples\.js"><\/script>/, () => inlineJs(read("samples.js")));
   html = html.replace(
     /<script src="app\.js"><\/script>/,
     () =>
-      "<script>window.__QRH_SINGLE_FILE__ = true;</script>\n" +
+      "<script>window.__QRH_SINGLE_FILE__ = true; window.__QRH_CHANNEL__ = \"" + channel + "\";</script>\n" +
       (bank ? "<script>window.__QBF_BANK__ = " + JSON.stringify(bank).replace(/<\/script/gi, "<\\/script") + ";</script>\n" : "") +
       inlineJs(read("app.js"))
   );
@@ -82,7 +84,7 @@ function build(options) {
       '<script id="pdfWorkerSource" type="text/plain">' +
       pdfWorker +
       "</script>\n" +
-      '<div class="footer" style="border:0;padding-top:0">单文件离线版 · 题库格式 QBF 1.0 · 数据保存在本机</div>\n</body>'
+      '<div class="footer" style="border:0;padding-top:0">单文件离线版 · 题库格式 QBF 1.1 · 数据保存在本机</div>\n</body>'
   );
 
   const base = bank && bank.meta && bank.meta.title ? String(bank.meta.title).replace(/[\\/:*?"<>|]/g, "-") : "QRH";
@@ -102,9 +104,11 @@ if (require.main === module) {
   }
   const outIndex = args.indexOf("-o");
   const outFile = outIndex >= 0 ? args[outIndex + 1] : undefined;
-  const bankFile = args.find((arg, index) => !arg.startsWith("-") && index !== outIndex + 1);
+  const channelIndex = args.indexOf("--channel");
+  const channel = channelIndex >= 0 ? args[channelIndex + 1] : "beta";
+  const bankFile = args.find((arg, index) => !arg.startsWith("-") && index !== outIndex + 1 && (channelIndex < 0 || index !== channelIndex + 1));
   try {
-    const file = build({ bankFile, outFile });
+    const file = build({ bankFile, outFile, channel });
     const size = (fs.statSync(file).size / 1024).toFixed(0);
     console.log("已生成：" + file + "（" + size + " KB）");
   } catch (error) {

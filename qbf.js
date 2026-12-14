@@ -1,7 +1,7 @@
 /*!
- * QBF 1.0 · Question Bank Format 参考实现
+ * QBF 1.1 · Question Bank Format 参考实现
  * 校验 / 转换 / 导出，零依赖；浏览器挂到 window.QBF，Node 中可 require。
- * 规范见 standard/QBF-1.0.md，结构与 standard/qbf-1.0.schema.json 一致。
+ * 规范见 standard/QBF-1.1.md，结构与 standard/qbf-1.1.schema.json 一致。
  */
 (function (root, factory) {
   var api = factory();
@@ -10,7 +10,7 @@
 })(typeof globalThis !== "undefined" ? globalThis : this, function () {
   "use strict";
 
-  var VERSION = "1.0";
+  var VERSION = "1.1";
   var TYPES = ["single", "multiple", "judge", "fill", "short"];
   var TYPE_LABEL = { single: "单选题", multiple: "多选题", judge: "判断题", fill: "填空题", short: "简答题" };
 
@@ -35,6 +35,7 @@
     source: 500,
     image: 2048,
     imageAlt: 200,
+    images: 9,
     points: 100
   };
 
@@ -144,7 +145,7 @@
     }
 
     if (!isString(data.version) || !/^1\.[0-9]+$/.test(data.version)) {
-      err("/version", "QBF003", 'version 必须形如 "1.0"（当前仅支持主版本 1）');
+      err("/version", "QBF003", 'version 必须为 "1.0" 或 "1.1"（当前支持 QBF 1.x）');
     }
 
     if (!isString(data.id) || !BANK_ID_RE.test(data.id)) {
@@ -337,6 +338,34 @@
       } else if (isString(question.imageAlt) && lengthOf(question.imageAlt) > LIMITS.imageAlt) {
         err(base + "/imageAlt", "QBF027", "imageAlt 超过 " + LIMITS.imageAlt + " 字");
       }
+      if (hasOwn(question, "images")) {
+        if (!Array.isArray(question.images)) {
+          err(base + "/images", "QBF032", "images 必须是数组");
+        } else if (question.images.length > (LIMITS.images || 9)) {
+          err(base + "/images", "QBF032", "images 最多 " + (LIMITS.images || 9) + " 张");
+        } else {
+          question.images.forEach(function (item, imageIndex) {
+            var imagePath = base + "/images/" + imageIndex;
+            if (!isObject(item) || !isNonEmptyString(item.url)) {
+              err(imagePath, "QBF032", "每张插图必须包含 url 字符串");
+              return;
+            }
+            if (lengthOf(item.url) > LIMITS.image) {
+              err(imagePath + "/url", "QBF032", "插图 URL 超过 " + LIMITS.image + " 字");
+            } else if (/^\s*(javascript|vbscript|file):/i.test(item.url)) {
+              err(imagePath + "/url", "QBF032", "插图不允许使用 javascript / vbscript / file 协议");
+            } else if (/^\s*[a-z][a-z0-9+.-]*:/i.test(item.url) && !/^\s*(https?|data:image\/)/i.test(item.url)) {
+              warn(imagePath + "/url", "QBF032", "插图 URL 使用了无法识别的协议");
+            }
+            if (hasOwn(item, "alt") && lengthOf(item.alt) > LIMITS.imageAlt) {
+              err(imagePath + "/alt", "QBF032", "插图说明超过 " + LIMITS.imageAlt + " 字");
+            }
+            if (hasOwn(item, "caption") && lengthOf(item.caption) > 300) {
+              err(imagePath + "/caption", "QBF032", "图注超过 300 字");
+            }
+          });
+        }
+      }
       if (hasOwn(question, "tags")) {
         if (!Array.isArray(question.tags)) {
           err(base + "/tags", "QBF022", "tags 必须是数组");
@@ -366,7 +395,7 @@
         }
       }
 
-      var allowed = ["id", "type", "stem", "explanation", "chapter", "tags", "difficulty", "points", "source", "image", "imageAlt", "important", "answer"];
+      var allowed = ["id", "type", "stem", "explanation", "chapter", "tags", "difficulty", "points", "source", "image", "imageAlt", "images", "important", "answer"];
       if (type === "single" || type === "multiple") allowed.push("options");
       if (type === "fill") allowed.push("blanks");
       if (type === "short") allowed.push("keywords");
@@ -550,6 +579,13 @@
         difficulty: q.difficulty || 2,
         score: q.points || 1,
         important: q.important === true,
+        images: Array.isArray(q.images) ? q.images.map(function (item) {
+          return {
+            url: String(item.url || ""),
+            ...(item.alt ? { alt: String(item.alt) } : {}),
+            ...(item.caption ? { caption: String(item.caption) } : {})
+          };
+        }) : [],
         image: q.image || "",
         imageAlt: q.imageAlt || ""
       };
@@ -672,6 +708,14 @@
       if (q.important === true) out.important = true;
       if (q.image) out.image = String(q.image);
       if (q.imageAlt) out.imageAlt = String(q.imageAlt);
+      if (Array.isArray(q.images) && q.images.length) {
+        out.images = q.images.map(function (item) {
+          var entry = { url: String(item.url || "") };
+          if (item.alt) entry.alt = String(item.alt);
+          if (item.caption) entry.caption = String(item.caption);
+          return entry;
+        });
+      }
       return out;
     });
 

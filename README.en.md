@@ -6,11 +6,11 @@
 
 **Live demo**: <https://charaers.github.io/qrh-player/> · [GitHub Releases](https://github.com/Charaers/qrh-player/releases)
 
-> The current GitHub Pages build is **2.9.0 Beta**. Stable **2.8.0** remains available in Releases.
+> The current GitHub Pages build is **3.1.0 Beta**. Stable **3.0** and legacy stable **2.8.0** remain available in Releases.
 
 **QRH is a local-first practice player for custom question banks.** Import a QBF / JSON / CSV bank and practice by chapter, type or topic; QRH tracks wrong answers, schedules review and shows mastery. It runs in the browser, as an offline PWA, and as an Android APK. Data stays on your device.
 
-QRH also publishes **QBF 1.0 (Question Bank Format)**, an open bank format that models, scripts and authors can generate. The player only imports, grades, schedules and reports; you can switch players, generators or devices without rewriting the bank.
+QRH also publishes **QBF 1.1 (Question Bank Format)**, an open bank format that models, scripts and authors can generate. The player only imports, grades, schedules and reports; you can switch players, generators or devices without rewriting the bank.
 
 ![Home](_preview/home.png)
 
@@ -30,8 +30,9 @@ QRH also publishes **QBF 1.0 (Question Bank Format)**, an open bank format that 
 | --- | --- | --- |
 | Browser / single file | Open `index.html`, or a file in `dist/` | ✅ |
 | PWA | Host on HTTPS → Add to Home Screen | ✅ |
-| Android APK | Install [`dist/QRH-2.9.0-beta.apk`](dist/QRH-2.9.0-beta.apk) (Beta; Advanced Intelligence, bilingual, multi-blank) | 🧪 Beta |
-| Stable 2.8.0 | [v2.8.0 Release](https://github.com/Charaers/qrh-player/releases/tag/v2.8.0) | ✅ Available |
+| Android APK | Install [`dist/QRH-3.1-beta.apk`](dist/QRH-3.1-beta.apk) (Beta; Advanced Intelligence, settings, figures, bilingual) | 🧪 Beta |
+| Stable 3.0 | [v3.0 Release](https://github.com/Charaers/qrh-player/releases/tag/v3.0) | ✅ Stable |
+| Legacy stable 2.8.0 | [v2.8.0 Release](https://github.com/Charaers/qrh-player/releases/tag/v2.8.0) | ✅ Available |
 | iOS IPA | Requires macOS + Xcode + Apple signing | ⛔ Not included; see [mobile/README.md](mobile/README.md) |
 
 The APK uses a **debug signature** and can be sideloaded for personal use. Rebuild with:
@@ -46,7 +47,7 @@ Requires JDK 17/21 and Android SDK (`platforms;android-34`, `build-tools;34.0.0`
 
 ## PWA
 
-The deployable PWA is in `dist/pwa/`; the zip is [`dist/QRH-PWA.zip`](dist/QRH-PWA.zip) (approx. 642 KB, includes PDF.js / KaTeX):
+The deployable PWA is in `dist/pwa/`; the zip is [`dist/QRH-3.1-beta-PWA.zip`](dist/QRH-3.1-beta-PWA.zip) (approx. 646 KB, includes PDF.js / KaTeX):
 
 - **Deploy**: upload `dist/pwa` to any HTTPS static host (Netlify Drop, GitHub Pages, Vercel, Cloudflare Pages).
 - **Preview locally**: `node tools/serve.js 8080 --dir dist/pwa` (Service Workers only work on `localhost`, not LAN HTTP).
@@ -67,7 +68,7 @@ The API key is optional to remember and is stored only in the local browser; it 
 
 The kit makes “JSON only” the highest-priority rule: no preamble, no code fences, no headings, lists, tables, multiple JSON documents, comments, ellipses or placeholders. It repeats “first character `{`, last character `}`” at the end. The importer can also extract JSON from surrounding text or code fences.
 
-Kit contents: QBF 1.0 fields, five question types, grading rules, IDs/tags/important conventions, material rules, a self-check list, a complete example and a machine-readable schema.
+Kit contents: QBF 1.1 fields, five question types, grading rules, IDs/tags/important conventions, material rules, a self-check list, a complete example and a machine-readable schema.
 
 Source: [standard/llm-kit.md](standard/llm-kit.md); generator: `node tools/build-llm-kit.js`.
 
@@ -82,11 +83,22 @@ Every major surface has a **?** button:
 
 Use the **EN / 中文** button in the top bar to switch the interface and guides instantly. The choice is saved; bank content (stems, options, notes) stays in its original language.
 
+## Settings
+
+Use the **⚙ Settings** button in the top bar:
+
+- Chinese / English
+- Learning overview follows filters
+- Practice timer
+- Advanced Intelligence (3.1 Beta only)
+- Backup / restore / reset progress
+- Version, QBF 1.1 standard and format help
+
 ## Advanced Intelligence (Beta)
 
-A new **Advanced Intelligence Beta** entry appears on the home tools row. It is off by default.
+**Advanced Intelligence Beta** lives in the Settings page and is available only in 3.1 Beta; 3.0 stable does not include it. It is off by default.
 
-- **Master switch off by default**: no data is sent, no API call is made, and grading, the wrong book, mastery, smart selection and the 2.8.0 workflow are unchanged
+- **Master switch off by default**: no data is sent, no API call is made, and grading, the wrong book, mastery, smart selection and the 3.0 workflow are unchanged
 - **Explicit consent page**: data scope, third-party API, cost and copyright notice must be read and accepted before enabling
 - **Granular switches**: error diagnosis, study plan, auto-analysis after practice, plus data scope for stems, options, answers, explanations and notes
 - **Manual constraints**: AI only suggests; you must click Analyze and generate plan and Start AI plan; it never changes grading, mastery, the wrong book or bank content
@@ -94,7 +106,7 @@ A new **Advanced Intelligence Beta** entry appears on the home tools row. It is 
 - **Phase 2 scope**: AI error diagnosis plus a personalized plan; no automatic variant-question generation yet
 - **API key**: local only; use a remembered key or a temporary key that is never written to state or backups
 
-With the master switch off, the existing workflow is the same as 2.8.0 apart from the new home entry.
+With the master switch off, the existing workflow is the same as 3.0 apart from the new Settings entry.
 
 ## Import from an API / URL
 
@@ -111,7 +123,7 @@ node tools/qbf-api-server.js --port 8787 --data ./data/banks --token my-secret
 
 It exposes `POST /api/banks` and returns an `importUrl` for QRH. See [standard/api.md](standard/api.md) for CORS, tokens and automation.
 
-## QBF 1.0
+## QBF 1.1
 
 QBF = **Q**uestion **B**ank **F**ormat, designed for player/bank separation and reliable model generation:
 
@@ -121,6 +133,8 @@ QBF = **Q**uestion **B**ank **F**ormat, designed for player/bank separation and 
 - Three-level tags: `type` → `chapter` + `tags` → `important` (default false, shown only when true)
 - Sub-banks grouped by `chapter`, or merged with `meta.groups` as `{title, chapters}`; the player supports multi-select
 - Strict validation with error codes (`QBF001`…), JSON paths, and machine-readable schema
+- Multi-blank fill: `blanks` array plus `{{1}}` / `{{2}}` placeholders in the stem
+- Figures: `images` (up to 9 with `alt` / `caption`) and legacy `image`; Markdown images in text fields
 - Text fields support safe Markdown and LaTeX; unknown fields are warnings; 1.x stays backward compatible
 - Fill supports multiple blanks through `blanks`, with `{{1}}`, `{{2}}` placeholders in the stem
 
@@ -129,7 +143,7 @@ Minimal example:
 ```json
 {
   "format": "qbf",
-  "version": "1.0",
+  "version": "1.1",
   "id": "bank.demo.minimal",
   "meta": { "title": "Minimal bank" },
   "questions": [
@@ -146,8 +160,8 @@ Minimal example:
 
 | Resource | Location |
 | --- | --- |
-| Specification | [standard/QBF-1.0.md](standard/QBF-1.0.md) |
-| JSON Schema | [standard/qbf-1.0.schema.json](standard/qbf-1.0.schema.json) |
+| Specification | [standard/QBF-1.1.md](standard/QBF-1.1.md) |
+| JSON Schema | [standard/qbf-1.1.schema.json](standard/qbf-1.1.schema.json) |
 | LLM prompt | [standard/llm-prompt.md](standard/llm-prompt.md) |
 | Examples | [standard/examples/](standard/examples/) |
 
@@ -180,18 +194,19 @@ node tools/qbf-cli.js convert bank.qbf.json --to legacy -o legacy.json
 - **Mastery**: new → weak / learning → familiar (≥2 correct, ≥70%) → mastered (≥4 correct, 3 in a row, ≥80%, not in wrong book); wrong answers drop back to weak
 - **Three-level tags**: type (automatic) → topic (`chapter` + `tags`) → important (`important`)
 - **Sub-banks**: automatic by chapter or custom via `meta.groups`; multi-select sub-banks and chapters
-- **Import**: QBF 1.0, legacy JSON, CSV / TSV (Excel paste), drag and drop, multiple files, API / URL; UTF-8 and GBK
+- **Import**: QBF 1.1, legacy JSON, CSV / TSV (Excel paste), drag and drop, multiple files, API / URL; UTF-8 and GBK
 - **AI generation**: QBF kit, DeepSeek shortcut, or any OpenAI-compatible API; txt / md / csv / json / PDF / Word input; auto count, batched generation, validation, repair and import
 - **Seven modes**: smart, in order, random, wrong answers, due today, bookmarks, new only; chapter / topic / mastery filters and per-round count
 - **Review schedule**: 1 day → 3 days → ease-based intervals (simplified SM-2); wrong answers return the same day and enter the wrong book; two correct in a row removes them
 - **Stats**: accuracy overall and by chapter, weak topics, mastery breakdown, daily practice, streak
-- **Export**: QBF 1.0, full backup and restore
+- **Export**: QBF 1.1, full backup and restore
 - **UI**: responsive desktop/mobile, dark mode, keyboard shortcuts (`A–D` / `1–9`, `Enter`, `←` `→`, `S`)
-- **Images**: `image` / `imageAlt` (URL, relative path or data URI)
+- **Figure questions**: QBF 1.1 `images` (up to 9, `alt` / `caption`), legacy `image`, and Markdown images in stems / options / explanations; the player renders captions and the editor supports single/multiple figures
 - **Rich text**: safe Markdown in stems, options, answers, explanations and notes; raw HTML is forbidden
 - **LaTeX**: `$...$`, `$$...$$`, `\(...\)`, `\[...\]` rendered locally with KaTeX
-- **Language switch**: EN / 中文 for the interface and guides; the choice is saved. Bank content stays in its original language
-- **Advanced Intelligence (Beta)**: optional AI error diagnosis and study plan; off by default, consent required, and manually started only; never changes grading or mastery
+- **Language switch**: switch in Settings; the choice is saved. Bank content stays in its original language
+- **Advanced Intelligence (Beta)**: 3.1 Beta only; off by default, consent required, and manually started only; never changes grading or mastery
+- **Version footer**: PWA, single-file and Android builds show `QRH 3.0` or `QRH 3.1 Beta` plus the edition at the bottom; Android hides keyboard shortcut tips
 
 ## Project layout
 
@@ -200,7 +215,7 @@ qrh/
 ├─ index.html                  # Player entry
 ├─ styles.css                  # Light / dark / responsive styles
 ├─ core.js                     # Parsing, grading, scheduling, mastery, selection, stats
-├─ qbf.js                      # QBF 1.0 reference validator / converter / exporter
+├─ qbf.js                      # QBF 1.1 reference validator / converter / exporter
 ├─ llm-kit.js                  # Inlined QBF kit (generated)
 ├─ 题库规则一键包.md             # Uploadable QBF kit
 ├─ app.js                      # UI logic

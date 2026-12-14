@@ -9,9 +9,9 @@
 
 param(
   [string]$Asset = "dist\计算机网络-单文件版.html",
-  [string]$Out = "dist\QRH-2.9.0-beta.apk",
-  [int]$VersionCode = 22,
-  [string]$VersionName = "2.9.0-beta"
+  [string]$Out = "dist\QRH-3.1.0-beta.apk",
+  [int]$VersionCode = 24,
+  [string]$VersionName = "3.1.0-beta"
 )
 
 $ErrorActionPreference = "Stop"
@@ -56,6 +56,11 @@ New-Item -ItemType Directory -Force -Path (Join-Path $Work "gen") | Out-Null
 New-Item -ItemType Directory -Force -Path (Join-Path $Work "classes") | Out-Null
 New-Item -ItemType Directory -Force -Path (Join-Path $Work "dex") | Out-Null
 Copy-Item (Join-Path $Shell "AndroidManifest.xml") $Work -Force
+$manifestPath = Join-Path $Work "AndroidManifest.xml"
+$manifestText = [System.IO.File]::ReadAllText($manifestPath, [System.Text.Encoding]::UTF8)
+$manifestText = [regex]::Replace($manifestText, 'android:versionCode="\d+"', 'android:versionCode="' + $VersionCode + '"')
+$manifestText = [regex]::Replace($manifestText, 'android:versionName="[^"]*"', 'android:versionName="' + $VersionName + '"')
+[System.IO.File]::WriteAllText($manifestPath, $manifestText, (New-Object System.Text.UTF8Encoding($true)))
 Copy-Item (Join-Path $Shell "res") $Work -Recurse -Force
 Copy-Item (Join-Path $Shell "java") $Work -Recurse -Force
 Copy-Item $AssetPath (Join-Path $Work "assets\index.html") -Force

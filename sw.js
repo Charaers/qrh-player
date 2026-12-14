@@ -3,7 +3,7 @@
  * 仅在 http(s) 下生效（file:// 打开时不会注册），用于 PWA 安装与离线使用。
  * 更新前端文件后，请把 CACHE 版本号 +1，旧缓存会在 activate 时清理。
  */
-const CACHE = "qrh-v2.9.0-beta";
+const CACHE = "qrh-v3.1.0-beta";
 const ASSETS = [
   "./",
   "./index.html",

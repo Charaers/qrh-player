@@ -281,6 +281,7 @@
       difficulty: isFinite(difficulty) && difficulty > 0 ? clamp(Math.round(difficulty), 1, 5) : 2,
       score: Number(pick(raw, ["score", "分值"])) || 1,
       important: toBool(pick(raw, ["important", "重点", "重点题", "isImportant"])),
+      images: normalizeImages(pick(raw, ["images", "figures", "插图"])),
       image: safeImageUrl(pick(raw, ["image", "图片"])),
       imageAlt: String(pick(raw, ["imageAlt", "图片说明"]) || "").trim()
     };
@@ -311,6 +312,24 @@
       });
     }
     return blanks;
+  }
+
+  function normalizeImages(value) {
+    if (!Array.isArray(value)) return [];
+    return value
+      .slice(0, 9)
+      .map(function (item) {
+        var raw = typeof item === "string" ? { url: item } : item;
+        if (!raw || typeof raw !== "object") return null;
+        var url = safeImageUrl(raw.url || raw.src || raw.图片);
+        if (!url) return null;
+        return {
+          url: url,
+          alt: String(raw.alt || raw.说明 || "").trim().slice(0, 200),
+          caption: String(raw.caption || raw.图注 || raw.title || "").trim().slice(0, 300)
+        };
+      })
+      .filter(Boolean);
   }
 
   /**
