@@ -627,6 +627,11 @@
   }
 
   var state = loadState();
+  if (state.banks) {
+    Object.keys(state.banks).forEach(function (bankId) {
+      cleanupLegacyBankChapters(state.banks[bankId]);
+    });
+  }
   if (!state.notes || typeof state.notes !== "object") state.notes = {};
   if (!state.tagGroups || typeof state.tagGroups !== "object") state.tagGroups = {};
   state.settings = Object.assign(
@@ -5206,6 +5211,29 @@
       }
       if (chapter !== "绪论" && chapter !== "未分章") question.chapter = "综合";
     });
+  }
+
+  function cleanupLegacyBankChapters(bank) {
+    if (!bank || !Array.isArray(bank.questions)) return false;
+    var chapters = [];
+    var numbers = Object.create(null);
+    var hasTypeHeading = false;
+    bank.questions.forEach(function (question) {
+      var chapter = String(question.chapter || "").trim();
+      if (!chapter) return;
+      if (chapters.indexOf(chapter) < 0) chapters.push(chapter);
+      var key = chapterKeyForText(chapter);
+      if (key) numbers[key] = (numbers[key] || 0) + 1;
+      if (/简答|论述|名词解释|辨析|单选|多选|判断|填空|材料题|案例分析|计算题/.test(chapter)) {
+        hasTypeHeading = true;
+      }
+    });
+    var repeated = Object.keys(numbers).some(function (key) { return numbers[key] > 1; });
+    if (!repeated && !hasTypeHeading) return false;
+    var index = chapterIndexForSource(chapters.join("\n"));
+    if (!index.order.length) return false;
+    normalizeQuestionChapters(bank.questions, index);
+    return true;
   }
 
   function chapterPlanForSource(source, detected) {
