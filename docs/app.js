@@ -413,6 +413,7 @@
           enabled: false,
           consentVersion: "",
           consentAt: 0,
+          consentScopes: [],
           diagnose: true,
           plan: true,
           autoAfterSession: false,
@@ -467,6 +468,7 @@
       enabled: false,
       consentVersion: "",
       consentAt: 0,
+      consentScopes: [],
       diagnose: true,
       plan: true,
       autoAfterSession: false,
@@ -3051,6 +3053,23 @@
     return Boolean(adv && adv.consentVersion === ADVANCED_AI_CONSENT_VERSION && adv.consentAt > 0);
   }
 
+  function advancedAiScopes() {
+    var adv = advancedAiSettings();
+    var scopes = [];
+    if (adv.includeStem) scopes.push("stem");
+    if (adv.includeOptions) scopes.push("options");
+    if (adv.includeAnswer) scopes.push("answer");
+    if (adv.includeExplanation) scopes.push("explanation");
+    if (adv.includeNotes) scopes.push("notes");
+    return scopes;
+  }
+
+  function missingAiConsentScopes() {
+    var adv = advancedAiSettings();
+    var agreed = Array.isArray(adv.consentScopes) ? adv.consentScopes : [];
+    return advancedAiScopes().filter(function (scope) { return agreed.indexOf(scope) < 0; });
+  }
+
   function advancedAiKey() {
     var keyInput = $("#advAiKey");
     var typed = keyInput && keyInput.value.trim();
@@ -3195,7 +3214,7 @@
     ];
   }
 
-  function normalizeCoachResult(value, snapshot) {
+  function normalizeCoachResult(value, snapshot, expectPlan) {
     var raw = value && value.profile ? value : value || {};
     var valid = Object.create(null);
     snapshot.questions.forEach(function (q) { valid[q.id] = true; });
@@ -3232,29 +3251,33 @@
         };
       });
 
-    var planRaw = raw.plan && typeof raw.plan === "object" ? raw.plan : {};
-    var seen = Object.create(null);
-    var items = (Array.isArray(planRaw.items) ? planRaw.items : [])
-      .map(function (item) {
-        var id = String((item && item.questionId) || "");
-        if (!valid[id] || seen[id]) return null;
-        seen[id] = true;
-        return { questionId: id, reason: String((item && item.reason) || "").trim().slice(0, 300) };
-      })
-      .filter(Boolean)
-      .slice(0, 12);
-    if (!items.length) throw new Error("AI 没有返回可用的计划题目");
+    var plan = null;
+    if (expectPlan !== false) {
+      var planRaw = raw.plan && typeof raw.plan === "object" ? raw.plan : {};
+      var seen = Object.create(null);
+      var items = (Array.isArray(planRaw.items) ? planRaw.items : [])
+        .map(function (item) {
+          var id = String((item && item.questionId) || "");
+          if (!valid[id] || seen[id]) return null;
+          seen[id] = true;
+          return { questionId: id, reason: String((item && item.reason) || "").trim().slice(0, 300) };
+        })
+        .filter(Boolean)
+        .slice(0, 12);
+      if (!items.length) throw new Error("AI 没有返回可用的计划题目");
+      plan = {
+        title: String(planRaw.title || "AI 学习计划").trim().slice(0, 80),
+        minutes: Math.max(5, Math.min(120, Number(planRaw.minutes) || 20)),
+        advice: String(planRaw.advice || "").trim().slice(0, 1000),
+        items: items
+      };
+    }
 
     return {
       summary: summary,
       weakConcepts: weakConcepts,
       errorPatterns: errorPatterns,
-      plan: {
-        title: String(planRaw.title || "AI 学习计划").trim().slice(0, 80),
-        minutes: Math.max(5, Math.min(120, Number(planRaw.minutes) || 20)),
-        advice: String(planRaw.advice || "").trim().slice(0, 1000),
-        items: items
-      }
+      plan: plan
     };
   }
 
@@ -3264,71 +3287,82 @@
     var coach = state.aiCoach || {};
     var profile = coach.profile;
     var plan = coach.plan;
-    if (!profile || !plan) {
+    if (!profile && !plan) {
       box.innerHTML = '<p class="hint">还没有 AI 分析结果。点击「分析并生成计划」后，结果会显示在这里。</p>';
       return;
     }
-    var weakHtml = (profile.weakConcepts || [])
-      .map(function (item) {
-        return (
-          '<div class="adv-pill">' +
-          esc(item.name) +
-          " " +
-          Math.round((item.confidence || 0) * 100) +
-          "%</div>" +
-          (item.questionIds && item.questionIds.length
-            ? '<div class="hint">证据：' + item.questionIds.map(esc).join("、") + "</div>"
-            : "") +
-          (item.advice ? "<p>" + rich(item.advice) + "</p>" : "")
-        );
-      })
-      .join("");
-    var errorHtml = (profile.errorPatterns || [])
-      .map(function (item) {
-        return (
-          '<p><b>' +
-          esc(item.type) +
-          " × " +
-          item.count +
-          "</b> " +
-          rich(item.advice) +
-          "</p>"
-        );
-      })
-      .join("");
-    var bank = activeBank();
-    var planItems = (plan.items || [])
-      .map(function (item, index) {
-        var q = bank && bank.questions.find(function (x) { return x.id === item.questionId; });
-        return (
-          '<div class="adv-plan-item"><b>' +
-          (index + 1) +
-          ". " +
-          esc(item.questionId) +
-          "</b> " +
-          (q ? esc(q.stem.slice(0, 120)) : "（题目已不在当前题库）") +
-          (item.reason ? '<div class="hint">' + rich(item.reason) + "</div>" : "") +
-          "</div>"
-        );
-      })
-      .join("");
+    var diagnosisHtml = "";
+    if (profile) {
+      var weakHtml = (profile.weakConcepts || [])
+        .map(function (item) {
+          return (
+            '<div class="adv-pill">' +
+            esc(item.name) +
+            " " +
+            Math.round((item.confidence || 0) * 100) +
+            "%</div>" +
+            (item.questionIds && item.questionIds.length
+              ? '<div class="hint">证据：' + item.questionIds.map(esc).join("、") + "</div>"
+              : "") +
+            (item.advice ? "<p>" + rich(item.advice) + "</p>" : "")
+          );
+        })
+        .join("");
+      var errorHtml = (profile.errorPatterns || [])
+        .map(function (item) {
+          return (
+            '<p><b>' +
+            esc(item.type) +
+            " × " +
+            item.count +
+            "</b> " +
+            rich(item.advice) +
+            "</p>"
+          );
+        })
+        .join("");
+      diagnosisHtml =
+        '<div class="adv-result-card"><h4>AI 诊断</h4><p>' +
+        rich(profile.summary) +
+        "</p>" +
+        (weakHtml ? "<p><b>薄弱概念</b></p>" + weakHtml : "") +
+        (errorHtml ? "<p><b>错因</b></p>" + errorHtml : "") +
+        "</div>";
+    }
+    var planHtml = "";
+    if (plan) {
+      var bank = activeBank();
+      var planItems = (plan.items || [])
+        .map(function (item, index) {
+          var q = bank && bank.questions.find(function (x) { return x.id === item.questionId; });
+          return (
+            '<div class="adv-plan-item"><b>' +
+            (index + 1) +
+            ". " +
+            esc(item.questionId) +
+            "</b> " +
+            (q ? esc(q.stem.slice(0, 120)) : "（题目已不在当前题库）") +
+            (item.reason ? '<div class="hint">' + rich(item.reason) + "</div>" : "") +
+            "</div>"
+          );
+        })
+        .join("");
+      planHtml =
+        '<div class="adv-result-card"><h4>' +
+        esc(plan.title) +
+        " · " +
+        plan.minutes +
+        ' 分钟</h4><p>' +
+        rich(plan.advice || "按计划完成这一组题，结束后重新分析。") +
+        '</p><div class="adv-plan-list">' +
+        planItems +
+        "</div>" +
+        '<div class="adv-actions"><button class="btn btn-primary btn-sm" type="button" data-act="advanced-ai-start">开始 AI 计划</button></div>' +
+        "</div>";
+    }
     box.innerHTML =
-      '<div class="adv-result-card"><h4>AI 诊断</h4><p>' +
-      rich(profile.summary) +
-      "</p>" +
-      (weakHtml ? "<p><b>薄弱概念</b></p>" + weakHtml : "") +
-      (errorHtml ? "<p><b>错因</b></p>" + errorHtml : "") +
-      "</div>" +
-      '<div class="adv-result-card"><h4>' +
-      esc(plan.title) +
-      " · " +
-      plan.minutes +
-      ' 分钟</h4><p>' +
-      rich(plan.advice || "按计划完成这一组题，结束后重新分析。") +
-      '</p><div class="adv-plan-list">' +
-      planItems +
-      "</div>" +
-      '<div class="adv-actions"><button class="btn btn-primary btn-sm" type="button" data-act="advanced-ai-start">开始 AI 计划</button></div>' +
+      diagnosisHtml +
+      planHtml +
       '<p class="hint">生成时间：' +
       dateStr(coach.generatedAt) +
       " · 分析 " +
@@ -3337,7 +3371,7 @@
       esc(coach.provider || "") +
       " / " +
       esc(coach.model || "") +
-      "</p></div>";
+      "</p>";
   }
 
   function renderAdvancedAi() {
@@ -3371,6 +3405,10 @@
         : "尚未授权";
     }
     setAdvStatus(adv.enabled ? "" : "高级智能已关闭，不会发送任何数据。");
+    if (adv.enabled) {
+      var missingScopes = missingAiConsentScopes();
+      if (missingScopes.length) setAdvStatus("新增的发送范围需要重新授权后才能调用 API", "bad");
+    }
     renderCoachResult();
   }
 
@@ -3437,6 +3475,7 @@
     adv.enabled = true;
     adv.consentVersion = ADVANCED_AI_CONSENT_VERSION;
     adv.consentAt = Date.now();
+    adv.consentScopes = advancedAiScopes();
     save();
     closeDialog("#dlgAiConsent");
     renderAdvancedAi();
@@ -3459,6 +3498,15 @@
       if (!opts.auto) {
         openAdvancedAi();
         toast("请先开启并完成授权");
+      }
+      return Promise.resolve(null);
+    }
+    var missingScopes = missingAiConsentScopes();
+    if (missingScopes.length) {
+      if (!opts.auto) {
+        setAdvStatus("新增的发送范围需要重新授权：" + missingScopes.join("、"), "bad");
+        openAiConsent();
+        toast("新增数据范围需要重新授权");
       }
       return Promise.resolve(null);
     }
@@ -3495,7 +3543,7 @@
     return callAiApi(config, coachMessages(snapshot))
       .then(function (content) {
         var parsed = C.parseJsonLoose(content);
-        var result = normalizeCoachResult(parsed.value, snapshot);
+        var result = normalizeCoachResult(parsed.value, snapshot, Boolean(adv.plan));
         adv.runsToday += 1;
         adv.lastRunAt = Date.now();
         state.aiCoach = {
@@ -3513,7 +3561,7 @@
         };
         save();
         renderAdvancedAi();
-        if (!opts.auto) toast("AI 分析完成，生成了 " + result.plan.items.length + " 题计划", "ok");
+        if (!opts.auto) toast(result.plan ? "AI 分析完成，生成了 " + result.plan.items.length + " 题计划" : "AI 诊断完成", "ok");
         return result;
       })
       .catch(function (error) {

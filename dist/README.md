@@ -12,7 +12,7 @@
 
 ## Android APK
 
-- Beta 文件：`QRH-2.9.0-beta.apk`（639,525 字节，SHA-256 `F167E746C80BFD2F229949B80D8D10BDCDED39A8B88EFE2787C7C2D4D2731FB9`）
+- Beta 文件：`QRH-2.9.0-beta.apk`（639,525 字节，SHA-256 `F775DF058530F66A9B4A40542367585D0E3ED8CDAE80554A83AFBF55BCB127B5`）
 - 稳定版：`QRH-2.8.0.apk`（627,237 字节）
 - 安装：把 APK 传到 Android 手机，允许「安装未知应用」后打开；或用 `adb install -r QRH-2.9.0-beta.apk`。
 - 这是 **debug 签名**，用于自用 / 测试，可直接侧载；上架 Google Play 需要用自己的 release keystore 重新签名并构建 AAB。

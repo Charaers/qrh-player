@@ -24,7 +24,7 @@ QRH also publishes **QBF 1.0 (Question Bank Format)**, an open bank format that 
 
 > See [CHANGELOG.md](CHANGELOG.md) for release notes.
 
-## Four ways to use QRH
+## Ways to use QRH
 
 | Form | How | Status |
 | --- | --- | --- |
@@ -78,6 +78,7 @@ Every major surface has a **?** button:
 - Top bar **? Guide**: home, practice modes and learning overview
 - Import, AI, practice, answer sheet, browse, notes, tag groups, report, editor and backup each have a contextual guide
 - **API key help** in the AI dialog links to DeepSeek / OpenAI / Qwen / Moonshot / OpenRouter / Ollama consoles, Base URLs and model examples
+- **Advanced Intelligence guide** covers consent, data scope, manual analysis and starting a plan
 
 Use the **EN / 中文** button in the top bar to switch the interface and guides instantly. The choice is saved; bank content (stems, options, notes) stays in its original language.
 
