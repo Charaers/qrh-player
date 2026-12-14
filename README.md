@@ -29,7 +29,7 @@ QRH 同时提供 **QBF 1.0（Question Bank Format）** 开放题库标准：题�
 | Android APK | 直接安装 [`dist/QRH-2.3.0.apk`](dist/QRH-2.3.0.apk)（97 KB，QRH 2.3.0） | ✅ 已在 Android 14 模拟器验证 |
 | iOS IPA | 需要 macOS + Xcode + Apple 签名 | ⛔ 暂无，见 [mobile/README.md](mobile/README.md) |
 
-APK 是 **debug 签名**，可直接侧载自用；上架应用商店需要自己的 release keystore。重新构建：
+APK 是 **debug 签名**，可直接侧载自用；重新构建：
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File tools/build-apk.ps1
