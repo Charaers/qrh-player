@@ -262,7 +262,7 @@
           <button class="btn btn-sm" type="button" data-act="ai-pick-folder">添加文件夹</button>
           <input id="aiFileInput" type="file" multiple hidden />
           <input id="aiFolderInput" type="file" webkitdirectory directory multiple hidden />
-          <span class="hint">任意文件 / 文件夹；文本自动提取，PDF/Word/PPT/Excel/EPUB/ZIP 尽力解析，图片作为视觉输入；选择 DeepSeek 时音频自动调用 ASR 转写；其他服务商的音视频/未知二进制仅记录元数据</span>
+          <span class="hint">任意文件 / 文件夹；RAR/7z 自动解压，文本、PDF/Word/PPT/Excel/EPUB/ZIP 尽力解析；图片与视频帧作为视觉输入；选择 DeepSeek 时音频/视频音轨自动转写；其他服务商的音视频/未知二进制仅记录元数据</span>
         </div>
         <div id="aiFileList" class="ai-file-list"></div>
 
@@ -507,6 +507,12 @@
       </div>
       <div class="dialog-body">
         <div id="askAiContext" class="ask-ai-context"></div>
+        <div id="askAiAttachments" class="ask-ai-attachments"></div>
+        <div class="ask-ai-file-row">
+          <button class="btn btn-ghost btn-sm" type="button" data-act="ask-ai-attach">添加音频 / 视频 / 文件</button>
+          <input id="askAiFileInput" type="file" multiple hidden />
+          <span class="hint">DeepSeek 会自动转写音频；视频会提取画面帧并尝试转写音频</span>
+        </div>
         <div id="askAiMessages" class="ask-ai-messages"></div>
         <div class="ask-ai-compose">
           <textarea id="askAiInput" class="text-area" rows="2" maxlength="2000" placeholder="继续追问：为什么错了？这一步怎么想？还有更简单的方法吗？"></textarea>
@@ -712,6 +718,8 @@
     <script src="vendor/katex/katex.min.js"></script>
     <script src="vendor/pdfjs/pdf.min.js"></script>
     <script src="vendor/fflate/fflate.min.js"></script>
+    <script src="vendor/7z/7zz.wasm.js"></script>
+    <script src="vendor/7z/7zz.umd.js"></script>
     <script src="vendor/i18n.js"></script>
     <script src="samples.js"></script>
     <script>window.__QRH_CHANNEL__ = "stable";</script>

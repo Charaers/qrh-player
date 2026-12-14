@@ -19,6 +19,10 @@ function read(file) {
   return fs.readFileSync(path.join(ROOT, file), "utf8");
 }
 
+function readBinaryBase64(file) {
+  return fs.readFileSync(path.join(ROOT, file)).toString("base64");
+}
+
 function inlineJs(code) {
   return "<script>\n" + String(code).replace(/<\/script/gi, "<\\/script") + "\n</script>";
 }
@@ -56,6 +60,8 @@ function build(options) {
   html = html.replace(/<script src="vendor\/katex\/katex\.min\.js"><\/script>/, () => inlineJs(read("vendor/katex/katex.min.js")));
   html = html.replace(/<script src="vendor\/pdfjs\/pdf\.min\.js"><\/script>/, () => inlineJs(read("vendor/pdfjs/pdf.min.js")));
   html = html.replace(/<script src="vendor\/fflate\/fflate\.min\.js"><\/script>/, () => inlineJs(read("vendor/fflate/fflate.min.js")));
+  html = html.replace(/<script src="vendor\/7z\/7zz\.wasm\.js"><\/script>/, () => inlineJs(read("vendor/7z/7zz.wasm.js")));
+  html = html.replace(/<script src="vendor\/7z\/7zz\.umd\.js"><\/script>/, () => inlineJs(read("vendor/7z/7zz.umd.js")));
   html = html.replace(/<script src="vendor\/i18n\.js"><\/script>/, () => inlineJs(read("vendor/i18n.js")));
   html = html.replace(/<script src="samples\.js"><\/script>/, () => inlineJs(read("samples.js")));
   html = html.replace(

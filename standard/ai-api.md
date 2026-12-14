@@ -131,3 +131,10 @@ OpenAI 兼容接口
 ## DeepSeek 音频转写
 
 选择 DeepSeek 预设时，音频文件会在浏览器本地解码并转成 16 kHz 单声道 16-bit WAV，按每段 115 秒调用 `POST https://api.deepseek.com/v1/tools/asr` 转写，再把转写文本作为资料。这样可满足 DeepSeek ASR 的 120 秒、8 MiB、16-bit PCM WAV / Ogg Opus 限制；长音频会自动分段。API Key 需要具备 ASR 调用权限；其他服务商不会自动转写音频。
+
+
+## RAR / 7z / 视频 / 问问 AI
+
+- RAR、7z 使用本地 7z-wasm 解压，递归读取内部文件；不支持的加密或损坏压缩包会提示失败。
+- 视频会提取多个画面帧作为视觉输入；选择 DeepSeek 时尝试转写音轨。
+- 问问 AI 对话框支持添加音频、视频和其他文件；音频/视频在 DeepSeek 下会转写，视频帧作为视觉输入随请求发送。

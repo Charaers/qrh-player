@@ -15,3 +15,6 @@ QRH 使用以下浏览器端第三方库。它们以独立文件放在 `vendor/`
 - `vendor/fflate/LICENSE`
 
 QRH 自身代码以 MIT 发布，详见根目录 `LICENSE`。第三方库仍归各自作者所有。
+
+- [7z-wasm](https://github.com/use-strict/7z-wasm) 1.2.0 · 7z/RAR extraction · LGPL-2.1 / unRAR license
+  - `vendor/7z/License.txt`, `vendor/7z/unRarLicense.txt`

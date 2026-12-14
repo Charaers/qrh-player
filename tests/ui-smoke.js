@@ -28,6 +28,7 @@ const root = path.join(__dirname, "..");
 const previewDir = path.join(root, "_preview");
 const url = "file:///" + path.join(root, "index.html").replace(/\\/g, "/") + "?demo=1";
 const plainUrl = "file:///" + path.join(root, "index.html").replace(/\\/g, "/");
+const VIDEO_B64 = fs.readFileSync(path.join(root, "tests", "fixtures", "sample.mp4")).toString("base64");
 const PORT = 9200 + Math.floor(Math.random() * 300);
 const profile = fs.mkdtempSync(path.join(os.tmpdir(), "qf-cdp-"));
 
@@ -1344,6 +1345,29 @@ function connect(ws) {
       (await evaluate("document.querySelector('#aiFileList').textContent")).indexOf("voice.wav") >= 0 &&
         (await evaluate("document.querySelector('#aiFileList').textContent")).indexOf("音频") >= 0
     );
+    await evaluate(
+      "(function(){var dt=new DataTransfer();var a='N3q8ryccAAT+PX1bFwAAAAAAAABaAAAAAAAAAHOnwzoBABJoZWxsbyA3eiBleHRyYWN0aW9uAAEEBgABCRcABwsBAAEhIQEADBMACAoBQqjl8wAABQEZDAAAAAAAAAAAAAAAABEVAGgAZQBsAGwAbwAuAHQAeAB0AAAAFAoBADDc9PHEi90BFQYBACCAtoEAAA==';dt.items.add(new File([Uint8Array.from(atob(a),c=>c.charCodeAt(0))],'sample.7z',{type:'application/x-7z-compressed'}));var input=document.querySelector('#aiFileInput');input.files=dt.files;input.dispatchEvent(new Event('change',{bubbles:true}));})()"
+    );
+    await waitFor(async function () {
+      return (await evaluate("document.querySelector('#aiFileList').textContent")).indexOf("sample.7z/hello.txt") >= 0;
+    }, "7z 解压", 15000);
+    check(
+      "7z 压缩包内容进入资料",
+      (await evaluate("document.querySelector('#aiFileList').textContent")).indexOf("sample.7z/hello.txt") >= 0
+    );
+    await evaluate(
+      "(function(){var dt=new DataTransfer();dt.items.add(new File([Uint8Array.from(atob(" +
+        JSON.stringify(VIDEO_B64) +
+        "),c=>c.charCodeAt(0))],'demo.mp4',{type:'video/mp4'}));var input=document.querySelector('#aiFileInput');input.files=dt.files;input.dispatchEvent(new Event('change',{bubbles:true}));})()"
+    );
+    await waitFor(async function () {
+      var list = await evaluate("document.querySelector('#aiFileList').textContent");
+      return list.indexOf("demo.mp4") >= 0 && list.indexOf("视频") >= 0;
+    }, "视频帧提取", 15000);
+    check(
+      "视频进入视频资料列表",
+      (await evaluate("document.querySelector('#aiFileList').textContent")).indexOf("demo.mp4") >= 0
+    );
     await screenshot("ai-dialog");
     await click('[data-act="ai-generate"]');
     await waitFor(async function () {
@@ -1587,6 +1611,16 @@ function connect(ws) {
       return text.indexOf("关键是") >= 0;
     }, "AI 解答题目", 10000);
     check("问问 AI 回答显示", (await evaluate("document.querySelector('#askAiMessages').textContent")).indexOf("关键是") >= 0);
+    await evaluate(
+      "(function(){var dt=new DataTransfer();dt.items.add(new File(['附件里的补充说明'],'attach.txt',{type:'text/plain'}));var input=document.querySelector('#askAiFileInput');input.files=dt.files;input.dispatchEvent(new Event('change',{bubbles:true}));})()"
+    );
+    await waitFor(async function () {
+      return (await evaluate("document.querySelector('#askAiAttachments').textContent")).indexOf("attach.txt") >= 0;
+    }, "问问 AI 附件", 8000);
+    check(
+      "问问 AI 支持添加附件",
+      (await evaluate("document.querySelector('#askAiAttachments').textContent")).indexOf("attach.txt") >= 0
+    );
     await screenshot("ask-ai");
     await click('[data-act="ask-ai-close"]');
     await backHome();

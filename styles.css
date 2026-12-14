@@ -3229,6 +3229,49 @@ html.is-mobile-shell .kbd-hint {
   color: var(--text);
 }
 
+.ask-ai-file-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 8px 0;
+}
+
+.ask-ai-attachments {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-height: 120px;
+  overflow: auto;
+}
+
+.ask-ai-attachment {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 9px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface-2);
+  color: var(--text-2);
+  font-size: 11.5px;
+}
+
+.ask-ai-attachment span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ask-ai-attachment button {
+  border: 0;
+  background: transparent;
+  color: var(--bad);
+  cursor: pointer;
+}
+
 .ask-ai-messages {
   display: flex;
   flex-direction: column;
