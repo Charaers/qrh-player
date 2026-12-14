@@ -272,12 +272,11 @@
             <span>生成后直接导入</span>
           </label>
           <label class="check-line">
-            <input id="aiOneShot" type="checkbox" />
-            <span>一次性发送全部文件（DeepSeek 大上下文；取消后多文件按文件逐个读取）</span>
-          </label>
-          <label class="check-line">
-            <input id="aiStrictType" type="checkbox" checked />
-            <span>严格保留原题型，禁止改成简答题</span>
+            <span>生成方式</span>
+            <select id="aiMode">
+              <option value="files">按文件逐个读取（推荐；多文件时显示剩余文件数）</option>
+              <option value="all">一次性发送全部（DeepSeek 大上下文）</option>
+            </select>
           </label>
         </div>
         <p id="aiStatus" class="ai-status" aria-live="polite"></p>

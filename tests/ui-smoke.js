@@ -1302,8 +1302,8 @@ function connect(ws) {
     await click('[data-act="ai-open"]');
     check("AI 生成弹窗打开", (await evaluate('document.querySelector("#dlgAi").open')) === true);
     check(
-      "DeepSeek 默认勾选一次性生成",
-      (await evaluate("document.querySelector('#aiOneShot').checked")) === true
+      "默认按文件逐个读取模式",
+      (await evaluate("document.querySelector('#aiMode').value")) === "files"
     );
     await evaluate(
       "(function(){var p=document.querySelector('#aiPreset');p.value='custom';" +
