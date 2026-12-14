@@ -1497,6 +1497,26 @@ function connect(ws) {
     await click('[data-act="advanced-ai-consent"]');
     check("授权后开启", (await evaluate("document.querySelector('#advMaster').checked")) === true);
     check("开启后显示小开关", (await evaluate("document.querySelector('#advOnPanel').hidden")) === false);
+    check(
+      "解除全部调用上限默认关闭",
+      (await evaluate("document.querySelector('#advUnlimited').checked")) === false
+    );
+    await evaluate(
+      "(function(){var c=document.querySelector('#advUnlimited');c.checked=true;c.dispatchEvent(new Event('change',{bubbles:true}));})()"
+    );
+    await sleep(220);
+    check(
+      "解除上限后禁用次数输入",
+      (await evaluate("document.querySelector('#advMaxQuestions').disabled && document.querySelector('#advMaxRuns').disabled")) === true
+    );
+    check(
+      "解除上限开关已保存",
+      (await evaluate("localStorage.getItem('qrh.state.v1') || ''")).indexOf('"unlimited":true') >= 0
+    );
+    await evaluate(
+      "(function(){var c=document.querySelector('#advUnlimited');c.checked=false;c.dispatchEvent(new Event('change',{bubbles:true}));})()"
+    );
+    await sleep(220);
     await evaluate(
       "(function(){var k=document.querySelector('#advAiKey');if(k)k.value='test-key';})()"
     );
@@ -1511,6 +1531,27 @@ function connect(ws) {
       (await evaluate("document.querySelector('#advResult').textContent")).indexOf("AI 练习计划") >= 0
     );
     await screenshot("advanced-result");
+    const requestsBeforeLimit = aiRequests;
+    await evaluate(
+      "(function(){var m=document.querySelector('#advMaxRuns');m.value='1';m.dispatchEvent(new Event('change',{bubbles:true}));var u=document.querySelector('#advUnlimited');u.checked=false;u.dispatchEvent(new Event('change',{bubbles:true}));})()"
+    );
+    await sleep(220);
+    await click('[data-act="advanced-ai-run"]');
+    await sleep(350);
+    check("每日调用上限默认生效", aiRequests === requestsBeforeLimit);
+    await evaluate(
+      "(function(){var u=document.querySelector('#advUnlimited');u.checked=true;u.dispatchEvent(new Event('change',{bubbles:true}));})()"
+    );
+    await sleep(220);
+    await click('[data-act="advanced-ai-run"]');
+    await waitFor(async function () {
+      return aiRequests > requestsBeforeLimit;
+    }, "解除上限后继续调用", 10000);
+    check("解除全部上限后不阻塞调用", aiRequests > requestsBeforeLimit);
+    await evaluate(
+      "(function(){var u=document.querySelector('#advUnlimited');u.checked=false;u.dispatchEvent(new Event('change',{bubbles:true}));var m=document.querySelector('#advMaxRuns');m.value='3';m.dispatchEvent(new Event('change',{bubbles:true}));})()"
+    );
+    await sleep(220);
     await click('[data-act="advanced-ai-start"]');
     await sleep(220);
     check(

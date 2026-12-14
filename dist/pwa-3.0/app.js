@@ -463,6 +463,7 @@
           includeNotes: false,
           maxQuestions: 20,
           maxRuns: 3,
+          unlimited: false,
           runsDate: "",
           runsToday: 0,
           lastRunAt: 0
@@ -518,6 +519,7 @@
       includeNotes: false,
       maxQuestions: 20,
       maxRuns: 3,
+      unlimited: false,
       runsDate: "",
       runsToday: 0,
       lastRunAt: 0
@@ -3260,7 +3262,8 @@
     if (!bank) return null;
     var adv = advancedAiSettings();
     refreshCoachRunDay();
-    var max = Math.max(1, Math.min(50, Number(adv.maxQuestions) || 20));
+    var unlimited = Boolean(adv.unlimited);
+    var max = unlimited ? Infinity : Math.max(1, Math.min(50, Number(adv.maxQuestions) || 20));
     var candidates = bank.questions
       .map(function (q) {
         var ps = stateOf(bank, q);
@@ -3271,8 +3274,8 @@
       })
       .sort(function (a, b) {
         return (b.ps.lastAt || 0) - (a.ps.lastAt || 0);
-      })
-      .slice(0, max);
+      });
+    if (!unlimited) candidates = candidates.slice(0, max);
     if (!candidates.length) return null;
 
     var snapshot = {
@@ -3285,7 +3288,7 @@
         questionCount: bank.questions.length,
         chapterCount: (bank.meta.chapters || []).length
       },
-      limits: { maxQuestions: max },
+      limits: { maxQuestions: unlimited ? null : max, unlimited: unlimited },
       questions: candidates.map(function (item) {
         var q = item.q;
         var ps = item.ps;
@@ -3524,6 +3527,18 @@
     $("#advIncludeNotes").checked = Boolean(adv.includeNotes);
     $("#advMaxQuestions").value = adv.maxQuestions || 20;
     $("#advMaxRuns").value = adv.maxRuns || 3;
+    var unlimited = $("#advUnlimited");
+    if (unlimited) unlimited.checked = Boolean(adv.unlimited);
+    var maxQuestionsInput = $("#advMaxQuestions");
+    var maxRunsInput = $("#advMaxRuns");
+    if (maxQuestionsInput) maxQuestionsInput.disabled = Boolean(adv.unlimited);
+    if (maxRunsInput) maxRunsInput.disabled = Boolean(adv.unlimited);
+    var unlimitedNote = $("#advUnlimitedNote");
+    if (unlimitedNote) {
+      unlimitedNote.textContent = adv.unlimited
+        ? "已解除全部调用上限：不限制每日调用次数、单次分析题数和每题追问次数，可能产生更高 API 费用。"
+        : "默认关闭；开启后不限制每日调用次数、单次分析题数和每题追问次数，可能产生更高 API 费用。";
+    }
     var api = state.settings.ai;
     var apiInfo = $("#advApiInfo");
     if (apiInfo) {
@@ -3555,6 +3570,7 @@
     adv.includeAnswer = Boolean($("#advIncludeAnswer") && $("#advIncludeAnswer").checked);
     adv.includeExplanation = Boolean($("#advIncludeExplanation") && $("#advIncludeExplanation").checked);
     adv.includeNotes = Boolean($("#advIncludeNotes") && $("#advIncludeNotes").checked);
+    adv.unlimited = Boolean($("#advUnlimited") && $("#advUnlimited").checked);
     var maxQ = Number($("#advMaxQuestions") && $("#advMaxQuestions").value);
     var maxRuns = Number($("#advMaxRuns") && $("#advMaxRuns").value);
     adv.maxQuestions = isFinite(maxQ) ? Math.max(5, Math.min(50, Math.round(maxQ))) : 20;
@@ -3580,20 +3596,21 @@
     if (!scopes.length) scopes.push("仅答题统计");
     var summary = $("#aiConsentSummary");
     if (summary) {
+      var scopeText = adv.unlimited ? "全部已练习题目" : "最近 " + (adv.maxQuestions || 20) + " 题";
+      var limitText = adv.unlimited ? "不限（已解除全部调用上限）" : (adv.maxRuns || 3) + " 次";
       summary.innerHTML =
         "<b>API：</b>" +
         esc(api.preset || "custom") +
         " / " +
         esc(api.model || "未配置") +
-        "<br><b>发送范围：</b>最近 " +
-        (adv.maxQuestions || 20) +
-        " 题 · " +
+        "<br><b>发送范围：</b>" +
+        esc(scopeText) +
+        " · " +
         esc(scopes.join("、")) +
         " · 答题统计" +
-        "<br><b>每日上限：</b>" +
-        (adv.maxRuns || 3) +
-        " 次" +
-        "<br><b>生成内容：</b>错因分析、学习计划";
+        "<br><b>调用上限：</b>" +
+        esc(limitText) +
+        "<br><b>生成内容：</b>错因分析、学习计划、单题问答";
     }
     var agree = $("#aiConsentAgree");
     if (agree) agree.checked = false;
@@ -3825,7 +3842,7 @@
     var text = String(preset !== undefined ? preset : input ? input.value : "").trim();
     if (!text) return Promise.resolve(null);
     var userCount = (ask.messages || []).filter(function (item) { return item.role === "user"; }).length;
-    if (userCount >= 20) {
+    if (!advancedAiSettings().unlimited && userCount >= 20) {
       ask.error = "本题最多追问 20 次，请开始下一题。";
       renderAskAi();
       return Promise.resolve(null);
@@ -3882,7 +3899,7 @@
       return Promise.resolve(null);
     }
     refreshCoachRunDay();
-    if (adv.runsToday >= adv.maxRuns) {
+    if (!adv.unlimited && adv.runsToday >= adv.maxRuns) {
       if (!opts.auto) toast("今天已达到 AI 调用上限（" + adv.maxRuns + " 次）", "bad");
       return Promise.resolve(null);
     }
@@ -6277,7 +6294,7 @@
         "<ol>" +
         "<li>先在 API 配置中填写 Base URL、模型和 API Key。</li>" +
         "<li>打开「高级智能」→ 阅读授权页 → 勾选同意并开启。</li>" +
-        "<li>选择功能、发送的数据范围和每次/每天上限。</li>" +
+        "<li>选择功能、发送的数据范围和每次/每天上限；需要时可在高级智能里开启「解除全部调用上限」。</li>" +
         "<li>点「分析并生成计划」；结果只作为建议。</li>" +
         "<li>确认计划题目后，手动点「开始 AI 计划」。</li>" +
         "</ol>" +
@@ -6361,7 +6378,7 @@
       "<h3>About</h3><p>The settings footer and page footer show the current version and edition.</p>",
     "advanced-ai":
       "<h3>What it is</h3><p>Advanced Intelligence (Beta) uses your API to analyze recent practice and produce a diagnosis and study plan. Ask AI can also discuss one answered question. It never changes grading, mastery, the wrong book or bank content, and it never starts practice automatically.</p>" +
-      "<h3>Enable</h3><ol><li>Configure Base URL, model and API key in API settings.</li><li>Open Advanced Intelligence, read the consent page, check the box and enable it.</li><li>Choose features, data scope and per-run / daily limits.</li><li>Click Analyze and generate plan; review the suggestions.</li><li>Click Start AI plan yourself to begin.</li></ol>" +
+      "<h3>Enable</h3><ol><li>Configure Base URL, model and API key in API settings.</li><li>Open Advanced Intelligence, read the consent page, check the box and enable it.</li><li>Choose features, data scope and per-run / daily limits; a default-off Remove all call limits switch is available.</li><li>Click Analyze and generate plan; review the suggestions.</li><li>Click Start AI plan yourself to begin.</li></ol>" +
       "<h3>Privacy</h3><ul><li>When the master switch is off, no data is sent and no API call is made.</li><li>Only selected data is sent; stems, options and stats by default; answers, explanations and notes are off.</li><li>Auto-analysis after a session is off by default and only updates suggestions.</li><li>Bank content may be copyrighted; make sure you may send it to the selected provider.</li></ul>"
   };
 
@@ -7289,7 +7306,7 @@
         }
       });
     }
-    ["advDiagnose", "advPlan", "advAuto", "advIncludeStem", "advIncludeOptions", "advIncludeAnswer", "advIncludeExplanation", "advIncludeNotes"].forEach(
+    ["advDiagnose", "advPlan", "advAuto", "advIncludeStem", "advIncludeOptions", "advIncludeAnswer", "advIncludeExplanation", "advIncludeNotes", "advUnlimited"].forEach(
       function (id) {
         var el = document.getElementById(id);
         if (el) {

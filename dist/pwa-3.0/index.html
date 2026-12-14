@@ -618,6 +618,8 @@
             <label class="switch switch-line"><input id="advIncludeNotes" type="checkbox" /><span>我的笔记</span></label>
           </div>
           <p class="hint">默认只发送题干、选项和答题统计；正确答案、解析、笔记默认不发送，可按需开启。</p>
+          <label class="switch switch-line"><input id="advUnlimited" type="checkbox" /><span>解除全部调用上限</span></label>
+          <p class="hint" id="advUnlimitedNote">默认关闭；开启后不限制每日调用次数、单次分析题数和每题追问次数，可能产生更高 API 费用。</p>
           <div class="form-grid adv-limits">
             <label class="form-field"><span>每次最多分析题目</span><input id="advMaxQuestions" type="number" min="5" max="50" step="1" value="20" /></label>
             <label class="form-field"><span>每天最多调用次数</span><input id="advMaxRuns" type="number" min="1" max="10" step="1" value="3" /></label>

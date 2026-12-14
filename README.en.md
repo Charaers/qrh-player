@@ -46,7 +46,7 @@ Requires JDK 17/21 and Android SDK (`platforms;android-34`, `build-tools;34.0.0`
 
 ## PWA
 
-The deployable PWA is in `dist/pwa/` (3.1 Beta); the zip is [`dist/QRH-3.1-beta-PWA.zip`](dist/QRH-3.1-beta-PWA.zip) (approx. 654 KB, includes PDF.js / KaTeX). The stable 3.0 PWA is in `dist/pwa-3.0/`:
+The deployable PWA is in `dist/pwa/` (3.1 Beta); the zip is [`dist/QRH-3.1-beta-PWA.zip`](dist/QRH-3.1-beta-PWA.zip) (approx. 655 KB, includes PDF.js / KaTeX). The stable 3.0 PWA is in `dist/pwa-3.0/`:
 
 - **Deploy**: upload `dist/pwa` to any HTTPS static host (use `dist/pwa-3.0` for stable) (Netlify Drop, GitHub Pages, Vercel, Cloudflare Pages).
 - **Preview locally**: `node tools/serve.js 8080 --dir dist/pwa` (use `dist/pwa-3.0` for stable) (Service Workers only work on `localhost`, not LAN HTTP).
@@ -101,7 +101,7 @@ Use the **⚙ Settings** button in the top bar:
 - **Explicit consent page**: data scope, third-party API, cost and copyright notice must be read and accepted before enabling
 - **Granular switches**: error diagnosis, study plan, auto-analysis after practice, plus data scope for stems, options, answers, explanations and notes
 - **Manual constraints**: AI only suggests; you must click Analyze and generate plan and Start AI plan; it never changes grading, mastery, the wrong book or bank content
-- **Limits**: 5–50 questions per run and 1–10 calls per day; results are cached and no new request is made after disabling
+- **Limits**: 5–50 questions per run and 1–10 calls per day; results are cached and no new request is made after disabling. A default-off "Remove all call limits" switch removes daily, per-analysis and per-question limits; API costs may increase
 - **Phase 2 scope**: AI error diagnosis plus a personalized plan; no automatic variant-question generation yet
 - **API key**: local only; use a remembered key or a temporary key that is never written to state or backups
 
