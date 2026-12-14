@@ -1378,13 +1378,13 @@ function connect(ws) {
       "AI API 生成并自动导入",
       (await evaluate("document.querySelector('.hero h1').textContent")).indexOf("AI 生成测试") >= 0
     );
-    check("超过 50 题自动分批", aiRequests === 4, "requests=" + aiRequests);
+    check("超过 50 题自动分批", aiRequests === 8, "requests=" + aiRequests);
     check("图片作为视觉输入发送", aiSawImage === true);
     check(
       "分批结果全部合并",
       (await evaluate(
         "(function(){var s=JSON.parse(localStorage.getItem('qrh.state.v1'));var b=s.banks[s.activeId];return b.questions.length;})()"
-      )) === 4
+      )) === 8
     );
     check("AI 生成后关闭弹窗", (await evaluate('document.querySelector("#dlgAi").open')) === false);
     check(

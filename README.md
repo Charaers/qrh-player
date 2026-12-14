@@ -46,7 +46,7 @@ powershell -ExecutionPolicy Bypass -File tools/build-apk.ps1
 
 ## PWA（手机安装到桌面）
 
-PWA 资源已生成在 `dist/pwa/`（3.1 Beta），压缩包为 [`dist/QRH-3.1-beta-PWA.zip`](dist/QRH-3.1-beta-PWA.zip)（约 2204 KB，含 PDF.js / KaTeX）；3.0 稳定版 PWA 在 `dist/pwa-3.0/`：
+PWA 资源已生成在 `dist/pwa/`（3.1 Beta），压缩包为 [`dist/QRH-3.1-beta-PWA.zip`](dist/QRH-3.1-beta-PWA.zip)（约 2205 KB，含 PDF.js / KaTeX）；3.0 稳定版 PWA 在 `dist/pwa-3.0/`：
 
 - **部署**：把 `dist/pwa` 整个目录上传到任意 HTTPS 静态托管即可，例如 Netlify Drop（直接拖文件夹）、GitHub Pages、Vercel、Cloudflare Pages；稳定版用 `dist/pwa-3.0`。
 - **本地预览**：`node tools/serve.js 8080 --dir dist/pwa`（只有 `localhost` 能注册 Service Worker；局域网 http 不行）；稳定版用 `dist/pwa-3.0`。
@@ -62,7 +62,7 @@ Android 版会通过原生 HTTP 桥调用你配置的 API，避开 WebView CORS�
 
 - **下载题库规则一键包**：[题库规则一键包.md](题库规则一键包.md)（约 24 KB，单文件，直接上传给大模型）
 - **去 DeepSeek 生成**：自动打开 `https://chat.deepseek.com/?q=...` 并预填生成指令，同时把指令复制到剪贴板兜底；受浏览器安全限制，一键包与资料仍需手动上传
-- **用 API 生成**：在 QRH 内填写服务商、Base URL、模型和 API Key，上传任意文件 / 整个文件夹资料（支持 RAR / 7z 解压、视频帧与音频转写）（文本、PDF、Word、PPT、Excel、EPUB、ZIP、图片、音频等；选择 DeepSeek 时音频自动调用 ASR 转写），自动检测题量、生成 QBF、校验、修复并导入；支持 DeepSeek、OpenAI、通义千问、Moonshot、OpenRouter、Ollama 等 OpenAI 兼容接口
+- **用 API 生成**：在 QRH 内填写服务商、Base URL、模型和 API Key，上传任意文件 / 整个文件夹资料（支持 RAR / 7z 解压、视频帧与音频转写；大批量按题号分批，避免截断）（文本、PDF、Word、PPT、Excel、EPUB、ZIP、图片、音频等；选择 DeepSeek 时音频自动调用 ASR 转写），自动检测题量、生成 QBF、校验、修复并导入；支持 DeepSeek、OpenAI、通义千问、Moonshot、OpenRouter、Ollama 等 OpenAI 兼容接口
 - **复制规则包**：把完整 Markdown 复制到剪贴板，适合直接粘贴到任意模型
 
 API Key 只保存在本机，可选记住；不会写进备份。完整配置、支持的文件和常见错误见 [standard/ai-api.md](standard/ai-api.md)。
@@ -197,7 +197,7 @@ node tools/qbf-cli.js convert bank.qbf.json --to legacy -o 旧格式.json
 - **三级标签**：一级题型（自动）→ 二级知识点（`chapter` + `tags`）→ 三级重点题（`important`，仅重点题显示）；首页支持「只看重点题」筛选。
 - **子题库**：默认按 `chapter` 自动分组，也可用 `meta.groups` 跨章节自定义；首页可切换「总题库 / 子题库」，子题库与章节都支持多选，练习范围取并集，至少保留一项。
 - **导入**：QBF 2.1、旧版 JSON、CSV / TSV（Excel 复制粘贴）、拖拽、多选文件、API / URL 自动导入；兼容 UTF-8 与 GBK。
-- **AI 生成题库**：一键下载 QBF 规则包、复制规则包、跳转 DeepSeek 并预填严格 JSON 指令；也可在软件内配置任意 OpenAI 兼容 API，上传任意文件 / 整个文件夹资料（支持 RAR / 7z 解压、视频帧与音频转写）（文本、PDF、Word、PPT、Excel、EPUB、ZIP、图片、音频等；选择 DeepSeek 时音频自动调用 ASR 转写）后自动生成、校验、修复并导入。规则包强约束「首字符 `{`、末字符 `}`」，导入器可自动提取被文字/代码块包裹的 JSON。
+- **AI 生成题库**：一键下载 QBF 规则包、复制规则包、跳转 DeepSeek 并预填严格 JSON 指令；也可在软件内配置任意 OpenAI 兼容 API，上传任意文件 / 整个文件夹资料（支持 RAR / 7z 解压、视频帧与音频转写；大批量按题号分批，避免截断）（文本、PDF、Word、PPT、Excel、EPUB、ZIP、图片、音频等；选择 DeepSeek 时音频自动调用 ASR 转写）后自动生成、校验、修复并导入。规则包强约束「首字符 `{`、末字符 `}`」，导入器可自动提取被文字/代码块包裹的 JSON。
 - **七种模式**：智能、顺序、随机、错题重练、今日复习、收藏题、只练新题；支持章节 / 知识点 / 掌握度筛选与每轮题量。
 - **记忆曲线**：答对后 1 天 → 3 天 → 按难度递增（简化 SM-2）；答错当天重现并进错题本，连续答对两次自动移出。
 - **统计**：总正确率、分章节正确率、薄弱知识点、掌握度分布、今日练习量、连续打卡。
