@@ -251,6 +251,32 @@ function connect(ws) {
     check("没有横向溢出", (await evaluate("document.documentElement.scrollWidth <= window.innerWidth + 1")) === true);
     await screenshot("home");
 
+    console.log("\n教程与 API 帮助");
+    await click('[data-act="help"][data-topic="home"]');
+    check("首页教程打开", (await evaluate('document.querySelector("#dlgTutorial").open')) === true);
+    check(
+      "教程包含新手步骤",
+      (await evaluate("document.querySelector('#tutorialBody').textContent")).indexOf("第一次使用") >= 0
+    );
+    await screenshot("tutorial-home");
+    await click('[data-act="tutorial-close"]');
+    await click('[data-act="import-open"]');
+    await click('[data-act="ai-open"]');
+    await click('#dlgAi [data-act="help"][data-topic="ai"]');
+    check(
+      "AI 教程包含 Key 创建",
+      (await evaluate("document.querySelector('#tutorialBody').textContent")).indexOf("API Key 怎么创建") >= 0
+    );
+    await click('#tutorialBody [data-act="help"][data-topic="ai-key"]');
+    check(
+      "API Key 教程包含服务商",
+      (await evaluate("document.querySelector('#tutorialBody').textContent")).indexOf("DeepSeek") >= 0
+    );
+    await screenshot("tutorial-api-key");
+    await click('[data-act="tutorial-close"]');
+    await click('[data-act="ai-close"]');
+    await click('[data-act="close-import"]');
+
     console.log("\n多题库切换");
     await evaluate(
       "(function(){var s=document.querySelector('#bankSelect'); s.value=s.options[1].value; s.dispatchEvent(new Event('change',{bubbles:true}));})()"

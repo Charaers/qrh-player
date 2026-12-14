@@ -26,7 +26,7 @@ QRH 同时提供 **QBF 1.0（Question Bank Format）** 开放题库标准：题�
 | --- | --- | --- |
 | 浏览器 / 单文件 | 双击 `index.html`，或 `dist/*-单文件版.html` | ✅ |
 | PWA | 部署到 HTTPS 静态托管 → 手机「添加到主屏幕」 | ✅ |
-| Android APK | 直接安装 [`dist/QRH-2.5.2.apk`](dist/QRH-2.5.2.apk)（593 KB，含 PDF/Word、LaTeX、自动分批生成） | ✅ 已在 Android 14 模拟器验证 |
+| Android APK | 直接安装 [`dist/QRH-2.6.0.apk`](dist/QRH-2.6.0.apk)（597 KB，含 ? 教程 / PDF/Word / LaTeX / 自动分批） | ✅ 已在 Android 14 模拟器验证 |
 | iOS IPA | 需要 macOS + Xcode + Apple 签名 | ⛔ 暂无，见 [mobile/README.md](mobile/README.md) |
 
 APK 是 **debug 签名**，可直接侧载自用；重新构建：
@@ -65,6 +65,14 @@ API Key 只保存在本机，可选记住；不会写进备份。完整配置、
 一键包内容：QBF 1.0 字段规范、五种题型、判题规则、ID/标签/重点题约定、资料处理原则、自检清单、完整示例，以及机器可读 Schema。老师只需把「一键包 + 教材 / 试卷 / 笔记」一起上传，模型就会输出可导入的 QBF JSON。
 
 源文件：[standard/llm-kit.md](standard/llm-kit.md)；生成脚本：`node tools/build-llm-kit.js`。
+
+## 内置教程
+
+软件内各处都有 **?** 按钮：
+
+- 顶部「? 教程」：首页、练习方式、学习概览的完整说明
+- 导入、AI 生成、做题、答题卡、浏览题库、笔记、标签组、报告、题目编辑、备份等界面都有对应的 ? 教程
+- AI 弹窗里的「API Key 怎么获取？」提供 DeepSeek / OpenAI / 通义千问 / Moonshot / OpenRouter / Ollama 的控制台入口、Base URL 和模型示例
 
 ## API 自动导入
 

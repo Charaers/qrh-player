@@ -1554,7 +1554,9 @@
       storageNotice +
       toolStrip +
       '<section class="block">' +
-      '<div class="block-head"><h2>选择练习方式</h2><span class="muted">先选范围 / 筛选，再开始</span></div>' +
+      '<div class="block-head"><h2>选择练习方式' +
+      helpButton("home") +
+      '</h2><span class="muted">先选范围 / 筛选，再开始</span></div>' +
       '<div class="filters">' +
       typeRow +
       chapterRow +
@@ -1618,7 +1620,9 @@
       "</section>" +
       '<section class="stats-grid">' +
       '<article class="card">' +
-      '<div class="block-head stats-head"><h2>学习概览</h2>' +
+      '<div class="block-head stats-head"><h2>学习概览' +
+      helpButton("stats") +
+      "</h2>" +
       '<label class="switch switch-inline"><input type="checkbox" data-filter="statsFollow"' +
       (statsFollow ? " checked" : "") +
       "><span>统计跟随筛选</span></label></div>" +
@@ -1652,7 +1656,9 @@
       "</div>" +
       "</article>" +
       '<article class="card">' +
-      '<div class="block-head"><h2>薄弱知识点</h2><span class="muted">点击查看错题</span></div>' +
+      '<div class="block-head"><h2>薄弱知识点' +
+      helpButton("stats") +
+      '</h2><span class="muted">点击查看错题</span></div>' +
       '<div class="chips">' +
       weakChips +
       "</div>" +
@@ -1681,7 +1687,9 @@
       "</article>" +
       "</section>" +
       '<section class="card manage">' +
-      "<h2>题库管理</h2>" +
+      "<h2>题库管理" +
+      helpButton("backup") +
+      "</h2>" +
       '<p class="manage-meta">题目格式：' +
       formatText +
       " · 导入时间：" +
@@ -1965,7 +1973,9 @@
 
     if (phase === "self" || phase === "graded") {
       feedback +=
-        '<div class="note-preview"><div class="note-head"><b>我的笔记</b><button class="btn btn-ghost btn-sm" type="button" data-act="note-open">' +
+        '<div class="note-preview"><div class="note-head"><b>我的笔记</b>' +
+        helpButton("notes") +
+        '<button class="btn btn-ghost btn-sm" type="button" data-act="note-open">' +
         (qNote ? "编辑笔记" : "记笔记") +
         "</button></div>" +
         (qNote ? '<p class="note-text">' + rich(qNote) + "</p>" : '<p class="muted">还没有笔记，记下易错点或解题思路。</p>') +
@@ -2105,7 +2115,9 @@
       "</article>" +
       '<aside class="side">' +
       '<div class="card card-tight">' +
-      '<div class="side-head"><h3>答题卡</h3><span class="muted">已答 ' +
+      '<div class="side-head"><h3>答题卡' +
+      helpButton("practice") +
+      '</h3><span class="muted">已答 ' +
       answered +
       "/" +
       total +
@@ -4592,6 +4604,251 @@
     toast("笔记已删除");
   }
 
+  var HELP_TOPICS = {
+    home: {
+      title: "QRH 使用教程",
+      body:
+        "<h3>第一次使用</h3>" +
+        "<ol>" +
+        "<li>点右上角「＋ 导入题库」，拖入 QBF / JSON / CSV 文件，或点「用 API 生成」让模型生成。</li>" +
+        "<li>在首页选练习范围：总题库或子题库；可多选章节和题型。</li>" +
+        "<li>选一种练习方式开始。做错的题自动进错题本，答对后按记忆曲线安排复习。</li>" +
+        "<li>首页「学习概览」里的薄弱知识点、错题本、今日到期等卡片都可以点击查看题目。</li>" +
+        "</ol>" +
+        "<h3>界面区域</h3>" +
+        "<ul>" +
+        "<li><b>顶部</b>：切换题库、导入、教程、格式说明。</li>" +
+        "<li><b>首页</b>：题库概况、练习范围、筛选、练习方式、学习概览、题库管理。</li>" +
+        "<li><b>工具入口</b>：浏览题库、我的笔记、标签组。</li>" +
+        "</ul>" +
+        "<div class=\'tutorial-callout\'>所有练习数据只保存在本机浏览器。换设备前，请在「题库管理」里备份全部数据。</div>"
+    },
+    practice: {
+      title: "做题页教程",
+      body:
+        "<h3>答题</h3>" +
+        "<ul>" +
+        "<li>单选题、判断题：点击选项立即判题。</li>" +
+        "<li>多选题、填空题、简答题：选择/填写后点「提交答案」。</li>" +
+        "<li>快捷键：A–D 选项，Enter 提交/下一题，← → 切换，S 收藏。</li>" +
+        "<li>简答题对照参考答案自评，关键词只作提示，不自动判分。</li>" +
+        "</ul>" +
+        "<h3>答题卡</h3>" +
+        "<ul>" +
+        "<li>可按全部 / 错题 / 未答 / 收藏筛选，输入题号跳转。</li>" +
+        "<li>题目右上角可以收藏、加入标签组、编辑题目。</li>" +
+        "<li>答题后可以记笔记，笔记会保存到该题。</li>" +
+        "</ul>" +
+        "<h3>退出</h3>" +
+        "<p>练习进度自动保存。点左上角返回首页会先询问，选择「保存并退出」即可下次继续。</p>"
+    },
+    stats: {
+      title: "学习概览怎么看",
+      body:
+        "<h3>薄弱知识点</h3>" +
+        "<p>显示当前错题本里按知识点聚合的题目数量。点标签会打开对应错题列表，数字是题目数，不是错误次数。</p>" +
+        "<h3>掌握度</h3>" +
+        "<ul>" +
+        "<li><b>生题</b>：没做过。</li>" +
+        "<li><b>薄弱</b>：做错过或正确率较低。</li>" +
+        "<li><b>学习中</b>：开始答对，但还不稳定。</li>" +
+        "<li><b>熟题</b>：答对 ≥2 次、正确率 ≥70%。</li>" +
+        "<li><b>掌握</b>：答对 ≥4 次、连续 ≥3 次、正确率 ≥80%，且不在错题本。</li>" +
+        "</ul>" +
+        "<h3>题量与状态</h3>" +
+        "<p>错题本、收藏、今日到期复习、还没做过都是按钮。点进去可以看题，也能「只练这些题」。</p>" +
+        "<div class=\'tutorial-callout\'>「今日到期」按记忆曲线计算，包含逾期未复习的题；和错题本不是同一个概念。</div>"
+    },
+    import: {
+      title: "导入题库教程",
+      body:
+        "<h3>三种导入方式</h3>" +
+        "<ol>" +
+        "<li><b>文件</b>：拖入或选择 .qbf.json / .json / .csv，可一次多个。</li>" +
+        "<li><b>粘贴</b>：把模型输出的 JSON 或 Excel 复制的 CSV 贴进来。</li>" +
+        "<li><b>API / URL</b>：填一个返回题库的地址，QRH 拉取后导入；接口需要允许 CORS。</li>" +
+        "</ol>" +
+        "<h3>格式</h3>" +
+        "<p>推荐 QBF 1.0；也兼容旧版 JSON 和 CSV。点「格式说明」可以看完整字段。</p>" +
+        "<h3>预览与覆盖</h3>" +
+        "<ul>" +
+        "<li>有无效题时先显示预览，可以「只导入有效题」。</li>" +
+        "<li>同名题库不会静默覆盖，会先显示新增 / 修改 / 删除差异。</li>" +
+        "<li>导入后会自动切换到新题库首页。</li>" +
+        "</ul>" +
+        "<div class=\'tutorial-callout\'>没有现成题库时，点「用 API 生成」，让模型按资料生成 QBF。</div>"
+    },
+    ai: {
+      title: "AI 生成题库教程",
+      body:
+        "<h3>准备工作</h3>" +
+        "<ol>" +
+        "<li>在模型服务商的控制台创建一个 API Key。</li>" +
+        "<li>确认服务商提供 OpenAI 兼容接口，并拿到 Base URL 和模型名。</li>" +
+        "<li>回到 QRH：导入题库 →「用 API 生成」。</li>" +
+        "</ol>" +
+        "<div class=\'tutorial-actions\'><button class=\'btn btn-sm btn-primary\' type=\'button\' data-act=\'help\' data-topic=\'ai-key\'>API Key 怎么创建？</button></div>" +
+        "<h3>填写</h3>" +
+        "<ul>" +
+        "<li><b>服务商</b>：可先选预设，再按需改 Base URL / 模型。</li>" +
+        "<li><b>API Base URL</b>：一般填到 <code>/v1</code>，QRH 会补 <code>/chat/completions</code>。</li>" +
+        "<li><b>模型</b>：例如 <code>deepseek-chat</code>、<code>gpt-4o-mini</code>、<code>qwen-plus</code>。</li>" +
+        "<li><b>API Key</b>：粘贴后可直接生成；勾选「记住」才会保存在本机。</li>" +
+        "</ul>" +
+        "<h3>资料与生成</h3>" +
+        "<ul>" +
+        "<li>可粘贴文本，或添加 txt / md / csv / json / PDF / Word（docx）。</li>" +
+        "<li>PDF / Word 在浏览器本地提取文字，扫描版 PDF 需要先 OCR。</li>" +
+        "<li>题量完全自动判断；题目多时自动分批请求并合并，不设上限。</li>" +
+        "<li>生成结果会做 QBF 校验；失败会自动请求修复一次。</li>" +
+        "<li>默认「生成后直接导入」，有警告或同名题库时会先预览。</li>" +
+        "</ul>" +
+        "<div class=\'tutorial-callout\'>API Key 只会发送到你填写的 Base URL。浏览器直连可能被 CORS 拦截；遇到错误时请换用支持浏览器调用的接口或代理地址。</div>"
+    },
+    "ai-key": {
+      title: "API Key 创建教程",
+      body:
+        "<h3>通用步骤</h3>" +
+        "<ol>" +
+        "<li>注册并登录服务商控制台。</li>" +
+        "<li>找到「API Keys / API 密钥」。</li>" +
+        "<li>新建 Key，复制保存；多数 Key 只显示一次。</li>" +
+        "<li>回到 QRH 的「用 API 生成」，粘贴 Key，选对应 Base URL 和模型。</li>" +
+        "</ol>" +
+        "<div class=\'tutorial-provider\'><b>DeepSeek</b>" +
+        "<p>Base URL：<code>https://api.deepseek.com/v1</code>；模型：<code>deepseek-chat</code></p>" +
+        "<p>控制台 → API Keys → 创建。</p>" +
+        "<div class=\'tutorial-actions\'><button class=\'btn btn-sm\' type=\'button\' data-act=\'open-url\' data-url=\'https://platform.deepseek.com/api_keys\'>打开 DeepSeek 控制台</button></div></div>" +
+        "<div class=\'tutorial-provider\'><b>OpenAI</b>" +
+        "<p>Base URL：<code>https://api.openai.com/v1</code>；模型：<code>gpt-4o-mini</code> 等。</p>" +
+        "<p>Platform → API keys → Create new secret key。</p>" +
+        "<div class=\'tutorial-actions\'><button class=\'btn btn-sm\' type=\'button\' data-act=\'open-url\' data-url=\'https://platform.openai.com/api-keys\'>打开 OpenAI 控制台</button></div></div>" +
+        "<div class=\'tutorial-provider\'><b>通义千问（阿里云百炼）</b>" +
+        "<p>Base URL：<code>https://dashscope.aliyuncs.com/compatible-mode/v1</code>；模型：<code>qwen-plus</code>。</p>" +
+        "<p>百炼控制台 → API-KEY 管理 → 创建。</p>" +
+        "<div class=\'tutorial-actions\'><button class=\'btn btn-sm\' type=\'button\' data-act=\'open-url\' data-url=\'https://bailian.console.aliyun.com/\'>打开百炼控制台</button></div></div>" +
+        "<div class=\'tutorial-provider\'><b>Moonshot</b>" +
+        "<p>Base URL：<code>https://api.moonshot.cn/v1</code>；模型：<code>moonshot-v1-8k</code>。</p>" +
+        "<div class=\'tutorial-actions\'><button class=\'btn btn-sm\' type=\'button\' data-act=\'open-url\' data-url=\'https://platform.moonshot.cn/console/api-keys\'>打开 Moonshot 控制台</button></div></div>" +
+        "<div class=\'tutorial-provider\'><b>OpenRouter</b>" +
+        "<p>Base URL：<code>https://openrouter.ai/api/v1</code>；模型：<code>openrouter/auto</code> 或具体模型 ID。</p>" +
+        "<div class=\'tutorial-actions\'><button class=\'btn btn-sm\' type=\'button\' data-act=\'open-url\' data-url=\'https://openrouter.ai/keys\'>打开 OpenRouter Keys</button></div></div>" +
+        "<div class=\'tutorial-provider\'><b>本地 Ollama</b>" +
+        "<p>安装并运行 Ollama 后，Base URL 填 <code>http://localhost:11434/v1</code>，模型填已下载的模型名（如 <code>llama3.1</code>），API Key 可留空。</p>" +
+        "<p>跨域访问时设置环境变量 <code>OLLAMA_ORIGINS=*</code> 后重启（仅本机使用）。</p>" +
+        "<div class=\'tutorial-actions\'><button class=\'btn btn-sm\' type=\'button\' data-act=\'open-url\' data-url=\'https://ollama.com/download\'>下载 Ollama</button></div></div>" +
+        "<div class=\'tutorial-callout\'>Key 相当于账号密码：不要发到公开群、不要写进题库、不要上传到 GitHub。公共电脑上不要勾选「记住 API Key」。</div>"
+    },
+    notes: {
+      title: "笔记教程",
+      body:
+        "<h3>怎么记</h3>" +
+        "<p>答题出现答案后，题目下方有「我的笔记」区域，点「记笔记」即可保存。也可以在浏览题库里给任意题记笔记。</p>" +
+        "<h3>在哪里看</h3>" +
+        "<ul>" +
+        "<li>首页「我的笔记」：全部笔记列表。</li>" +
+        "<li>题目下方：再次做到同一题会显示已有笔记。</li>" +
+        "<li>浏览题库：搜索框可以搜笔记内容。</li>" +
+        "</ul>" +
+        "<p>笔记按题库保存在本机，并会随「备份全部数据」一起导出。</p>"
+    },
+    groups: {
+      title: "标签组教程",
+      body:
+        "<h3>创建</h3>" +
+        "<p>打开首页「标签组」或做题页的 🏷 图标，输入名称即可新建，例如「易错题」「考前再看」。</p>" +
+        "<h3>加入题目</h3>" +
+        "<ul>" +
+        "<li>浏览题库：点题目下方「加入标签组」。</li>" +
+        "<li>做题页：点题目右上角 🏷。</li>" +
+        "<li>一个组可以放多道题，一道题也可以属于多个组。</li>" +
+        "</ul>" +
+        "<h3>使用</h3>" +
+        "<p>首页「标签组」可以查看、删除或进入组内浏览；做题时题目顶部会显示所属标签组。</p>"
+    },
+    browse: {
+      title: "浏览题库教程",
+      body:
+        "<h3>能看什么</h3>" +
+        "<p>浏览当前题库的全部题干、选项、答案、解析、章节、标签、笔记和标签组。支持搜索题干 / 章节 / 知识点 / 笔记 / 组名，也支持题型筛选。</p>" +
+        "<h3>能做什么</h3>" +
+        "<ul>" +
+        "<li>记笔记、加入标签组、编辑题目。</li>" +
+        "<li>从错题本 / 收藏 / 今日到期 / 未做列表进入时，可以「只练这些题」。</li>" +
+        "<li>按标签组进入时只显示组内题目。</li>" +
+        "</ul>"
+    },
+    report: {
+      title: "学习报告教程",
+      body:
+        "<h3>报告内容</h3>" +
+        "<ul>" +
+        "<li>总题数、已练、正确率、错题本、收藏、今日到期。</li>" +
+        "<li>分题型 / 分章节 / 分子题库正确率。</li>" +
+        "<li>样本少时会提示，避免用 1–2 题判断掌握度。</li>" +
+        "</ul>" +
+        "<p>可以导出 CSV，用 Excel 打开继续分析。</p>"
+    },
+    editor: {
+      title: "题目编辑教程",
+      body:
+        "<h3>编辑当前题</h3>" +
+        "<p>做题页点题目右上角的编辑图标，或在浏览题库里点「编辑题目」。可改题干、选项、答案、解析、章节、标签、难度、重点标记。</p>" +
+        "<h3>新增题目</h3>" +
+        "<p>题库管理里可以新增题目。填空题答案用 <code>|</code> 分隔多个可接受写法；多选题答案用逗号分隔字母。</p>" +
+        "<p>LaTeX 公式用 <code>$...$</code> 或 <code>$$...$$</code>。</p>"
+    },
+    backup: {
+      title: "备份与数据教程",
+      body:
+        "<h3>数据在哪</h3>" +
+        "<p>题库、练习记录、笔记、标签组都保存在当前浏览器的 <code>localStorage</code>，不会上传到 QRH 服务器。</p>" +
+        "<h3>备份</h3>" +
+        "<ol>" +
+        "<li>首页「题库管理」→「备份全部数据」。</li>" +
+        "<li>会下载一个 <code>QRH备份-日期.json</code>；换设备或清理浏览器前先备份。</li>" +
+        "<li>恢复时点「从备份恢复」，同名题库和记录会合并。</li>" +
+        "</ol>" +
+        "<div class=\'tutorial-callout\'>清理浏览器数据、卸载 App 会丢记录；API Key 不在备份文件里，换设备后需要重新填写。</div>"
+    }
+  };
+
+  function helpButton(topic, label) {
+    return (
+      '<button class="help-btn" type="button" data-act="help" data-topic="' +
+      esc(topic) +
+      '" aria-label="' +
+      esc(label || "查看教程") +
+      '" title="' +
+      esc(label || "查看教程") +
+      '">?</button>'
+    );
+  }
+
+  function openExternal(url) {
+    var value = String(url || "").trim();
+    if (!/^https?:\/\//i.test(value)) return;
+    var bridge = window.QRHAndroid || window.QuizFlowAndroid;
+    if (bridge && typeof bridge.openUrl === "function") {
+      try {
+        bridge.openUrl(value);
+        return;
+      } catch (error) {
+        /* 回退到 window.open */
+      }
+    }
+    window.open(value, "_blank", "noopener,noreferrer");
+  }
+
+  function openTutorial(topic) {
+    var item = HELP_TOPICS[topic] || HELP_TOPICS.home;
+    var title = $("#dlgTutorialTitle");
+    var body = $("#tutorialBody");
+    if (title) title.textContent = item.title;
+    if (body) body.innerHTML = item.body;
+    openDialog("#dlgTutorial");
+  }
+
   function openHelp() {
     closeImport();
     openDialog("#dlgHelp");
@@ -4767,6 +5024,19 @@
     },
     "open-ai": function () {
       openAiBox();
+    },
+    "help": function (el) {
+      openTutorial(el.dataset.topic || "home");
+    },
+    "tutorial-close": function () {
+      closeDialog("#dlgTutorial");
+    },
+    "tutorial-format": function () {
+      closeDialog("#dlgTutorial");
+      openHelp();
+    },
+    "open-url": function (el) {
+      openExternal(el.dataset.url);
     },
     "format-help": function () {
       openHelp();
@@ -5420,7 +5690,7 @@
     }
 
     window.QRH = Object.assign(window.QRH || {}, {
-      version: "2.5.2",
+      version: "2.6.0",
       importBank: importBankApi,
       importFromUrl: importFromUrl,
       extractText: extractAiFileText,

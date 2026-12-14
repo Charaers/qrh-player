@@ -2276,6 +2276,113 @@ kbd {
   font-weight: 700;
 }
 
+.help-btn {
+  display: inline-grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  margin-left: 4px;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  background: var(--brand-soft);
+  color: var(--brand);
+  font: inherit;
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 1;
+  vertical-align: middle;
+  cursor: pointer;
+}
+
+.help-btn:hover {
+  border-color: var(--brand);
+}
+
+.help-inline {
+  padding: 0 2px;
+  border: 0;
+  background: transparent;
+  color: var(--brand);
+  font: inherit;
+  font-size: 10.5px;
+  font-weight: 500;
+  text-decoration: underline dotted;
+  cursor: pointer;
+}
+
+.tutorial-body h3 {
+  margin: 18px 0 8px;
+  color: var(--text);
+  font-size: 14px;
+}
+
+.tutorial-body h3:first-child {
+  margin-top: 0;
+}
+
+.tutorial-body p,
+.tutorial-body li {
+  color: var(--text-2);
+  font-size: 12.5px;
+  line-height: 1.75;
+}
+
+.tutorial-body ol,
+.tutorial-body ul {
+  margin: 6px 0 12px;
+  padding-left: 20px;
+}
+
+.tutorial-body code {
+  padding: 1px 5px;
+  border-radius: 5px;
+  background: var(--surface-2);
+  color: var(--text);
+  font-size: 11.5px;
+}
+
+.tutorial-callout {
+  margin: 12px 0;
+  padding: 10px 12px;
+  border-left: 3px solid var(--brand);
+  border-radius: 0 8px 8px 0;
+  background: var(--brand-soft);
+  color: var(--text-2);
+  font-size: 12px;
+  line-height: 1.65;
+}
+
+.tutorial-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 8px 0 14px;
+}
+
+.tutorial-provider {
+  margin: 10px 0;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface-2);
+}
+
+.tutorial-provider b {
+  display: block;
+  margin-bottom: 4px;
+  color: var(--text);
+  font-size: 12.5px;
+}
+
+.tutorial-provider p {
+  margin: 2px 0;
+}
+
+.tutorial-provider .tutorial-actions {
+  margin: 6px 0 0;
+}
+
 .dialog-body {
   max-height: min(72vh, 660px);
   padding: 20px;
