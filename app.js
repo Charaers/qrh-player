@@ -71,6 +71,20 @@
     list: "这个列表里没有可练习的题目。"
   };
 
+  var AI_PRESETS = {
+    deepseek: { label: "DeepSeek", baseUrl: "https://api.deepseek.com/v1", model: "deepseek-chat" },
+    openai: { label: "OpenAI", baseUrl: "https://api.openai.com/v1", model: "gpt-4o-mini" },
+    qwen: { label: "通义千问", baseUrl: "https://dashscope.aliyuncs.com/compatible-mode/v1", model: "qwen-plus" },
+    moonshot: { label: "Moonshot", baseUrl: "https://api.moonshot.cn/v1", model: "moonshot-v1-8k" },
+    openrouter: { label: "OpenRouter", baseUrl: "https://openrouter.ai/api/v1", model: "openrouter/auto" },
+    ollama: { label: "本地 Ollama", baseUrl: "http://localhost:11434/v1", model: "llama3.1" },
+    custom: { label: "自定义", baseUrl: "", model: "" }
+  };
+  var AI_KEY_STORAGE = "qrh.ai.key.v1";
+  var AI_MAX_FILES = 10;
+  var AI_MAX_FILE_BYTES = 2 * 1024 * 1024;
+  var AI_MAX_SOURCE_CHARS = 120000;
+
   /** DeepSeek 支持 ?q= 预填；这里放一段足够模型理解任务的短指令 */
   var DEEPSEEK_PROMPT =
     "请先阅读我上传的《题库规则一键包.md》，严格按其中 QBF 1.0 规则工作。" +
@@ -275,6 +289,15 @@
     { statsFollowFilter: false, timerEnabled: false, recentBanks: [], lastBackupAt: null },
     state.settings || {}
   );
+  state.settings.ai = Object.assign(
+    {
+      preset: "deepseek",
+      baseUrl: AI_PRESETS.deepseek.baseUrl,
+      model: AI_PRESETS.deepseek.model,
+      rememberKey: false
+    },
+    state.settings.ai || {}
+  );
 
   var ui = {
     view: "home",
@@ -293,6 +316,8 @@
     browseResultIds: [],
     noteQid: null,
     groupQid: null,
+    aiFiles: [],
+    aiBusy: false,
     installPrompt: null,
     lastFocus: null,
     focusStack: [],
@@ -2400,6 +2425,7 @@
     }
     ui.pendingImport = null;
     closeDialog("#dlgPreview");
+    closeDialog("#dlgAi");
     closeImport();
     ui.view = "home";
     ui.session = null;
@@ -2699,6 +2725,371 @@
           throw error;
         }
       );
+  }
+
+  function aiKeyFromStorage() {
+    try {
+      return localStorage.getItem(AI_KEY_STORAGE) || "";
+    } catch (error) {
+      return "";
+    }
+  }
+
+  function saveAiConfig() {
+    var preset = $("#aiPreset");
+    var baseUrl = $("#aiBaseUrl");
+    var model = $("#aiModel");
+    var key = $("#aiKey");
+    var remember = $("#aiRemember");
+    if (!baseUrl || !model) return null;
+    var config = {
+      preset: preset ? preset.value : "custom",
+      baseUrl: baseUrl.value.trim(),
+      model: model.value.trim(),
+      rememberKey: Boolean(remember && remember.checked)
+    };
+    state.settings.ai = config;
+    save();
+    try {
+      if (config.rememberKey && key && key.value.trim()) {
+        localStorage.setItem(AI_KEY_STORAGE, key.value.trim());
+      } else {
+        localStorage.removeItem(AI_KEY_STORAGE);
+      }
+    } catch (error) {
+      /* 浏览器禁用存储时只在本次表单中使用 key */
+    }
+    return config;
+  }
+
+  function applyAiPreset(presetName) {
+    var preset = AI_PRESETS[presetName];
+    if (!preset || presetName === "custom") return;
+    var base = $("#aiBaseUrl");
+    var model = $("#aiModel");
+    if (base) base.value = preset.baseUrl;
+    if (model) model.value = preset.model;
+  }
+
+  function renderAiFiles() {
+    var box = $("#aiFileList");
+    if (!box) return;
+    box.innerHTML = ui.aiFiles
+      .map(function (file, index) {
+        return (
+          '<div class="ai-file-item"><span>' +
+          esc(file.name) +
+          " · " +
+          file.text.length +
+          ' 字</span><button type="button" data-act="ai-remove-file" data-index="' +
+          index +
+          '">移除</button></div>'
+        );
+      })
+      .join("");
+  }
+
+  function handleAiFiles(fileList) {
+    var files = Array.prototype.slice.call(fileList || []);
+    if (!files.length) return Promise.resolve();
+    if (ui.aiFiles.length + files.length > AI_MAX_FILES) {
+      toast("一次最多添加 " + AI_MAX_FILES + " 个文本文件", "bad");
+      return Promise.resolve();
+    }
+    return files
+      .reduce(function (chain, file) {
+        return chain.then(function () {
+          if (/\.(pdf|docx?|pptx?|xlsx?)$/i.test(file.name)) {
+            toast("「" + file.name + "」需要先转成文本再添加", "bad");
+            return;
+          }
+          if (file.size > AI_MAX_FILE_BYTES) {
+            toast("「" + file.name + "」超过 2 MB，请拆分后再试", "bad");
+            return;
+          }
+          return readFileText(file)
+            .then(function (text) {
+              var clean = String(text || "").trim();
+              if (!clean) {
+                toast("「" + file.name + "」是空文件");
+                return;
+              }
+              var total = ui.aiFiles.reduce(function (sum, item) {
+                return sum + item.text.length;
+              }, 0);
+              if (total + clean.length > AI_MAX_SOURCE_CHARS) {
+                toast("资料总长度超过 " + AI_MAX_SOURCE_CHARS + " 字，请删减文件或分段生成", "bad");
+                return;
+              }
+              ui.aiFiles.push({ name: file.name, text: clean });
+              renderAiFiles();
+            })
+            .catch(function () {
+              toast("「" + file.name + "」读取失败，请确认是 UTF-8 文本", "bad");
+            });
+        });
+      }, Promise.resolve())
+      .then(function () {
+        var input = $("#aiFileInput");
+        if (input) input.value = "";
+      });
+  }
+
+  function setAiStatus(message, type) {
+    var el = $("#aiStatus");
+    if (!el) return;
+    el.textContent = message || "";
+    el.className = "ai-status" + (type ? " " + type : "");
+  }
+
+  function setAiBusy(busy) {
+    ui.aiBusy = busy;
+    var button = $("#aiGenerateBtn");
+    if (button) {
+      button.disabled = busy;
+      button.textContent = busy ? "生成中…" : "调用 API 生成";
+    }
+  }
+
+  function aiEndpoint(baseUrl) {
+    var base = String(baseUrl || "").trim().replace(/\/+$/, "");
+    if (!base) throw new Error("请填写 API Base URL");
+    var parsed;
+    try {
+      parsed = new URL(base);
+    } catch (error) {
+      throw new Error("API Base URL 格式不正确");
+    }
+    if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+      throw new Error("API Base URL 只支持 http / https");
+    }
+    if (/\/chat\/completions$/i.test(base)) return base;
+    if (/\/v\d+$/i.test(base)) return base + "/chat/completions";
+    return base + "/v1/chat/completions";
+  }
+
+  function callAiApi(config, messages) {
+    var endpoint;
+    try {
+      endpoint = aiEndpoint(config.baseUrl);
+    } catch (error) {
+      return Promise.reject(error);
+    }
+    if (!window.fetch) return Promise.reject(new Error("当前环境不支持 fetch"));
+    var headers = { "Content-Type": "application/json" };
+    if (config.apiKey) headers.Authorization = "Bearer " + config.apiKey;
+    var controller = typeof AbortController !== "undefined" ? new AbortController() : null;
+    var timer = controller
+      ? setTimeout(function () {
+          controller.abort();
+        }, 180000)
+      : null;
+
+    return fetch(endpoint, {
+      method: "POST",
+      headers: headers,
+      body: JSON.stringify({
+        model: config.model,
+        messages: messages,
+        temperature: 0.2,
+        stream: false
+      }),
+      signal: controller ? controller.signal : undefined
+    })
+      .then(function (response) {
+        return response.text().then(function (text) {
+          if (text.length > 5 * 1024 * 1024) throw new Error("接口返回内容超过 5 MB");
+          var data = null;
+          try {
+            data = JSON.parse(text);
+          } catch (error) {
+            /* 下面统一报错 */
+          }
+          if (!response.ok) {
+            var detail =
+              data && data.error && data.error.message
+                ? data.error.message
+                : data && data.message
+                  ? data.message
+                  : "HTTP " + response.status;
+            throw new Error("接口返回错误：" + detail);
+          }
+          var content = data && data.choices && data.choices[0] && data.choices[0].message
+            ? data.choices[0].message.content
+            : null;
+          if (Array.isArray(content)) {
+            content = content
+              .map(function (part) {
+                return part && part.text ? part.text : "";
+              })
+              .join("");
+          }
+          if (!content) throw new Error("接口没有返回 choices[0].message.content");
+          return content;
+        });
+      })
+      .catch(function (error) {
+        if (error && error.name === "AbortError") throw new Error("请求超时（180 秒）");
+        if (error instanceof TypeError) throw new Error("网络请求失败，可能是 CORS、接口地址或网络问题");
+        throw error;
+      })
+      .then(
+        function (result) {
+          if (timer) clearTimeout(timer);
+          return result;
+        },
+        function (error) {
+          if (timer) clearTimeout(timer);
+          throw error;
+        }
+      );
+  }
+
+  function buildAiMessages(source, count) {
+    var kit = window.QBF_KIT && window.QBF_KIT.text;
+    if (!kit) throw new Error("QBF 规则包没有加载");
+    var system =
+      "你是 QBF 1.0 题库生成器。严格按下面规则工作，只输出一个 JSON 对象；" +
+      "第一个字符必须是 {，最后一个字符必须是 }。不要输出解释、Markdown 代码块或任何 JSON 之外的文字。\n\n" +
+      kit;
+    var user =
+      "请根据下面的资料生成 " +
+      count +
+      " 道题，输出一份完整、可导入的 QBF 1.0 JSON。题目要覆盖资料中的不同知识点；无法确定答案的内容不要编造。" +
+      "\n\n资料开始：\n" +
+      source +
+      "\n资料结束。\n只输出 JSON。";
+    return [
+      { role: "system", content: system },
+      { role: "user", content: user }
+    ];
+  }
+
+  function parseAiContent(content) {
+    var parsed = C.parseJsonLoose(String(content || ""));
+    if (!parsed || !parsed.value || typeof parsed.value !== "object") {
+      throw new Error("模型没有返回可解析的 JSON");
+    }
+    var data = parsed.value;
+    if (data.bank && typeof data.bank === "object") data = data.bank;
+    else if (data.data && typeof data.data === "object") data = data.data;
+    if (!window.QBF.detect(data)) throw new Error("模型返回的内容不是 QBF 题库");
+    var checked = window.QBF.validate(data);
+    if (!checked.ok) {
+      var error = new Error("QBF 校验失败");
+      error.details = checked.errors;
+      throw error;
+    }
+    var warnings = (checked.warnings || []).map(function (item) {
+      return item.path + " " + item.message;
+    });
+    if (parsed.extracted) warnings.unshift("模型在 JSON 外输出了文字，已自动提取 JSON");
+    return { bank: window.QBF.toBank(data), warnings: warnings };
+  }
+
+  function openAiDialog() {
+    var config = state.settings.ai;
+    var preset = $("#aiPreset");
+    if (preset) preset.value = AI_PRESETS[config.preset] ? config.preset : "custom";
+    var base = $("#aiBaseUrl");
+    if (base) base.value = config.baseUrl || "";
+    var model = $("#aiModel");
+    if (model) model.value = config.model || "";
+    var key = $("#aiKey");
+    if (key) {
+      key.value = aiKeyFromStorage();
+      key.type = "password";
+    }
+    var toggle = document.querySelector('[data-act="ai-toggle-key"]');
+    if (toggle) toggle.textContent = "显示";
+    var remember = $("#aiRemember");
+    if (remember) remember.checked = Boolean(config.rememberKey);
+    var source = $("#aiSource");
+    if (source) source.value = "";
+    var count = $("#aiCount");
+    if (count) count.value = "20";
+    var auto = $("#aiAutoImport");
+    if (auto) auto.checked = true;
+    ui.aiFiles = [];
+    renderAiFiles();
+    setAiStatus("");
+    openDialog("#dlgAi");
+  }
+
+  function generateAiBank() {
+    if (ui.aiBusy) return;
+    var config = saveAiConfig();
+    if (!config) return;
+    if (!config.baseUrl) {
+      setAiStatus("请填写 API Base URL", "error");
+      return;
+    }
+    if (!config.model) {
+      setAiStatus("请填写模型名称", "error");
+      return;
+    }
+    config.apiKey = ($("#aiKey") && $("#aiKey").value.trim()) || "";
+    var source = ($("#aiSource") && $("#aiSource").value.trim()) || "";
+    var fileText = ui.aiFiles
+      .map(function (file) {
+        return "--- 文件：" + file.name + " ---\n" + file.text;
+      })
+      .join("\n\n");
+    source = [source, fileText].filter(Boolean).join("\n\n");
+    if (!source) {
+      setAiStatus("请粘贴资料或添加文本文件", "error");
+      return;
+    }
+    if (source.length > AI_MAX_SOURCE_CHARS) source = source.slice(0, AI_MAX_SOURCE_CHARS);
+    var count = Math.max(1, Math.min(50, Number(($("#aiCount") && $("#aiCount").value) || 20)));
+    var autoImport = Boolean($("#aiAutoImport") && $("#aiAutoImport").checked);
+    var messages;
+    try {
+      messages = buildAiMessages(source, count);
+    } catch (error) {
+      setAiStatus(error.message, "error");
+      return;
+    }
+
+    setAiBusy(true);
+    setAiStatus("正在调用 " + config.model + " 生成题库…");
+    callAiApi(config, messages)
+      .then(function (content) {
+        try {
+          return parseAiContent(content);
+        } catch (error) {
+          if (!error.details) throw error;
+          setAiStatus("模型输出未通过校验，正在请求修复…");
+          var repair = messages.concat([
+            { role: "assistant", content: String(content).slice(0, 60000) },
+            {
+              role: "user",
+              content:
+                "上面的 QBF JSON 未通过校验。请只修复下面的问题，重新输出完整 JSON；不要解释，不要 Markdown 代码块，首字符 {，末字符 }。\n\n" +
+                importErrorText(error.details, "")
+            }
+          ]);
+          return callAiApi(config, repair).then(parseAiContent);
+        }
+      })
+      .then(function (result) {
+        setAiBusy(false);
+        result.fromAI = true;
+        setAiStatus("生成成功：有效 " + result.bank.questions.length + " 题", "ok");
+        closeDialog("#dlgAi");
+        if (autoImport && !(result.warnings && result.warnings.length)) {
+          finishImport(result);
+        } else {
+          previewImport(result);
+        }
+      })
+      .catch(function (error) {
+        setAiBusy(false);
+        var message = error && error.message ? error.message : "生成失败";
+        if (error && error.details) message += "\n" + importErrorText(error.details, "").slice(0, 600);
+        setAiStatus(message, "error");
+        toast("AI 生成失败：" + (error && error.message ? error.message : "未知错误"), "bad");
+      });
   }
 
   function importBankApi(data, options) {
@@ -3969,6 +4360,33 @@
       var input = $("#apiUrl");
       importFromUrl(input ? input.value : "");
     },
+    "ai-open": function () {
+      openAiDialog();
+    },
+    "ai-close": function () {
+      saveAiConfig();
+      closeDialog("#dlgAi");
+    },
+    "ai-pick-files": function () {
+      var input = $("#aiFileInput");
+      if (input) input.click();
+    },
+    "ai-remove-file": function (el) {
+      var index = Number(el.dataset.index);
+      if (!Number.isFinite(index)) return;
+      ui.aiFiles.splice(index, 1);
+      renderAiFiles();
+    },
+    "ai-generate": function () {
+      generateAiBank();
+    },
+    "ai-toggle-key": function (el) {
+      var input = $("#aiKey");
+      if (!input) return;
+      var show = input.type === "password";
+      input.type = show ? "text" : "password";
+      el.textContent = show ? "隐藏" : "显示";
+    },
     "import-demo": function () {
       importDemo();
     },
@@ -4317,6 +4735,19 @@
       renderBrowse();
       return;
     }
+    if (el.id === "aiBaseUrl" || el.id === "aiModel") {
+      var presetSelect = $("#aiPreset");
+      var selected = presetSelect ? presetSelect.value : "";
+      var preset = AI_PRESETS[selected];
+      if (preset && selected !== "custom") {
+        var baseInput = $("#aiBaseUrl");
+        var modelInput = $("#aiModel");
+        var baseValue = baseInput ? baseInput.value.trim() : "";
+        var modelValue = modelInput ? modelInput.value.trim() : "";
+        if (baseValue !== preset.baseUrl || modelValue !== preset.model) presetSelect.value = "custom";
+      }
+      return;
+    }
     if (!el.matches("[data-role='answer']")) return;
     var session = ui.session;
     var q = currentQuestion();
@@ -4335,6 +4766,10 @@
     }
     if (el.id === "browseType") {
       renderBrowse();
+      return;
+    }
+    if (el.id === "aiPreset") {
+      applyAiPreset(el.value);
       return;
     }
     if (el.id === "bankSelect") {
@@ -4493,6 +4928,13 @@
       });
     }
 
+    var aiFileInput = $("#aiFileInput");
+    if (aiFileInput) {
+      aiFileInput.addEventListener("change", function () {
+        handleAiFiles(aiFileInput.files);
+      });
+    }
+
     var dragDepth = 0;
     document.addEventListener("dragenter", function (event) {
       if (!event.dataTransfer || Array.prototype.indexOf.call(event.dataTransfer.types || [], "Files") < 0) return;
@@ -4644,7 +5086,7 @@
     }
 
     window.QRH = Object.assign(window.QRH || {}, {
-      version: "2.3.0",
+      version: "2.4.0",
       importBank: importBankApi,
       importFromUrl: importFromUrl,
       openImport: openImport

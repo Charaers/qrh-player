@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.4.0
+
+- 新增内置 AI 生成：配置任意 OpenAI 兼容 API（DeepSeek / OpenAI / Qwen / Moonshot / OpenRouter / Ollama / 自建代理）。
+- 支持上传 txt / md / csv / json 资料或直接粘贴，自动生成 QBF、校验、失败修复一次并导入。
+- API Key 可选记住，只保存在本机 `qrh.ai.key.v1`，不写入备份。
+- 新增 [standard/ai-api.md](standard/ai-api.md) 与 AI 生成界面测试。
+
 ## 2.3.0
 
 - 新增「从 API / URL 自动导入」：支持 QBF / JSON / CSV，校验后进入预览或直接导入。

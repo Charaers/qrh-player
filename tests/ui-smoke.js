@@ -123,6 +123,36 @@ function connect(ws) {
     ]
   };
   apiServer = http.createServer(function (req, res) {
+    if (req.method === "OPTIONS") {
+      res.writeHead(204, {
+        "Access-Control-Allow-Origin": "*",
+        "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+        "Access-Control-Allow-Headers": "Content-Type, Authorization"
+      });
+      res.end();
+      return;
+    }
+    if (req.method === "POST" && req.url === "/v1/chat/completions") {
+      req.resume();
+      req.on("end", function () {
+        const aiBank = {
+          format: "qbf",
+          version: "1.0",
+          id: "bank.ai.generated",
+          meta: { title: "AI 生成测试", subject: "测试", language: "zh-CN" },
+          questions: [
+            { id: "q001", type: "judge", stem: "AI 生成并导入成功", answer: true }
+          ]
+        };
+        res.writeHead(200, {
+          "Content-Type": "application/json; charset=utf-8",
+          "Access-Control-Allow-Origin": "*",
+          "Cache-Control": "no-store"
+        });
+        res.end(JSON.stringify({ choices: [{ message: { content: JSON.stringify(aiBank) } }] }));
+      });
+      return;
+    }
     if (req.url && req.url.indexOf("/bank") === 0) {
       res.writeHead(200, {
         "Content-Type": "application/json; charset=utf-8",
@@ -1107,6 +1137,31 @@ function connect(ws) {
     );
     check("API 导入后关闭弹窗", (await evaluate('document.querySelector("#dlgImport").open')) === false);
     await screenshot("api-import");
+
+    console.log("\nAI API 生成");
+    await click('[data-act="import-open"]');
+    await click('[data-act="ai-open"]');
+    check("AI 生成弹窗打开", (await evaluate('document.querySelector("#dlgAi").open')) === true);
+    await evaluate(
+      "(function(){var p=document.querySelector('#aiPreset');p.value='custom';" +
+        "var b=document.querySelector('#aiBaseUrl');b.value=" +
+        JSON.stringify("http://127.0.0.1:" + apiPort + "/v1") +
+        ";var m=document.querySelector('#aiModel');m.value='mock-model';" +
+        "var k=document.querySelector('#aiKey');k.value='test-key';" +
+        "var s=document.querySelector('#aiSource');s.value='测试资料：请生成一道判断题';})()"
+    );
+    await screenshot("ai-dialog");
+    await click('[data-act="ai-generate"]');
+    await waitFor(async function () {
+      var state = await evaluate("localStorage.getItem('qrh.state.v1') || ''");
+      return state.indexOf("bank.ai.generated") >= 0;
+    }, "AI 生成导入", 10000);
+    check(
+      "AI API 生成并自动导入",
+      (await evaluate("document.querySelector('.hero h1').textContent")).indexOf("AI 生成测试") >= 0
+    );
+    check("AI 生成后关闭弹窗", (await evaluate('document.querySelector("#dlgAi").open')) === false);
+    await screenshot("ai-generated");
 
     check("页面无脚本异常 / console.error", consoleErrors.length === 0, consoleErrors.join("\n       "));
 

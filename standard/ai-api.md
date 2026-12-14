@@ -1,0 +1,100 @@
+# 内置 AI 生成题库
+
+QRH 2.4 起可以在软件内直接调用大模型，把教材、笔记、试卷文本转换成 QBF 题库并导入。
+
+## 1. 支持哪些模型
+
+目前使用 **OpenAI 兼容的 `/chat/completions` 接口**。只要服务商兼容这个协议，就可以接入：
+
+| 服务商 | Base URL 示例 | 模型示例 |
+| --- | --- | --- |
+| DeepSeek | `https://api.deepseek.com/v1` | `deepseek-chat` |
+| OpenAI | `https://api.openai.com/v1` | `gpt-4o-mini` |
+| 通义千问 | `https://dashscope.aliyuncs.com/compatible-mode/v1` | `qwen-plus` |
+| Moonshot | `https://api.moonshot.cn/v1` | `moonshot-v1-8k` |
+| OpenRouter | `https://openrouter.ai/api/v1` | `openrouter/auto` |
+| 本地 Ollama | `http://localhost:11434/v1` | `llama3.1` |
+| 自建代理 | 完整的 `.../v1` 或 `.../chat/completions` | 由你的代理决定 |
+
+如果服务商只提供 Anthropic / Gemini 原生协议，需要先通过兼容层转换成 OpenAI 格式。
+
+## 2. 配置
+
+打开「＋ 导入题库」→「用 API 生成」，填写：
+
+- 服务商预设
+- API Base URL
+- 模型名
+- API Key（本地 Ollama 等无需 Key 的服务可以留空）
+- 是否记住 Key
+
+Base URL 的拼接规则：
+
+```text
+https://api.example.com/v1
+  → https://api.example.com/v1/chat/completions
+
+https://api.example.com/v1/chat/completions
+  → 原样使用
+
+https://api.example.com
+  → https://api.example.com/v1/chat/completions
+```
+
+## 3. 上传资料
+
+支持：
+
+- 直接粘贴文本
+- 添加 `.txt` / `.md` / `.markdown` / `.csv` / `.json` / `.log`
+- 最多 10 个文件
+- 单个文本文件不超过 2 MB
+- 资料总长度上限约 120,000 字
+
+PDF、Word、PPT、Excel 不直接解析，请先转成文本。纯文本题库文件（QBF JSON、旧版 JSON、CSV）可以直接上传。
+
+## 4. 生成流程
+
+```text
+资料文本
+   ↓
+QBF 1.0 规则包（system prompt）
+   ↓
+OpenAI 兼容接口
+   ↓
+提取 JSON → QBF 校验
+   ↓
+校验失败：自动带错误信息请求修复一次
+   ↓
+校验通过：预览 / 直接导入
+```
+
+- 默认生成 20 题，可填 1–50
+- 勾选「生成后直接导入」时，校验通过且没有警告会直接加入题库
+- 有警告或同名题库时，会先显示预览 / 覆盖确认
+- 模型输出 JSON 外的文字或代码块时，会尝试自动提取
+
+## 5. API Key 安全
+
+- Key 只保存在当前浏览器，除非勾选「记住 API Key」；否则只存在当前页面内存
+- 记住的 Key 写在 `localStorage` 的 `qrh.ai.key.v1`，**不会写进 QRH 备份 JSON**
+- Key 只会发送到你填写的 Base URL
+- 浏览器直接请求第三方 API 可能被 CORS 拦截；遇到这种情况：
+  - 使用服务商允许浏览器调用的接口
+  - 或填写你自己的兼容代理地址
+  - 本地 Ollama 通常需要在启动时允许 CORS，例如设置 `OLLAMA_ORIGINS=*`（仅限本机使用）
+- 不要在公共电脑上勾选记住 Key
+- 这是纯前端调用，没有 QRH 服务器参与，也无法替你隐藏 Key；公开部署时请使用受限 Key
+
+## 6. 常见错误
+
+| 提示 | 原因 |
+| --- | --- |
+| 网络请求失败，可能是 CORS | 接口不允许浏览器跨域，或地址不可达 |
+| 接口返回错误：401 | Key 错误或没有权限 |
+| 接口返回错误：404 | Base URL / 模型名不对 |
+| 模型没有返回可解析的 JSON | 模型没有按 QBF 规则输出 |
+| QBF 校验失败 | 已自动请求修复一次，仍不符合规范 |
+| 请求超时（180 秒） | 模型响应太慢或网络中断 |
+
+生成结果仍然会走 QBF 校验，不会因为来自模型就跳过校验。
