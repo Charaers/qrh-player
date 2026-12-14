@@ -17,8 +17,8 @@
 
 ## Android APK
 
-- Beta：`QRH-3.1-beta.apk`（643,621 字节，versionCode 24，versionName `3.1.0-beta`，SHA-256 `FE12949C216748C2672C6078FC3E65930C85FEC4BA0D6E29784979BF8456CA34`）
-- 稳定：`QRH-3.0.apk`（643,621 字节，versionCode 23，versionName `3.0`，SHA-256 `F8C46EF2283FD144BA02ABABF61C738E9C66A9D866F14E9069E8632EE0DDA49D`）
+- Beta：`QRH-3.1-beta.apk`（643,621 字节，versionCode 24，versionName `3.1.0-beta`，SHA-256 `4C6A1AA3EC302057BFF364F2BEDFC6D715CE5092181CD3DD0C8E4246EE7C3F2E`）
+- 稳定：`QRH-3.0.apk`（643,621 字节，versionCode 23，versionName `3.0`，SHA-256 `0D9B0B22E7A92B592A6304481BE94F9D315328290116FA1E05963BE47C323C21`）
 - 回退：`QRH-2.8.0.apk`（627,237 字节）
 - 安装：`adb install -r QRH-3.1-beta.apk`，或把 APK 传到手机手动安装。
 - 这是 **debug 签名**，用于自用 / 测试；上架 Google Play 需要用自己的 release keystore 重新签名并构建 AAB。

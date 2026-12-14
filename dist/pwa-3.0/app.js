@@ -2464,6 +2464,7 @@
     renderChrome();
     if (!state.order.length) {
       renderEmpty();
+      renderSettings();
       applyI18n(document.body);
       return;
     }
@@ -2471,6 +2472,7 @@
     else renderHome();
     applyI18n(document.body);
     syncLangButton();
+    renderSettings();
   }
 
   /* ------------------------------ 导入 / 导出 ------------------------------ */

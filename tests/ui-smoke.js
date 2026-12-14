@@ -272,7 +272,7 @@ function connect(ws) {
     await screenshot("home");
     check(
       "页脚显示版本",
-      (await evaluate("document.querySelector('#footerVersion').textContent")).indexOf("QRH 3.1 Beta") >= 0
+      (await evaluate("document.querySelector('#footerVersion').textContent")).indexOf("QRH 3.1 Beta · PWA / Web") >= 0
     );
     await click('[data-act="settings-open"]');
     check("设置页可打开", (await evaluate("document.querySelector('#dlgSettings').open")) === true);
@@ -957,6 +957,13 @@ function connect(ws) {
     const pwaKit = await evaluate("fetch('./llm-kit.js').then(function(r){return r.text();})");
     check("PWA 包含规则包", String(pwaKit).indexOf("QBF_KIT") >= 0);
     await screenshot("pwa-http");
+    await go("http://127.0.0.1:" + httpPort + "/dist/pwa-3.0/index.html?demo=1");
+    await sleep(220);
+    check(
+      "3.0 PWA 页脚版本",
+      (await evaluate("document.querySelector('#footerVersion').textContent")).indexOf("QRH 3.0 · PWA / Web") >= 0
+    );
+    check("3.0 PWA 隐藏高级智能", (await evaluate("document.querySelector('#settingsAdvanced').hidden")) === true);
 
     console.log("\nUX 2.0：筛选 / 统计 / 计时 / 答题卡 / 编辑器");
     await go(url);
