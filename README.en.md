@@ -6,7 +6,7 @@
 
 **Live demo**: <https://charaers.github.io/qrh-player/> · [GitHub Releases](https://github.com/Charaers/qrh-player/releases)
 
-> The main site is **3.0 stable**. **3.1 Beta is a pre-release**, available separately and never marked as the latest stable.
+> The main site is **3.1 Beta (Pre-release)**. **3.0 remains the latest stable**; 3.1 Beta is never marked as latest.
 
 **QRH is a local-first practice player for custom question banks.** Import a QBF / JSON / CSV bank and practice by chapter, type or topic; QRH tracks wrong answers, schedules review and shows mastery. It runs in the browser, as an offline PWA, and as an Android APK. Data stays on your device.
 
@@ -46,10 +46,10 @@ Requires JDK 17/21 and Android SDK (`platforms;android-34`, `build-tools;34.0.0`
 
 ## PWA
 
-The deployable PWA is in `dist/pwa-3.0/`; the zip is [`dist/QRH-3.0-PWA.zip`](dist/QRH-3.0-PWA.zip) (approx. 654 KB, includes PDF.js / KaTeX):
+The deployable PWA is in `dist/pwa/` (3.1 Beta); the zip is [`dist/QRH-3.1-beta-PWA.zip`](dist/QRH-3.1-beta-PWA.zip) (approx. 654 KB, includes PDF.js / KaTeX). The stable 3.0 PWA is in `dist/pwa-3.0/`:
 
-- **Deploy**: upload `dist/pwa-3.0` to any HTTPS static host (Netlify Drop, GitHub Pages, Vercel, Cloudflare Pages).
-- **Preview locally**: `node tools/serve.js 8080 --dir dist/pwa-3.0` (Service Workers only work on `localhost`, not LAN HTTP).
+- **Deploy**: upload `dist/pwa` to any HTTPS static host (use `dist/pwa-3.0` for stable) (Netlify Drop, GitHub Pages, Vercel, Cloudflare Pages).
+- **Preview locally**: `node tools/serve.js 8080 --dir dist/pwa` (use `dist/pwa-3.0` for stable) (Service Workers only work on `localhost`, not LAN HTTP).
 - **Install**: iPhone Safari → Share → Add to Home Screen; Android Chrome → menu → Install app / Add to Home Screen.
 - **Offline**: the Service Worker caches all assets after the first visit.
 - Rebuild with `node tools/build-pwa.js`; bump `CACHE` in `sw.js` when assets change.

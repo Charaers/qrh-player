@@ -6,7 +6,7 @@
 
 **在线试用**：<https://charaers.github.io/qrh-player/> · [GitHub Releases](https://github.com/Charaers/qrh-player/releases)
 
-> 当前主站为 **3.0 稳定版**。**3.1 Beta 为 pre-release**，与更早版本一起单独提供，但不会作为 latest 稳定版。
+> 当前主站为 **3.1 Beta（Pre-release）**。**3.0 仍是最新稳定版**，3.1 Beta 不会成为 latest。
 
 **QRH（Quick Review Helper）是一个可导入自定义题库的本地刷题工具。** 把 QBF / JSON / CSV 题库拖进来，就能按章节、题型、知识点练习，自动整理错题、安排复习并统计掌握度；支持浏览器、离线 PWA 和 Android APK，数据只保存在本机。
 
@@ -46,10 +46,10 @@ powershell -ExecutionPolicy Bypass -File tools/build-apk.ps1
 
 ## PWA（手机安装到桌面）
 
-PWA 资源已生成在 `dist/pwa-3.0/`，压缩包为 [`dist/QRH-3.0-PWA.zip`](dist/QRH-3.0-PWA.zip)（约 654 KB，含 PDF.js / KaTeX）：
+PWA 资源已生成在 `dist/pwa/`（3.1 Beta），压缩包为 [`dist/QRH-3.1-beta-PWA.zip`](dist/QRH-3.1-beta-PWA.zip)（约 654 KB，含 PDF.js / KaTeX）；3.0 稳定版 PWA 在 `dist/pwa-3.0/`：
 
-- **部署**：把 `dist/pwa-3.0` 整个目录上传到任意 HTTPS 静态托管即可，例如 Netlify Drop（直接拖文件夹）、GitHub Pages、Vercel、Cloudflare Pages。
-- **本地预览**：`node tools/serve.js 8080 --dir dist/pwa-3.0`（只有 `localhost` 能注册 Service Worker；局域网 http 不行）。
+- **部署**：把 `dist/pwa` 整个目录上传到任意 HTTPS 静态托管即可，例如 Netlify Drop（直接拖文件夹）、GitHub Pages、Vercel、Cloudflare Pages；稳定版用 `dist/pwa-3.0`。
+- **本地预览**：`node tools/serve.js 8080 --dir dist/pwa`（只有 `localhost` 能注册 Service Worker；局域网 http 不行）；稳定版用 `dist/pwa-3.0`。
 - **安装**：iPhone Safari → 分享 → 「添加到主屏幕」；Android Chrome → 菜单 → 「安装应用 / 添加到主屏幕」。
 - **离线**：首次打开后 Service Worker 会缓存全部资源，之后断网也能刷题。
 - 生成/更新：`node tools/build-pwa.js`，缓存版本号在 `sw.js` 的 `CACHE` 常量。
