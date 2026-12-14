@@ -5077,35 +5077,46 @@
       );
   }
 
+  function aiFileSource(file) {
+    var label = file.path || file.name;
+    if (file.kind === "image") {
+      return "--- 图片：" + label + "（作为视觉输入附在消息中） ---";
+    }
+    if (file.kind === "audio") {
+      if (file.text) return "--- 音频转写：" + label + " ---\n" + file.text;
+      return "--- 音频：" + label + "（选择 DeepSeek 时自动转写） ---";
+    }
+    if (file.kind === "video") {
+      return (
+        "--- 视频：" +
+        label +
+        "（" +
+        (file.frames && file.frames.length ? file.frames.length + " 帧画面作为视觉输入；" : "画面帧未提取；") +
+        (file.text ? "音频已转写" : "音频未转写") +
+        "） ---" +
+        (file.text ? "\n" + file.text : "")
+      );
+    }
+    if (file.kind === "binary") {
+      return "--- 文件：" + label + "（" + (file.warning || "二进制文件") + "；内容未发送） ---";
+    }
+    return "--- 文件：" + label + " ---\n" + file.text;
+  }
+
+  function aiFileImages(file) {
+    var images = [];
+    if (file.kind === "image" && file.dataUrl) images.push({ dataUrl: file.dataUrl });
+    if (file.kind === "video" && file.frames) {
+      file.frames.forEach(function (frame) {
+        if (frame) images.push({ dataUrl: frame });
+      });
+    }
+    return images;
+  }
+
   function currentAiSource() {
     var text = ($("#aiSource") && $("#aiSource").value.trim()) || "";
-    var fileText = ui.aiFiles
-      .map(function (file) {
-        var label = file.path || file.name;
-        if (file.kind === "image") {
-          return "--- 图片：" + label + "（作为视觉输入附在消息中） ---";
-        }
-        if (file.kind === "audio") {
-          if (file.text) return "--- 音频转写：" + label + " ---\n" + file.text;
-          return "--- 音频：" + label + "（选择 DeepSeek 时自动转写） ---";
-        }
-        if (file.kind === "video") {
-          return (
-            "--- 视频：" +
-            label +
-            "（" +
-            (file.frames && file.frames.length ? file.frames.length + " 帧画面作为视觉输入；" : "画面帧未提取；") +
-            (file.text ? "音频已转写" : "音频未转写") +
-            "） ---" +
-            (file.text ? "\n" + file.text : "")
-          );
-        }
-        if (file.kind === "binary") {
-          return "--- 文件：" + label + "（" + (file.warning || "二进制文件") + "；内容未发送） ---";
-        }
-        return "--- 文件：" + label + " ---\n" + file.text;
-      })
-      .join("\n\n");
+    var fileText = ui.aiFiles.map(aiFileSource).join("\n\n");
     return [text, fileText].filter(Boolean).join("\n\n");
   }
 
@@ -5737,6 +5748,74 @@
           ui.aiSkipOneShot = false;
           setAiBusy(false);
           var message = error && error.message ? error.message : "一次性生成失败";
+          setAiStatus(message, "error");
+          toast(message, "bad");
+        });
+      return;
+    }
+
+    var fileUnits = [];
+    if (ui.aiFiles.length > 1) {
+      var pasted = ($("#aiSource") && $("#aiSource").value.trim()) || "";
+      if (pasted) fileUnits.push({ label: "粘贴文本", source: pasted, images: [] });
+      ui.aiFiles.forEach(function (file) {
+        if (file.kind === "binary") return;
+        fileUnits.push({
+          label: file.path || file.name,
+          source: aiFileSource(file),
+          images: aiFileImages(file)
+        });
+      });
+    }
+    if (fileUnits.length > 1) {
+      setAiBusy(true);
+      var fileResults = [];
+      var fileChain = Promise.resolve();
+      fileUnits.forEach(function (unit, index) {
+        fileChain = fileChain.then(function () {
+          setAiStatus(
+            "正在读取第 " +
+              (index + 1) +
+              "/" +
+              fileUnits.length +
+              " 个文件（剩余 " +
+              (fileUnits.length - index - 1) +
+              " 个）：" +
+              unit.label
+          );
+          var unitConfig = isDeepSeekConfig(config)
+            ? Object.assign({}, config, { maxTokens: 262144, timeoutMs: 600000 })
+            : config;
+          var unitBatch = {
+            oneShot: true,
+            index: index,
+            start: 1,
+            end: 0,
+            total: 0,
+            count: fileUnits.length
+          };
+          var unitDetected = C.detectQuestionCount(unit.source);
+          var unitChapterPlan = chapterPlanForSource(unit.source, unitDetected);
+          return requestAiBank(unitConfig, buildAiMessages(unit.source, unitBatch, unit.images, unitChapterPlan, strictType)).then(function (result) {
+            if (unitChapterPlan.chapters.length === unitDetected && result.bank.questions.length === unitDetected) {
+              result.bank.questions.forEach(function (question, questionIndex) {
+                if (unitChapterPlan.chapters[questionIndex]) {
+                  question.chapter = unitChapterPlan.chapters[questionIndex];
+                }
+              });
+            }
+            fileResults.push(result);
+          });
+        });
+      });
+      fileChain
+        .then(function () {
+          finishAiResult(mergeAiBatches(fileResults, { dedup: false }));
+        })
+        .catch(function (error) {
+          ui.aiSkipOneShot = false;
+          setAiBusy(false);
+          var message = error && error.message ? error.message : "按文件读取失败";
           setAiStatus(message, "error");
           toast(message, "bad");
         });
@@ -7169,7 +7248,7 @@
         "<ul>" +
         "<li>可粘贴文本，或添加任意文件 / 文件夹。</li>" +
         "<li>文本直接读取；PDF / Word / PPT / Excel / EPUB / ZIP 尽力提取文字；图片作为视觉输入；音视频等二进制仅记录元数据。</li>" +
-        "<li>题量完全自动判断；选择 DeepSeek 时可勾选「一次性生成全部题目」，使用大输出直接生成，失败会直接提示，不会自动切分。</li>" +
+        "<li>题量完全自动判断；选择 DeepSeek 时可勾选「一次性生成全部题目」，使用大输出直接生成，失败会直接提示，不会自动切分；取消后多文件按文件逐个读取并显示剩余文件数。</li>" +
         "<li>生成结果会做 QBF 校验；失败会自动请求修复一次。</li>" +
         "<li>默认「生成后直接导入」，有警告或同名题库时会先预览。</li>" +
         "</ul>" +
@@ -7349,7 +7428,7 @@
       "<h3>Setup</h3><ol><li>Create an API key in your model provider console.</li><li>Find an OpenAI-compatible Base URL and model name.</li><li>Open Import bank → Generate with API.</li></ol>" +
       "<div class='tutorial-actions'><button class='btn btn-sm btn-primary' type='button' data-act='help' data-topic='ai-key'>How to create an API key</button></div>" +
       "<h3>Fill in</h3><ul><li><b>Provider</b>: choose a preset, then edit Base URL or model if needed.</li><li><b>Base URL</b>: usually ends with /v1; QRH appends /chat/completions.</li><li><b>Model</b>: e.g. deepseek-flash, gpt-4o-mini, qwen-plus.</li><li><b>API key</b>: paste it; only check Remember to store it locally.</li></ul>" +
-      "<h3>Material and generation</h3><ul><li>Paste text or add any files / folders.</li><li>Text is read directly; PDF / Word / PPT / Excel / EPUB / ZIP are parsed best-effort; images are sent as vision input; audio/video and unknown binaries only contribute metadata.</li><li>Question count is detected automatically; with DeepSeek you can enable one-shot generation using a large output budget; failures are reported instead of silently splitting.</li><li>Results are validated as QBF, repaired once if needed, then imported.</li></ul>" +
+      "<h3>Material and generation</h3><ul><li>Paste text or add any files / folders.</li><li>Text is read directly; PDF / Word / PPT / Excel / EPUB / ZIP are parsed best-effort; images are sent as vision input; audio/video and unknown binaries only contribute metadata.</li><li>Question count is detected automatically; with DeepSeek you can enable one-shot generation using a large output budget; failures are reported instead of silently splitting; disabling it processes multi-file folders file by file with remaining-file progress.</li><li>Results are validated as QBF, repaired once if needed, then imported.</li></ul>" +
       "<div class='tutorial-callout'>The API key is sent only to the Base URL you enter. Browser CORS may block some providers; use a compatible endpoint or proxy in that case.</div>",
     "ai-key":
       "<h3>General steps</h3><ol><li>Sign in to the provider console.</li><li>Open API keys / API 密钥.</li><li>Create a key and copy it; many keys are shown once.</li><li>Paste it into QRH and choose the matching Base URL and model.</li></ol>" +
