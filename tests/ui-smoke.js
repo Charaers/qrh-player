@@ -848,6 +848,12 @@ function connect(ws) {
     });
     await go(url);
     check("320px 窄屏无横向溢出", (await evaluate("document.documentElement.scrollWidth <= window.innerWidth + 2")) === true);
+    check(
+      "320px 设置按钮在屏内",
+      (await evaluate(
+        "(function(){var r=document.querySelector('.settings-btn').getBoundingClientRect();return getComputedStyle(document.querySelector('.settings-btn')).display!=='none' && r.width>0 && r.right<=window.innerWidth+1;})()"
+      )) === true
+    );
     await screenshot("mobile-320");
 
     await send("Emulation.clearDeviceMetricsOverride");

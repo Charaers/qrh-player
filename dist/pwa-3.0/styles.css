@@ -2308,6 +2308,7 @@ kbd {
 }
 
 .settings-btn {
+  flex: 0 0 auto;
   border-color: color-mix(in srgb, var(--brand) 40%, var(--line));
   color: var(--brand);
   font-weight: 600;
@@ -4028,6 +4029,13 @@ body.is-dragging .drop-overlay {
   .topbar-inner {
     padding: 10px 12px;
     gap: 8px;
+    flex-wrap: wrap;
+  }
+
+  .topbar-right {
+    flex: 1 0 100%;
+    width: 100%;
+    justify-content: space-between;
   }
 
   .topbar-actions .btn {
@@ -4038,12 +4046,14 @@ body.is-dragging .drop-overlay {
     display: none;
   }
 
-  .settings-label {
-    display: none;
+  .bank-picker {
+    flex: 1 1 auto;
+    min-width: 0;
   }
 
   .bank-picker select {
-    max-width: 112px;
+    width: 100%;
+    max-width: none;
     min-width: 0;
   }
 
