@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.3.0
+
+- 新增「从 API / URL 自动导入」：支持 QBF / JSON / CSV，校验后进入预览或直接导入。
+- 支持 `index.html?import=<URL>` / `?api=<URL>` 打开即导入，可配合 `practice=1`。
+- 新增页面内 API：`window.QRH.importBank(data, options)`、`window.QRH.importFromUrl(url)`。
+- 新增零依赖本地 API 服务 `tools/qbf-api-server.js`：`POST /api/banks` 保存 QBF，`GET /api/banks/:id` 直接给 QRH 拉取。
+- 新增 [standard/api.md](standard/api.md) 与接口测试。
+
 ## 2.2.0 / 2.2.1
 
 - 项目、界面、PWA 名称、Android 应用名统一更名为 **QRH（Quick Review Helper，快速复习助手）**。

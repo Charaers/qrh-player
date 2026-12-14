@@ -26,8 +26,8 @@ QRH 同时提供 **QBF 1.0（Question Bank Format）** 开放题库标准：题�
 | --- | --- | --- |
 | 浏览器 / 单文件 | 双击 `index.html`，或 `dist/*-单文件版.html` | ✅ |
 | PWA | 部署到 HTTPS 静态托管 → 手机「添加到主屏幕」 | ✅ |
-| Android APK | 直接安装 [`dist/QRH-2.2.1.apk`](dist/QRH-2.2.1.apk)（97 KB，QRH 2.2.1） | ✅ 已在 Android 14 模拟器验证 |
-| iOS IPA | 需要 macOS + Xcode + Apple 签名 | ⛔暂无，见 [mobile/README.md](mobile/README.md) |
+| Android APK | 直接安装 [`dist/QRH-2.3.0.apk`](dist/QRH-2.3.0.apk)（97 KB，QRH 2.3.0） | ✅ 已在 Android 14 模拟器验证 |
+| iOS IPA | 需要 macOS + Xcode + Apple 签名 | ⛔ 暂无，见 [mobile/README.md](mobile/README.md) |
 
 APK 是 **debug 签名**，可直接侧载自用；上架应用商店需要自己的 release keystore。重新构建：
 
@@ -41,7 +41,7 @@ powershell -ExecutionPolicy Bypass -File tools/build-apk.ps1
 
 ## PWA（手机安装到桌面）
 
-PWA 资源已生成在 `dist/pwa/`，压缩包为 [`dist/QRH-PWA.zip`](dist/QRH-PWA.zip)（约 106 KB）：
+PWA 资源已生成在 `dist/pwa/`，压缩包为 [`dist/QRH-PWA.zip`](dist/QRH-PWA.zip)（约 108 KB）：
 
 - **部署**：把 `dist/pwa` 整个目录上传到任意 HTTPS 静态托管即可，例如 Netlify Drop（直接拖文件夹）、GitHub Pages、Vercel、Cloudflare Pages。
 - **本地预览**：`node tools/serve.js 8080 --dir dist/pwa`（只有 `localhost` 能注册 Service Worker；局域网 http 不行）。
@@ -62,6 +62,21 @@ PWA 资源已生成在 `dist/pwa/`，压缩包为 [`dist/QRH-PWA.zip`](dist/QRH-
 一键包内容：QBF 1.0 字段规范、五种题型、判题规则、ID/标签/重点题约定、资料处理原则、自检清单、完整示例，以及机器可读 Schema。老师只需把「一键包 + 教材 / 试卷 / 笔记」一起上传，模型就会输出可导入的 QBF JSON。
 
 源文件：[standard/llm-kit.md](standard/llm-kit.md)；生成脚本：`node tools/build-llm-kit.js`。
+
+## API 自动导入
+
+除了拖文件和粘贴，QRH 还可以直接从一个返回 QBF / JSON / CSV 的 HTTP(S) 地址导入：
+
+- 导入弹窗 →「从 API / URL 自动导入」，填地址即可
+- 打开页面自动导入：`index.html?import=<URL 编码后的地址>`，可再加 `practice=1` 直接开始练习
+- 页面内调用：`window.QRH.importBank(data, { force: true })` 或 `window.QRH.importFromUrl(url)`
+- 需要自己提供接口时，可用仓库内的零依赖服务：
+
+```bash
+node tools/qbf-api-server.js --port 8787 --data ./data/banks --token my-secret
+```
+
+它提供 `POST /api/banks` 保存 QBF，并返回可直接交给 QRH 的 `importUrl`。完整接口、CORS、token 和自动化示例见 [standard/api.md](standard/api.md)。
 
 ## 题库标准 QBF 1.0
 
@@ -131,7 +146,7 @@ node tools/qbf-cli.js convert bank.qbf.json --to legacy -o 旧格式.json
 - **掌握度标记**：生题 → 薄弱 / 学习中 → 熟题（答对 ≥2 次、正确率 ≥70%）→ 掌握（答对 ≥4 次、连续 ≥3 次、正确率 ≥80%，且不在错题本）；答错立刻回到薄弱，题目右上角实时显示，升降级有提示。
 - **三级标签**：一级题型（自动）→ 二级知识点（`chapter` + `tags`）→ 三级重点题（`important`，仅重点题显示）；首页支持「只看重点题」筛选。
 - **子题库**：默认按 `chapter` 自动分组，也可用 `meta.groups` 跨章节自定义；首页可切换「总题库 / 子题库」，子题库与章节都支持多选，练习范围取并集，至少保留一项。
-- **导入**：QBF 1.0、旧版 JSON、CSV / TSV（Excel 复制粘贴）、拖拽、多选文件；兼容 UTF-8 与 GBK。
+- **导入**：QBF 1.0、旧版 JSON、CSV / TSV（Excel 复制粘贴）、拖拽、多选文件、API / URL 自动导入；兼容 UTF-8 与 GBK。
 - **AI 生成题库**：一键下载 QBF 规则包、复制规则包、跳转 DeepSeek 并预填严格 JSON 指令；规则包强约束「首字符 `{`、末字符 `}`」，导入器可自动提取被文字/代码块包裹的 JSON。
 - **七种模式**：智能、顺序、随机、错题重练、今日复习、收藏题、只练新题；支持章节 / 知识点 / 掌握度筛选与每轮题量。
 - **记忆曲线**：答对后 1 天 → 3 天 → 按难度递增（简化 SM-2）；答错当天重现并进错题本，连续答对两次自动移出。
@@ -159,6 +174,7 @@ qrh/
 ├─ 示例题库/                    # 示例题库源文件（旧版 JSON）
 ├─ tools/
 │  ├─ qbf-cli.js               # 命令行：validate / convert / stats / pack
+│  ├─ qbf-api-server.js        # 可选：接收 QBF 的本地 API 服务
 │  ├─ standalone.js            # 单文件打包
 │  ├─ build-samples.js         # 生成 samples.js、CSV 模板、QBF 示例
 │  ├─ build-llm-kit.js         # 生成题库规则一键包与 llm-kit.js
@@ -187,6 +203,7 @@ qrh/
 ```bash
 node tests/core.test.js     # 核心逻辑单测
 node tests/qbf.test.js      # QBF 标准与参考实现单测
+node tests/api-server.test.js # QBF API 服务单测
 node tests/ui-smoke.js      # 无头浏览器：导入、判题、PWA、单文件版（需 Chrome/Edge）
 node tools/build-samples.js # 重新生成 samples.js / QBF 示例 / CSV 模板
 node tools/build-llm-kit.js # 重新生成 题库规则一键包.md / llm-kit.js

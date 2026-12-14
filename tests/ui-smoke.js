@@ -12,6 +12,7 @@
  */
 const { spawn } = require("node:child_process");
 const fs = require("node:fs");
+const http = require("node:http");
 const os = require("node:os");
 const path = require("node:path");
 const Standalone = require("../tools/standalone.js");
@@ -34,6 +35,7 @@ const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 let passed = 0;
 let failed = 0;
 let server = null;
+let apiServer = null;
 const consoleErrors = [];
 
 function check(name, condition, detail) {
@@ -110,6 +112,33 @@ function connect(ws) {
     return;
   }
   fs.mkdirSync(previewDir, { recursive: true });
+
+  const apiBank = {
+    format: "qbf",
+    version: "1.0",
+    id: "bank.api.demo",
+    meta: { title: "API 导入测试", subject: "测试", language: "zh-CN" },
+    questions: [
+      { id: "q001", type: "judge", stem: "API 自动导入成功", answer: true }
+    ]
+  };
+  apiServer = http.createServer(function (req, res) {
+    if (req.url && req.url.indexOf("/bank") === 0) {
+      res.writeHead(200, {
+        "Content-Type": "application/json; charset=utf-8",
+        "Access-Control-Allow-Origin": "*",
+        "Cache-Control": "no-store"
+      });
+      res.end(JSON.stringify(apiBank));
+      return;
+    }
+    res.writeHead(404, { "Access-Control-Allow-Origin": "*" });
+    res.end("not found");
+  });
+  await new Promise(function (resolve) {
+    apiServer.listen(0, "127.0.0.1", resolve);
+  });
+  const apiPort = apiServer.address().port;
 
   const chrome = spawn(
     CHROME,
@@ -1057,6 +1086,28 @@ function connect(ws) {
     await click('[data-act="note-close"]');
     await backHome();
 
+    console.log("\nAPI / URL 自动导入");
+    await click('[data-act="import-open"]');
+    await evaluate(
+      "(function(){var d=document.querySelector('.api-box');if(d)d.open=true;})()"
+    );
+    await screenshot("api-box");
+    await evaluate(
+      "(function(){var i=document.querySelector('#apiUrl');i.value=" +
+        JSON.stringify("http://127.0.0.1:" + apiPort + "/bank") +
+        ";document.querySelector('[data-act=\"import-url\"]').click();})()"
+    );
+    await waitFor(async function () {
+      var state = await evaluate("localStorage.getItem('qrh.state.v1') || ''");
+      return state.indexOf("bank.api.demo") >= 0;
+    }, "API 自动导入");
+    check(
+      "API URL 自动导入",
+      (await evaluate("document.querySelector('.hero h1').textContent")).indexOf("API 导入测试") >= 0
+    );
+    check("API 导入后关闭弹窗", (await evaluate('document.querySelector("#dlgImport").open')) === false);
+    await screenshot("api-import");
+
     check("页面无脚本异常 / console.error", consoleErrors.length === 0, consoleErrors.join("\n       "));
 
     ws.close();
@@ -1065,6 +1116,11 @@ function connect(ws) {
     console.error("\n测试中断：" + error.message);
     if (consoleErrors.length) console.error(consoleErrors.join("\n"));
   } finally {
+    if (apiServer) {
+      await new Promise(function (resolve) {
+        apiServer.close(resolve);
+      });
+    }
     if (server) {
       server.kill();
       await sleep(200);

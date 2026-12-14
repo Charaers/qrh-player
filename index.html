@@ -73,6 +73,26 @@
           <button class="btn btn-sm" type="button" data-act="import-paste">导入粘贴的内容</button>
         </details>
 
+        <details class="api-box">
+          <summary>从 API / URL 自动导入</summary>
+          <p class="hint">
+            接口返回 QBF / JSON / CSV，并允许跨域访问（CORS）。也可以直接打开
+            <code>index.html?import=&lt;URL&gt;</code> 自动导入。
+          </p>
+          <div class="api-row">
+            <input
+              id="apiUrl"
+              type="url"
+              inputmode="url"
+              autocomplete="off"
+              spellcheck="false"
+              placeholder="https://example.com/api/banks/bank.demo"
+            />
+            <button class="btn btn-sm btn-primary" type="button" data-act="import-url" id="importUrlBtn">拉取并导入</button>
+          </div>
+          <p class="hint">需要自己托管接口时，可用仓库里的 <code>node tools/qbf-api-server.js</code> 启动本地 API。</p>
+        </details>
+
         <div class="ai-box">
           <div class="ai-box-head">
             <span class="ai-badge">AI</span>

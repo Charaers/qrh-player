@@ -2,8 +2,8 @@
 
 | 文件 | 说明 |
 | --- | --- |
-| `QRH-2.2.1.apk` | Android 安装包（约 97 KB，debug 签名），QRH 2.2.1 |
-| `QRH-PWA.zip` | PWA 部署包（约 106 KB），上传到任意 HTTPS 静态托管后「添加到主屏幕」 |
+| `QRH-2.3.0.apk` | Android 安装包（约 97 KB，debug 签名），QRH 2.3.0 |
+| `QRH-PWA.zip` | PWA 部署包（约 108 KB），上传到任意 HTTPS 静态托管后「添加到主屏幕」 |
 | `pwa/` | 解压后的 PWA 目录，可直接拖进 Netlify Drop 或上传到 GitHub Pages |
 | `题库规则一键包.md` | 可直接上传给 DeepSeek 的 QBF 规则包（约 24 KB，强制只输出 JSON） |
 | `QRH-单文件版.html` | 完整播放器 + 示例题库，单文件、无外部依赖；双击打开后可导入任意 QBF 题库 |
@@ -11,8 +11,8 @@
 
 ## Android APK
 
-- 文件：`QRH-2.2.1.apk`（98,853 字节，SHA-256 `00D41DA55D7A05083327C59E151AFE8FFE5900DCAC578E60DB0654D57A6F5025`）
-- 安装：把 APK 传到 Android 手机，允许「安装未知应用」后打开；或用 `adb install -r QRH-2.2.1.apk`。
+- 文件：`QRH-2.3.0.apk`（98,853 字节，SHA-256 `606977AA9B15DF0869610BB59F665DA0FCDB462A1CF2781928DF6B85782403B5`）
+- 安装：把 APK 传到 Android 手机，允许「安装未知应用」后打开；或用 `adb install -r QRH-2.3.0.apk`。
 - 这是 **debug 签名**，用于自用 / 测试，可直接侧载；上架 Google Play 需要用自己的 release keystore 重新签名并构建 AAB。
 - 在 Android 14 模拟器上已验证：冷启动、题库加载、答题、三级标签、强制停止后进度保留、系统文件选择器均正常。
 - 重新构建：`powershell -ExecutionPolicy Bypass -File tools/build-apk.ps1`，需要 JDK 17/21 与 Android SDK（`platforms;android-34`、`build-tools;34.0.0`），详见 [mobile/README.md](../mobile/README.md)。

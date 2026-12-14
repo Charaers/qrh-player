@@ -2945,6 +2945,58 @@ kbd {
   margin-top: 10px;
 }
 
+.api-box {
+  margin-top: 16px;
+  padding: 0 14px 14px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+}
+
+.api-box summary {
+  padding: 12px 0;
+  color: var(--text-2);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.api-box .hint {
+  margin: 0 0 10px;
+}
+
+.api-row {
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+}
+
+.api-row input {
+  flex: 1;
+  min-width: 0;
+  padding: 9px 10px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 12.5px;
+}
+
+.api-row input:focus {
+  outline: 2px solid var(--brand-soft);
+  border-color: var(--brand);
+}
+
+@media (max-width: 520px) {
+  .api-row {
+    flex-direction: column;
+  }
+
+  .api-row .btn {
+    width: 100%;
+  }
+}
+
 .ai-box {
   margin-top: 16px;
   padding: 14px 16px;

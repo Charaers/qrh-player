@@ -2965,6 +2965,58 @@ kbd {
   margin-top: 10px;
 }
 
+.api-box {
+  margin-top: 16px;
+  padding: 0 14px 14px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+}
+
+.api-box summary {
+  padding: 12px 0;
+  color: var(--text-2);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.api-box .hint {
+  margin: 0 0 10px;
+}
+
+.api-row {
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+}
+
+.api-row input {
+  flex: 1;
+  min-width: 0;
+  padding: 9px 10px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 12.5px;
+}
+
+.api-row input:focus {
+  outline: 2px solid var(--brand-soft);
+  border-color: var(--brand);
+}
+
+@media (max-width: 520px) {
+  .api-row {
+    flex-direction: column;
+  }
+
+  .api-row .btn {
+    width: 100%;
+  }
+}
+
 .ai-box {
   margin-top: 16px;
   padding: 14px 16px;
@@ -3495,6 +3547,26 @@ body.is-dragging .drop-overlay {
             placeholder='{ "format": "qbf", "version": "1.0", "id": "bank.demo", "meta": { "title": "我的题库" }, "questions": [ ... ] }'
           ></textarea>
           <button class="btn btn-sm" type="button" data-act="import-paste">导入粘贴的内容</button>
+        </details>
+
+        <details class="api-box">
+          <summary>从 API / URL 自动导入</summary>
+          <p class="hint">
+            接口返回 QBF / JSON / CSV，并允许跨域访问（CORS）。也可以直接打开
+            <code>index.html?import=&lt;URL&gt;</code> 自动导入。
+          </p>
+          <div class="api-row">
+            <input
+              id="apiUrl"
+              type="url"
+              inputmode="url"
+              autocomplete="off"
+              spellcheck="false"
+              placeholder="https://example.com/api/banks/bank.demo"
+            />
+            <button class="btn btn-sm btn-primary" type="button" data-act="import-url" id="importUrlBtn">拉取并导入</button>
+          </div>
+          <p class="hint">需要自己托管接口时，可用仓库里的 <code>node tools/qbf-api-server.js</code> 启动本地 API。</p>
         </details>
 
         <div class="ai-box">
@@ -8833,6 +8905,10 @@ window.DEMO_BANKS = [
       var area = $("#pasteArea");
       if (area) area.value = "";
     }
+    if (result.fromUrl) {
+      var apiInput = $("#apiUrl");
+      if (apiInput) apiInput.value = "";
+    }
     ui.pendingImport = null;
     closeDialog("#dlgPreview");
     closeImport();
@@ -8990,6 +9066,175 @@ window.DEMO_BANKS = [
       }
     } catch (error) {
       previewImportError(error);
+    }
+  }
+
+  var API_IMPORT_MAX = 5 * 1024 * 1024;
+  var apiImportBusy = false;
+
+  function apiFileName(url) {
+    try {
+      var pathname = new URL(url, location.href).pathname;
+      var name = decodeURIComponent(pathname.split("/").pop() || "");
+      return name || "API导入.json";
+    } catch (error) {
+      return "API导入.json";
+    }
+  }
+
+  function unwrapApiPayload(value) {
+    if (!value || typeof value !== "object" || Array.isArray(value)) return value;
+    if (value.bank && typeof value.bank === "object" && !Array.isArray(value.bank)) return value.bank;
+    if (value.data && typeof value.data === "object" && !Array.isArray(value.data)) return value.data;
+    return value;
+  }
+
+  /**
+   * 从任意返回 QBF / JSON / CSV 的 HTTP(S) 地址导入题库。
+   * 接口需允许 CORS；可选外层 { "bank": ... } 或 { "data": ... }。
+   */
+  function importFromUrl(url, options) {
+    var opts = options || {};
+    var raw = String(url || "").trim();
+    if (!raw) {
+      toast("请输入 API / URL 地址");
+      return Promise.resolve(null);
+    }
+    var parsed;
+    try {
+      parsed = new URL(raw, location.href);
+    } catch (error) {
+      toast("URL 格式不正确", "bad");
+      return Promise.resolve(null);
+    }
+    if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+      toast("只支持 http / https 地址", "bad");
+      return Promise.resolve(null);
+    }
+    if (!window.fetch) {
+      toast("当前环境不支持 fetch，无法从 URL 导入", "bad");
+      return Promise.resolve(null);
+    }
+    if (apiImportBusy) {
+      toast("正在拉取上一个题库，请稍候");
+      return Promise.resolve(null);
+    }
+
+    apiImportBusy = true;
+    var button = $("#importUrlBtn");
+    var buttonText = button ? button.textContent : "";
+    if (button) {
+      button.disabled = true;
+      button.textContent = "拉取中…";
+    }
+    var controller = typeof AbortController !== "undefined" ? new AbortController() : null;
+    var timer = controller
+      ? setTimeout(function () {
+          controller.abort();
+        }, 15000)
+      : null;
+
+    function cleanup() {
+      if (timer) clearTimeout(timer);
+      apiImportBusy = false;
+      if (button) {
+        button.disabled = false;
+        button.textContent = buttonText;
+      }
+    }
+
+    return fetch(parsed.href, {
+      method: "GET",
+      credentials: "omit",
+      cache: "no-store",
+      headers: { Accept: "application/json, text/csv, text/plain, */*" },
+      signal: controller ? controller.signal : undefined
+    })
+      .then(function (response) {
+        if (!response.ok) throw new Error("接口返回 HTTP " + response.status);
+        var length = response.headers && response.headers.get ? Number(response.headers.get("content-length") || 0) : 0;
+        if (length > API_IMPORT_MAX) throw new Error("接口返回内容超过 5 MB");
+        return response.text();
+      })
+      .then(function (text) {
+        if (text.length > API_IMPORT_MAX) throw new Error("接口返回内容超过 5 MB");
+        var trimmed = String(text || "").replace(/^\uFEFF/, "").trim();
+        if (!trimmed) throw new Error("接口返回内容为空");
+
+        var payload = trimmed;
+        try {
+          var parsedJson = C.parseJsonLoose(trimmed);
+          if (parsedJson && parsedJson.value && typeof parsedJson.value === "object") {
+            payload = JSON.stringify(unwrapApiPayload(parsedJson.value));
+          }
+        } catch (error) {
+          /* 不是 JSON 就按 CSV 处理 */
+        }
+
+        var result = parseAny(payload, apiFileName(parsed.href));
+        result.fromUrl = true;
+        if (opts.force) result.force = true;
+        if (
+          opts.preview ||
+          result.partial ||
+          result.skipped ||
+          ((result.warnings || []).length && !opts.force)
+        ) {
+          previewImport(result);
+        } else {
+          finishImport(result);
+        }
+        return result;
+      })
+      .catch(function (error) {
+        if (error && error.name === "AbortError") {
+          toast("接口请求超时（15 秒）", "bad");
+        } else if (error && error.details) {
+          previewImportError(error);
+        } else {
+          toast(
+            "API 导入失败：" +
+              (error && error.message ? error.message : "请检查地址和 CORS 设置"),
+            "bad"
+          );
+        }
+        return null;
+      })
+      .then(
+        function (result) {
+          cleanup();
+          return result;
+        },
+        function (error) {
+          cleanup();
+          throw error;
+        }
+      );
+  }
+
+  function importBankApi(data, options) {
+    var opts = options || {};
+    var text;
+    try {
+      text = typeof data === "string" ? data : JSON.stringify(data);
+    } catch (error) {
+      toast("题库数据无法序列化", "bad");
+      return null;
+    }
+    try {
+      var result = parseAny(text, opts.filename || "API导入.json");
+      result.fromUrl = Boolean(opts.fromUrl);
+      if (opts.force) result.force = true;
+      if (opts.preview || result.partial || result.skipped || ((result.warnings || []).length && !opts.force)) {
+        previewImport(result);
+      } else {
+        finishImport(result);
+      }
+      return result;
+    } catch (error) {
+      if (error && error.details) previewImportError(error);
+      else toast("API 题库导入失败：" + (error && error.message ? error.message : "未知错误"), "bad");
+      return null;
     }
   }
 
@@ -10231,6 +10476,10 @@ window.DEMO_BANKS = [
     "import-paste": function () {
       importPaste();
     },
+    "import-url": function () {
+      var input = $("#apiUrl");
+      importFromUrl(input ? input.value : "");
+    },
     "import-demo": function () {
       importDemo();
     },
@@ -10745,6 +10994,16 @@ window.DEMO_BANKS = [
       });
     }
 
+    var apiInput = $("#apiUrl");
+    if (apiInput) {
+      apiInput.addEventListener("keydown", function (event) {
+        if (event.key === "Enter") {
+          event.preventDefault();
+          importFromUrl(apiInput.value);
+        }
+      });
+    }
+
     var dragDepth = 0;
     document.addEventListener("dragenter", function (event) {
       if (!event.dataTransfer || Array.prototype.indexOf.call(event.dataTransfer.types || [], "Files") < 0) return;
@@ -10895,8 +11154,26 @@ window.DEMO_BANKS = [
       toast("浏览器禁用了本地存储，本次练习记录无法保存", "bad");
     }
 
-    if (params.get("practice") === "1" && activeBank()) {
-      startSession("random", { limit: 20 });
+    window.QRH = Object.assign(window.QRH || {}, {
+      version: "2.3.0",
+      importBank: importBankApi,
+      importFromUrl: importFromUrl,
+      openImport: openImport
+    });
+
+    function startPracticeFromQuery() {
+      if (params.get("practice") === "1" && activeBank()) {
+        startSession("random", { limit: 20 });
+      }
+    }
+
+    var importTarget = params.get("import") || params.get("api");
+    if (importTarget) {
+      importFromUrl(importTarget).then(function (result) {
+        if (result && result.bank && state.banks[result.bank.id]) startPracticeFromQuery();
+      });
+    } else {
+      startPracticeFromQuery();
     }
   }
 
