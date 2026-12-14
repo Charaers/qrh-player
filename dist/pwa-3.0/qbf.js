@@ -130,27 +130,26 @@
 
     function validateMediaText(value, path) {
       if (!isString(value)) return;
-      var patterns = [
-        /\{\{media:(image|audio|video)\|([^}|\n]+)(?:\|([^}\n]*))?\}\}/g,
-        /\{\{(image|audio|video):([^}|\n]+)(?:\|([^}\n]*))?\}\}/g
-      ];
-      patterns.forEach(function (pattern) {
-        var match;
-        while ((match = pattern.exec(value))) {
-          var url = String(match[2] || "").trim();
-          if (/^\s*(javascript|vbscript|file):/i.test(url)) {
-            err(path, "QBF033", "媒体指令不允许使用 javascript / vbscript / file 协议");
-          } else if (
-            /^\s*[a-z][a-z0-9+.-]*:/i.test(url) &&
-            !/^\s*(https?|data:image\/|data:audio\/|data:video\/)/i.test(url)
-          ) {
-            warn(path, "QBF033", "媒体指令使用了无法识别的协议");
-          }
-          if (!url || lengthOf(url) > 2 * 1024 * 1024) {
-            err(path, "QBF033", "媒体 URL 为空或过长");
-          }
+      var pattern = /\{\{media:(image|audio|video)\|([^}|\n]+)(?:\|([^}\n]*))?\}\}/g;
+      var match;
+      while ((match = pattern.exec(value))) {
+        var url = String(match[2] || "").trim();
+        if (/^\s*(javascript|vbscript|file):/i.test(url)) {
+          err(path, "QBF033", "媒体指令不允许使用 javascript / vbscript / file 协议");
+        } else if (
+          /^\s*[a-z][a-z0-9+.-]*:/i.test(url) &&
+          !/^\s*(https?|data:image\/|data:audio\/|data:video\/)/i.test(url)
+        ) {
+          warn(path, "QBF033", "媒体指令使用了无法识别的协议");
         }
-      });
+        if (!url || lengthOf(url) > 2 * 1024 * 1024) {
+          err(path, "QBF033", "媒体 URL 为空或过长");
+        }
+      }
+      var legacy = /\{\{(image|audio|video):[^}\n]+\}\}/g;
+      while ((match = legacy.exec(value))) {
+        err(path, "QBF034", "旧媒体语法已移除，请使用 {{media:image|audio|video|...}}");
+      }
     }
 
     if (!isObject(data)) {

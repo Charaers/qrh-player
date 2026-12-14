@@ -306,10 +306,10 @@ QBF 2.1 允许在**任意文本字段**中自由组合文字、Markdown、LaTeX�
 - 可以出现在题干、选项、答案、解析和简答题参考答案中，顺序完全自由。
 - 指令可以与 `**加粗**`、LaTeX、普通文字混排；同一题可放多个媒体。
 - `{{media:image|URL|说明}}` 是图片；`{{media:audio|URL|标题}}` 是音频播放器；`{{media:video|URL|标题}}` 是视频播放器。
-- 旧版 `{{image:URL|说明}}`、`{{audio:URL|标题}}`、`{{video:URL|标题}}` 仍兼容，但 2.1 推荐统一写成 `media:` 形式。
+- 旧版 `{{image:URL|说明}}`、`{{audio:URL|标题}}`、`{{video:URL|标题}}` 已移除；只接受 `{{media:...}}`，旧写法会校验失败（QBF034）。
 - URL 支持 `http:`、`https:`、`data:image/`、`data:audio/`、`data:video/` 和相对路径；禁止 `javascript:`、`vbscript:`、`file:`。
 - 媒体文件名和标题不是判题依据；判题仍只看答案字段。
-- 旧版 `image` / `imageAlt` / `images` 仍兼容；QBF 2.1 推荐使用 `{{media:...}}` 内联媒体，以便和文字自由组合。
+- QBF 1.x 的 `image` / `imageAlt` / `images` 仅用于读取旧题库；QBF 2.1 新题库请使用 `{{media:...}}` 内联媒体。
 
 ## 6. 文本归一化与判题
 
@@ -364,6 +364,7 @@ node tools/qbf-cli.js validate 题库.qbf.json
 | QBF025 | `image` 含 `javascript:` 等危险协议（错误）或无法识别的协议（警告） |
 | QBF032 | `images` 不是数组、超过 9 张，或某张图缺少 URL / URL 危险 |
 | QBF033 | 内联媒体指令使用危险协议、空 URL 或过长 URL |
+| QBF034 | 使用了已移除的旧媒体语法（{{audio:...}} 等） |
 | QBF026 | `points` 超出范围（错误） |
 | QBF027 | `chapter` / `explanation` / `source` 超长（错误） |
 | QBF028 | `important` 不是布尔值（错误） |

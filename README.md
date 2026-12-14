@@ -6,7 +6,7 @@
 
 **在线试用**：<https://charaers.github.io/qrh-player/> · [GitHub Releases](https://github.com/Charaers/qrh-player/releases)
 
-> 当前 GitHub Pages 为 **3.1.0 Beta**。稳定版 **3.0** 和旧稳定版 **2.8.0** 均保留在 Releases。
+> 当前主站为 **3.0 稳定版**。3.1 Beta 与更早版本单独放在文末「历史版本与 Beta」。
 
 **QRH（Quick Review Helper）是一个可导入自定义题库的本地刷题工具。** 把 QBF / JSON / CSV 题库拖进来，就能按章节、题型、知识点练习，自动整理错题、安排复习并统计掌握度；支持浏览器、离线 PWA 和 Android APK，数据只保存在本机。
 
@@ -30,9 +30,7 @@ QRH 同时提供 **QBF 2.1（Question Bank Format）** 开放题库标准：题�
 | --- | --- | --- |
 | 浏览器 / 单文件 | 双击 `index.html`，或 `dist/*-单文件版.html` | ✅ |
 | PWA | 部署到 HTTPS 静态托管 → 手机「添加到主屏幕」 | ✅ |
-| Android APK | 直接安装 [`dist/QRH-3.1-beta.apk`](dist/QRH-3.1-beta.apk)（Beta，含高级智能 / 设置页 / 插图 / 中英文） | 🧪 Beta |
-| 稳定版 3.0 | [v3.0 Release](https://github.com/Charaers/qrh-player/releases/tag/v3.0) | ✅ 稳定 |
-| 旧稳定版 2.8.0 | [v2.8.0 Release](https://github.com/Charaers/qrh-player/releases/tag/v2.8.0) | ✅ 保留 |
+| Android APK | 直接安装 [`dist/QRH-3.0.apk`](dist/QRH-3.0.apk)（最新稳定版，含 QBF 2.1 媒体、设置页、中英文） | ✅ 稳定 |
 | iOS IPA | 需要 macOS + Xcode + Apple 签名 | ⛔ 暂无，见 [mobile/README.md](mobile/README.md) |
 
 APK 是 **debug 签名**，可直接侧载自用；重新构建：
@@ -47,10 +45,10 @@ powershell -ExecutionPolicy Bypass -File tools/build-apk.ps1
 
 ## PWA（手机安装到桌面）
 
-PWA 资源已生成在 `dist/pwa/`，压缩包为 [`dist/QRH-3.1-beta-PWA.zip`](dist/QRH-3.1-beta-PWA.zip)（约 648 KB，含 PDF.js / KaTeX）：
+PWA 资源已生成在 `dist/pwa-3.0/`，压缩包为 [`dist/QRH-3.0-PWA.zip`](dist/QRH-3.0-PWA.zip)（约 648 KB，含 PDF.js / KaTeX）：
 
-- **部署**：把 `dist/pwa` 整个目录上传到任意 HTTPS 静态托管即可，例如 Netlify Drop（直接拖文件夹）、GitHub Pages、Vercel、Cloudflare Pages。
-- **本地预览**：`node tools/serve.js 8080 --dir dist/pwa`（只有 `localhost` 能注册 Service Worker；局域网 http 不行）。
+- **部署**：把 `dist/pwa-3.0` 整个目录上传到任意 HTTPS 静态托管即可，例如 Netlify Drop（直接拖文件夹）、GitHub Pages、Vercel、Cloudflare Pages。
+- **本地预览**：`node tools/serve.js 8080 --dir dist/pwa-3.0`（只有 `localhost` 能注册 Service Worker；局域网 http 不行）。
 - **安装**：iPhone Safari → 分享 → 「添加到主屏幕」；Android Chrome → 菜单 → 「安装应用 / 添加到主屏幕」。
 - **离线**：首次打开后 Service Worker 会缓存全部资源，之后断网也能刷题。
 - 生成/更新：`node tools/build-pwa.js`，缓存版本号在 `sw.js` 的 `CACHE` 常量。
@@ -282,6 +280,18 @@ powershell -ExecutionPolicy Bypass -File tools/build-apk.ps1
 
 - 仓库内的示例题库仅用于功能演示，题目内容版权归各自来源所有。
 - 使用或再分发第三方题库时，请遵守原内容的授权，并在 QBF 的 `meta.source` / `meta.license` 中注明来源。
+
+## 历史版本与 Beta
+
+<details>
+<summary>展开查看 3.1 Beta、2.9 / 2.8 旧版和旧 QBF 协议</summary>
+
+- [3.1 Beta](https://github.com/Charaers/qrh-player/releases/tag/v3.1-beta)：包含高级智能，供测试
+- [2.8.0](https://github.com/Charaers/qrh-player/releases/tag/v2.8.0)：旧稳定版
+- [2.9.0 Beta](https://github.com/Charaers/qrh-player/releases/tag/v2.9.0-beta)：高级智能早期测试版
+- 旧题库协议：[QBF 2.0](standard/QBF-2.0.md)、[QBF 1.1](standard/QBF-1.1.md)、[QBF 1.0](standard/QBF-1.0.md)
+
+</details>
 
 ## License
 

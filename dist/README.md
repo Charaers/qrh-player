@@ -1,48 +1,38 @@
 # 预构建文件
 
+## 最新稳定版 3.0
+
 | 文件 | 说明 |
 | --- | --- |
-| `QRH-3.1-beta.apk` | Android Beta（约 629 KB，debug 签名），含高级智能 Beta / 设置页 / 插图 / 中英文 |
-| `QRH-3.0.apk` | Android 稳定版（约 629 KB，debug 签名），不含高级智能 |
-| `QRH-2.8.0.apk` | 旧稳定版安装包（约 613 KB），保留用于回退 |
-| `QRH-3.1-beta-PWA.zip` | 3.1 Beta PWA 部署包（约 646 KB） |
-| `QRH-3.0-PWA.zip` | 3.0 稳定版 PWA 部署包（约 646 KB） |
-| `pwa/` | 3.1 Beta 解压后的 PWA 目录 |
-| `pwa-3.0/` | 3.0 稳定版解压后的 PWA 目录 |
-| `QRH-3.1-beta-单文件版.html` | 3.1 Beta 单文件版（无内置题库） |
-| `QRH-3.1-beta-计算机网络-单文件版.html` | 3.1 Beta + 27 道计算机网络题 |
-| `QRH-3.0-单文件版.html` | 3.0 稳定版单文件（无内置题库） |
-| `QRH-3.0-计算机网络-单文件版.html` | 3.0 稳定版 + 27 道计算机网络题 |
+| `QRH-3.0.apk` | Android 稳定版（约 629 KB，debug 签名） |
+| `QRH-3.0-PWA.zip` | PWA 部署包（约 648 KB） |
+| `pwa-3.0/` | 3.0 PWA 解压目录 |
+| `QRH-3.0-单文件版.html` | 3.0 单文件版（无题库） |
+| `QRH-3.0-计算机网络-单文件版.html` | 3.0 + 27 道计算机网络题 |
 | `题库规则一键包.md` | QBF 2.1 规则包（约 32 KB） |
 
-## Android APK
+- 稳定版 APK：643,621 字节，versionCode 23，versionName `3.0`
+- SHA-256：`2A5399ABF0E8E3452B1AB467C01F0ED23A8685222C57D6D83A3ABF5BE5373934`
+- 页脚：`QRH 3.0 · Android / 单文件版 / PWA / Web`
+- 3.0 不包含高级智能
 
-- Beta：`QRH-3.1-beta.apk`（643,621 字节，versionCode 24，versionName `3.1.0-beta`，SHA-256 `BEF34414C81DCC190D882F2B844220EAEC3B0DAB999DD1CD173EB5D26A27F9EA`）
-- 稳定：`QRH-3.0.apk`（643,621 字节，versionCode 23，versionName `3.0`，SHA-256 `67C1F6C4DEB82A79D03FB354879EEF03B5C65C8A7DCE6A021C554567ABC1629E`）
-- 回退：`QRH-2.8.0.apk`（627,237 字节）
-- 安装：`adb install -r QRH-3.1-beta.apk`，或把 APK 传到手机手动安装。
-- 这是 **debug 签名**，用于自用 / 测试；上架 Google Play 需要用自己的 release keystore 重新签名并构建 AAB。
-- Android 版页脚显示 `QRH 3.0 · Android` 或 `QRH 3.1 Beta · Android`，并隐藏键盘快捷键提示。
+## 历史版本与 Beta
 
-## PWA
+<details>
+<summary>展开查看 3.1 Beta、2.8.0 等旧文件</summary>
 
-- Beta：`QRH-3.1-beta-PWA.zip`
-- 稳定：`QRH-3.0-PWA.zip`
-- 解压后上传到任意 HTTPS 静态托管；页脚显示版本与 `PWA / Web`。
-- 修改前端后更新 `sw.js` 的 `CACHE` 版本号。
+- `QRH-3.1-beta.apk`：3.1 Beta（643,621 字节，versionCode 24，含高级智能）
+  - SHA-256：`AB6B79AEAA9CC3C0AE734B12901A1CC92C1779D78C36F6B5487C58CE4D272A17`
+- `QRH-3.1-beta-PWA.zip`、`pwa/`、`QRH-3.1-beta-*.html`：3.1 Beta 资源
+- `QRH-2.8.0.apk`：旧稳定版（627,237 字节）
+- `QRH-单文件版.html`、`QRH-计算机网络-单文件版.html`：当前稳定版单文件别名
 
-## 单文件 HTML
+</details>
 
-```bash
-# 3.1 Beta（无题库 / 带题库）
-node tools/standalone.js -o dist/QRH-3.1-beta-单文件版.html
-node tools/standalone.js standard/examples/networking.qbf.json -o dist/QRH-3.1-beta-计算机网络-单文件版.html
+## 说明
 
-# 3.0 稳定版
-node tools/standalone.js --channel stable -o dist/QRH-3.0-单文件版.html
-node tools/standalone.js --channel stable standard/examples/networking.qbf.json -o dist/QRH-3.0-计算机网络-单文件版.html
-```
-
-页脚显示 `QRH 3.1 Beta · 单文件版` 或 `QRH 3.0 · 单文件版`，下滑到最底部可见。
-
-> 修改根目录播放器代码后，需要重新执行构建命令；不要手改 `dist/` 里的 HTML / APK。
+- 主站 `docs/` 部署的是 **3.0 稳定版**。
+- 3.1 Beta 只作为单独 Release 提供。
+- 所有 APK 都是 debug 签名，可直接侧载；上架应用商店需要自行签名。
+- 旧 QBF 媒体语法 `{{audio:...}}` / `{{video:...}}` / `{{image:...}}` 已移除；只接受 `{{media:...}}`。
+- 修改前端后需要重新构建；不要手改 `dist/` 中的 HTML / APK。

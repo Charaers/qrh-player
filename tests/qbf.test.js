@@ -209,6 +209,12 @@ test("QBF 2.1 拒绝危险媒体协议", () => {
   data.questions[0].stem = "{{media:audio|javascript:alert(1)|坏}}";
   assert.ok(codes(QBF.validate(data)).includes("QBF033"));
 });
+test("QBF 2.1 拒绝旧媒体语法", () => {
+  const data = clone();
+  data.version = "2.1";
+  data.questions[0].stem = "{{audio:https://example.com/a.mp3|旧写法}}";
+  assert.ok(codes(QBF.validate(data)).includes("QBF034"));
+});
 test("简答题缺参考答案", () => {
   const data = clone();
   data.questions[0] = { id: "q001", type: "short", stem: "简述……" };

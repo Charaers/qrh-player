@@ -256,9 +256,6 @@
     html = html.replace(/\{\{media:(image|audio|video)\|([^}|\n]+)(?:\|([^}\n]*))?\}\}/g, function (match, type, url, label) {
       return mediaMarkup(type, url, label, match);
     });
-    html = html.replace(/\{\{(image|audio|video):([^}|\n]+)(?:\|([^}\n]*))?\}\}/g, function (match, type, url, label) {
-      return mediaMarkup(type, url, label, match);
-    });
     html = html.replace(/\*\*([^*\n]+)\*\*/g, "<strong>$1</strong>");
     html = html.replace(/__([^_\n]+)__/g, "<strong>$1</strong>");
     html = html.replace(/(^|[^*])\*([^*\n]+)\*(?!\*)/g, "$1<em>$2</em>");

@@ -6,7 +6,7 @@
 
 **Live demo**: <https://charaers.github.io/qrh-player/> · [GitHub Releases](https://github.com/Charaers/qrh-player/releases)
 
-> The current GitHub Pages build is **3.1.0 Beta**. Stable **3.0** and legacy stable **2.8.0** remain available in Releases.
+> The main site is **3.0 stable**. 3.1 Beta and older versions are kept in the compact Legacy versions section.
 
 **QRH is a local-first practice player for custom question banks.** Import a QBF / JSON / CSV bank and practice by chapter, type or topic; QRH tracks wrong answers, schedules review and shows mastery. It runs in the browser, as an offline PWA, and as an Android APK. Data stays on your device.
 
@@ -30,9 +30,7 @@ QRH also publishes **QBF 2.1 (Question Bank Format)**, an open bank format that 
 | --- | --- | --- |
 | Browser / single file | Open `index.html`, or a file in `dist/` | ✅ |
 | PWA | Host on HTTPS → Add to Home Screen | ✅ |
-| Android APK | Install [`dist/QRH-3.1-beta.apk`](dist/QRH-3.1-beta.apk) (Beta; Advanced Intelligence, settings, figures, bilingual) | 🧪 Beta |
-| Stable 3.0 | [v3.0 Release](https://github.com/Charaers/qrh-player/releases/tag/v3.0) | ✅ Stable |
-| Legacy stable 2.8.0 | [v2.8.0 Release](https://github.com/Charaers/qrh-player/releases/tag/v2.8.0) | ✅ Available |
+| Android APK | Install [`dist/QRH-3.0.apk`](dist/QRH-3.0.apk) (latest stable; QBF 2.1 media, settings, bilingual) | ✅ Stable |
 | iOS IPA | Requires macOS + Xcode + Apple signing | ⛔ Not included; see [mobile/README.md](mobile/README.md) |
 
 The APK uses a **debug signature** and can be sideloaded for personal use. Rebuild with:
@@ -47,10 +45,10 @@ Requires JDK 17/21 and Android SDK (`platforms;android-34`, `build-tools;34.0.0`
 
 ## PWA
 
-The deployable PWA is in `dist/pwa/`; the zip is [`dist/QRH-3.1-beta-PWA.zip`](dist/QRH-3.1-beta-PWA.zip) (approx. 648 KB, includes PDF.js / KaTeX):
+The deployable PWA is in `dist/pwa-3.0/`; the zip is [`dist/QRH-3.0-PWA.zip`](dist/QRH-3.0-PWA.zip) (approx. 648 KB, includes PDF.js / KaTeX):
 
-- **Deploy**: upload `dist/pwa` to any HTTPS static host (Netlify Drop, GitHub Pages, Vercel, Cloudflare Pages).
-- **Preview locally**: `node tools/serve.js 8080 --dir dist/pwa` (Service Workers only work on `localhost`, not LAN HTTP).
+- **Deploy**: upload `dist/pwa-3.0` to any HTTPS static host (Netlify Drop, GitHub Pages, Vercel, Cloudflare Pages).
+- **Preview locally**: `node tools/serve.js 8080 --dir dist/pwa-3.0` (Service Workers only work on `localhost`, not LAN HTTP).
 - **Install**: iPhone Safari → Share → Add to Home Screen; Android Chrome → menu → Install app / Add to Home Screen.
 - **Offline**: the Service Worker caches all assets after the first visit.
 - Rebuild with `node tools/build-pwa.js`; bump `CACHE` in `sw.js` when assets change.
@@ -201,7 +199,7 @@ node tools/qbf-cli.js convert bank.qbf.json --to legacy -o legacy.json
 - **Stats**: accuracy overall and by chapter, weak topics, mastery breakdown, daily practice, streak
 - **Export**: QBF 2.1, full backup and restore
 - **UI**: responsive desktop/mobile, dark mode, keyboard shortcuts (`A–D` / `1–9`, `Enter`, `←` `→`, `S`)
-- **Figure and media questions**: QBF 2.1 `images` (up to 9, `alt` / `caption`), legacy `image`, Markdown images, and inline `{{audio:URL|title}}` / `{{video:URL|title}}` media in stems / options / explanations; the player includes audio/video controls and captions, and the editor supports figures
+- **Figure and media questions**: QBF 2.1 `images` (up to 9, `alt` / `caption`), legacy `image`, Markdown images, and inline `{{media:audio|URL|title}}` / `{{media:video|URL|title}}` media in stems / options / explanations; the player includes audio/video controls and captions, and the editor supports figures
 - **Rich text**: safe Markdown in stems, options, answers, explanations and notes; raw HTML is forbidden
 - **LaTeX**: `$...$`, `$$...$$`, `\(...\)`, `\[...\]` rendered locally with KaTeX
 - **Language switch**: switch in Settings; the choice is saved. Bank content stays in its original language
@@ -271,6 +269,18 @@ powershell -ExecutionPolicy Bypass -File tools/build-apk.ps1
 
 - Sample banks are for demonstration only; their content remains with the original authors.
 - When redistributing third-party banks, follow the original license and record it in QBF `meta.source` / `meta.license`.
+
+## Legacy versions and Beta
+
+<details>
+<summary>Show 3.1 Beta, 2.9 / 2.8 and legacy QBF specifications</summary>
+
+- [3.1 Beta](https://github.com/Charaers/qrh-player/releases/tag/v3.1-beta): includes Advanced Intelligence for testing
+- [2.8.0](https://github.com/Charaers/qrh-player/releases/tag/v2.8.0): previous stable
+- [2.9.0 Beta](https://github.com/Charaers/qrh-player/releases/tag/v2.9.0-beta): early Advanced Intelligence beta
+- Legacy protocols: [QBF 2.0](standard/QBF-2.0.md), [QBF 1.1](standard/QBF-1.1.md), [QBF 1.0](standard/QBF-1.0.md)
+
+</details>
 
 ## License
 
