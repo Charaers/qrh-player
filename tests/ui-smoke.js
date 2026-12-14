@@ -123,6 +123,7 @@ function connect(ws) {
     ]
   };
   let aiRequests = 0;
+  let aiSawImage = false;
   apiServer = http.createServer(function (req, res) {
     if (req.method === "OPTIONS") {
       res.writeHead(204, {
@@ -140,6 +141,7 @@ function connect(ws) {
       });
       req.on("end", function () {
         aiRequests += 1;
+        if (body.indexOf("image_url") >= 0) aiSawImage = true;
         let payload;
         if (body.indexOf("ai_coach") >= 0) {
           payload = {
@@ -1272,6 +1274,31 @@ function connect(ws) {
         "!document.querySelector('#aiCount') && !document.querySelector('#aiAutoCount') && !document.querySelector('.ai-count')"
       )) === true
     );
+    check(
+      "AI 任意文件输入",
+      (await evaluate(
+        "!document.querySelector('#aiFileInput').hasAttribute('accept') && document.querySelector('#aiFolderInput').hasAttribute('webkitdirectory')"
+      )) === true
+    );
+    const pixelBase64 =
+      "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Y9Zl1sAAAAASUVORK5CYII=";
+    await evaluate(
+      "(function(){var dt=new DataTransfer();" +
+        "dt.items.add(new File(['任意格式资料：1+1=2'], 'notes.any', {type:'application/octet-stream'}));" +
+        "dt.items.add(new File([Uint8Array.from(atob(" +
+        JSON.stringify(pixelBase64) +
+        "),c=>c.charCodeAt(0))], 'figure.png', {type:'image/png'}));" +
+        "var input=document.querySelector('#aiFileInput');input.files=dt.files;input.dispatchEvent(new Event('change',{bubbles:true}));})()"
+    );
+    await sleep(700);
+    check(
+      "任意格式文件被解析",
+      (await evaluate("document.querySelector('#aiFileList').textContent")).indexOf("notes.any") >= 0
+    );
+    check(
+      "图片进入视觉输入",
+      (await evaluate("document.querySelector('#aiFileList').textContent")).indexOf("视觉输入") >= 0
+    );
     await screenshot("ai-dialog");
     await click('[data-act="ai-generate"]');
     await waitFor(async function () {
@@ -1283,6 +1310,7 @@ function connect(ws) {
       (await evaluate("document.querySelector('.hero h1').textContent")).indexOf("AI 生成测试") >= 0
     );
     check("超过 50 题自动分批", aiRequests === 4, "requests=" + aiRequests);
+    check("图片作为视觉输入发送", aiSawImage === true);
     check(
       "分批结果全部合并",
       (await evaluate(

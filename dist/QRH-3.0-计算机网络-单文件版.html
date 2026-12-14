@@ -2920,7 +2920,9 @@ html.is-mobile-shell .kbd-hint {
   display: flex;
   flex-direction: column;
   gap: 4px;
+  max-height: 180px;
   margin-bottom: 10px;
+  overflow: auto;
 }
 
 .ai-file-item {
@@ -2934,6 +2936,13 @@ html.is-mobile-shell .kbd-hint {
   background: var(--surface-2);
   color: var(--text-2);
   font-size: 11.5px;
+}
+
+.ai-file-item span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .ai-file-item button {
@@ -4415,15 +4424,11 @@ body.is-dragging .drop-overlay {
           <textarea id="aiSource" class="text-area" spellcheck="false" placeholder="把教材、笔记、试卷文字粘贴到这里，或从下方添加文本文件……"></textarea>
         </label>
         <div class="ai-file-row">
-          <button class="btn btn-sm" type="button" data-act="ai-pick-files">添加文本文件</button>
-          <input
-            id="aiFileInput"
-            type="file"
-            accept=".txt,.md,.markdown,.csv,.json,.qbf.json,.log,.pdf,.docx"
-            multiple
-            hidden
-          />
-          <span class="hint">支持 txt / md / csv / json / PDF / Word（docx）；扫描版 PDF 需先 OCR</span>
+          <button class="btn btn-sm" type="button" data-act="ai-pick-files">添加文件</button>
+          <button class="btn btn-sm" type="button" data-act="ai-pick-folder">添加文件夹</button>
+          <input id="aiFileInput" type="file" multiple hidden />
+          <input id="aiFolderInput" type="file" webkitdirectory directory multiple hidden />
+          <span class="hint">任意文件 / 文件夹；文本自动提取，PDF/Word/PPT/Excel/EPUB/ZIP 尽力解析，图片作为视觉输入；音视频和未知二进制仅记录元数据</span>
         </div>
         <div id="aiFileList" class="ai-file-list"></div>
 
@@ -8401,10 +8406,12 @@ window.DEMO_BANKS = [
     custom: { label: "自定义", baseUrl: "", model: "" }
   };
   var AI_KEY_STORAGE = "qrh.ai.key.v1";
-  var AI_MAX_FILES = 10;
-  var AI_MAX_FILE_BYTES = 2 * 1024 * 1024;
-  var AI_MAX_DOC_BYTES = 20 * 1024 * 1024;
-  var AI_MAX_SOURCE_CHARS = 120000;
+  var AI_MAX_FILES = 300;
+  var AI_MAX_FILE_BYTES = 25 * 1024 * 1024;
+  var AI_MAX_DOC_BYTES = 50 * 1024 * 1024;
+  var AI_MAX_SOURCE_CHARS = 200000;
+  var AI_MAX_IMAGES = 8;
+  var AI_MAX_IMAGE_BYTES = 8 * 1024 * 1024;
   var AI_BATCH_SIZE = 20;
   var ADVANCED_AI_CONSENT_VERSION = "3.1.0-beta";
   var APP_CHANNEL = window.__QRH_CHANNEL__ === "stable" ? "stable" : "beta";
@@ -12098,12 +12105,21 @@ window.DEMO_BANKS = [
     if (!box) return;
     box.innerHTML = ui.aiFiles
       .map(function (file, index) {
+        var label = file.path || file.name;
+        var meta =
+          file.kind === "image"
+            ? "图片 · 视觉输入"
+            : file.kind === "binary"
+              ? "仅记录元数据"
+              : String(file.text || "").length + " 字";
         return (
-          '<div class="ai-file-item"><span>' +
-          esc(file.name) +
+          '<div class="ai-file-item" title="' +
+          esc(file.warning || label) +
+          '"><span>' +
+          esc(label) +
           " · " +
-          file.text.length +
-          ' 字</span><button type="button" data-act="ai-remove-file" data-index="' +
+          meta +
+          '</span><button type="button" data-act="ai-remove-file" data-index="' +
           index +
           '">移除</button></div>'
         );
@@ -12202,70 +12218,262 @@ window.DEMO_BANKS = [
     });
   }
 
+  function aiFileLabel(file) {
+    return String(file.__qrhPath || file.webkitRelativePath || file.name || "资料");
+  }
+
+  function fileToDataUrl(file) {
+    return new Promise(function (resolve, reject) {
+      var reader = new FileReader();
+      reader.onload = function () { resolve(String(reader.result || "")); };
+      reader.onerror = function () { reject(new Error("图片读取失败")); };
+      reader.readAsDataURL(file);
+    });
+  }
+
+  function looksBinary(text) {
+    var sample = String(text || "").slice(0, 4000);
+    if (!sample) return false;
+    if (sample.indexOf("\uFFFD") >= 0) return true;
+    var controls = (sample.match(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g) || []).length;
+    return controls > Math.max(3, sample.length * 0.02);
+  }
+
+  function extractZipText(file) {
+    return file.arrayBuffer().then(function (buffer) {
+      if (!window.fflate || typeof window.fflate.unzipSync !== "function") {
+        throw new Error("压缩包解析库没有加载");
+      }
+      var zip = window.fflate.unzipSync(new Uint8Array(buffer));
+      var names = Object.keys(zip).filter(function (name) {
+        return /\.(xml|rels|txt|md|csv|tsv|json|html?|xhtml|log|ya?ml)$/i.test(name);
+      }).slice(0, 300);
+      var parts = [];
+      var total = 0;
+      names.forEach(function (name) {
+        if (total >= 160000) return;
+        var raw = new TextDecoder("utf-8").decode(zip[name]);
+        var text = raw;
+        if (/\.(xml|rels|html?|xhtml)$/i.test(name)) {
+          text = raw
+            .replace(/<w:tab\/>/g, "\t")
+            .replace(/<\/w:p>/g, "\n")
+            .replace(/<\/a:p>/g, "\n")
+            .replace(/<\/text:p>/g, "\n")
+            .replace(/<br\s*\/?>/gi, "\n")
+            .replace(/<[^>]+>/g, " ")
+            .replace(/&lt;/g, "<")
+            .replace(/&gt;/g, ">")
+            .replace(/&amp;/g, "&")
+            .replace(/&quot;/g, '"');
+        }
+        text = text.replace(/[ \t]+\n/g, "\n").replace(/\n{3,}/g, "\n\n").trim();
+        if (!text || looksBinary(text)) return;
+        parts.push("--- 压缩包内文件：" + name + " ---\n" + text);
+        total += text.length;
+      });
+      if (!parts.length) throw new Error("压缩包内没有可提取的文本");
+      return parts.join("\n\n");
+    });
+  }
+
+  function analyzeAiFile(file) {
+    var name = String(file.name || "").toLowerCase();
+    if (/\.pdf$/i.test(name)) {
+      return extractPdfText(file).then(function (text) { return { kind: "text", text: text }; });
+    }
+    if (/\.docx$/i.test(name)) {
+      return extractDocxText(file).then(function (text) { return { kind: "text", text: text }; });
+    }
+    if (/\.(pptx|xlsx|odt|epub|zip)$/i.test(name) || /zip/.test(file.type || "")) {
+      return extractZipText(file).then(function (text) { return { kind: "text", text: text }; });
+    }
+    if (/^image\//i.test(file.type || "") || /\.(png|jpe?g|gif|webp|bmp|svg|avif|heic)$/i.test(name)) {
+      return fileToDataUrl(file).then(function (dataUrl) {
+        return { kind: "image", text: "", dataUrl: dataUrl };
+      });
+    }
+    if (/^audio\//i.test(file.type || "") || /\.(mp3|wav|ogg|m4a|aac|flac|opus)$/i.test(name)) {
+      return Promise.resolve({ kind: "binary", text: "", warning: "音频文件：当前 OpenAI 兼容文本接口不会直接读取音频内容" });
+    }
+    if (/^video\//i.test(file.type || "") || /\.(mp4|webm|mov|mkv|avi)$/i.test(name)) {
+      return Promise.resolve({ kind: "binary", text: "", warning: "视频文件：当前 OpenAI 兼容文本接口不会直接读取视频内容" });
+    }
+    return readFileText(file).then(function (text) {
+      if (!text.trim() || looksBinary(text)) {
+        return { kind: "binary", text: "", warning: "二进制文件：没有可提取的文本" };
+      }
+      return { kind: "text", text: text };
+    });
+  }
+
   function extractAiFileText(file) {
-    if (/\.pdf$/i.test(file.name)) return extractPdfText(file);
-    if (/\.docx$/i.test(file.name)) return extractDocxText(file);
-    return readFileText(file);
+    return analyzeAiFile(file).then(function (result) {
+      return result.text || "";
+    });
+  }
+
+  function readDirectoryEntries(reader) {
+    return new Promise(function (resolve, reject) {
+      var all = [];
+      function next() {
+        reader.readEntries(function (entries) {
+          if (!entries.length) {
+            resolve(all);
+            return;
+          }
+          all = all.concat(Array.prototype.slice.call(entries));
+          next();
+        }, reject);
+      }
+      next();
+    });
+  }
+
+  function readDroppedEntry(entry) {
+    if (!entry) return Promise.resolve([]);
+    if (entry.isFile) {
+      return new Promise(function (resolve, reject) {
+        entry.file(function (file) {
+          try {
+            file.__qrhPath = String(entry.fullPath || file.name).replace(/^\/+/, "");
+          } catch (error) {
+            /* 只读文件对象时忽略 */
+          }
+          resolve([file]);
+        }, reject);
+      });
+    }
+    if (entry.isDirectory) {
+      return readDirectoryEntries(entry.createReader()).then(function (entries) {
+        return Promise.all(entries.map(readDroppedEntry));
+      }).then(function (groups) {
+        return groups.reduce(function (all, group) { return all.concat(group); }, []);
+      });
+    }
+    return Promise.resolve([]);
+  }
+
+  function collectAiDropFiles(dataTransfer) {
+    var items = dataTransfer && dataTransfer.items ? Array.prototype.slice.call(dataTransfer.items) : [];
+    var entries = items
+      .map(function (item) {
+        return item && typeof item.webkitGetAsEntry === "function" ? item.webkitGetAsEntry() : null;
+      })
+      .filter(Boolean);
+    if (entries.length) {
+      return Promise.all(entries.map(readDroppedEntry)).then(function (groups) {
+        return groups.reduce(function (all, group) { return all.concat(group); }, []);
+      });
+    }
+    return Promise.resolve(Array.prototype.slice.call((dataTransfer && dataTransfer.files) || []));
   }
 
   function handleAiFiles(fileList) {
     var files = Array.prototype.slice.call(fileList || []);
     if (!files.length) return Promise.resolve();
-    if (ui.aiFiles.length + files.length > AI_MAX_FILES) {
-      toast("一次最多添加 " + AI_MAX_FILES + " 个文本文件", "bad");
+    var remaining = AI_MAX_FILES - ui.aiFiles.length;
+    if (remaining <= 0) {
+      toast("一次最多添加 " + AI_MAX_FILES + " 个文件", "bad");
       return Promise.resolve();
+    }
+    if (files.length > remaining) {
+      files = files.slice(0, remaining);
+      toast("最多添加 " + AI_MAX_FILES + " 个文件，已保留前 " + remaining + " 个", "bad");
     }
     return files
       .reduce(function (chain, file) {
         return chain.then(function () {
-          var isPdf = /\.pdf$/i.test(file.name);
-          var isDocx = /\.docx$/i.test(file.name);
-          if (/\.(doc|pptx?|xlsx?)$/i.test(file.name) && !isDocx) {
-            toast("「" + file.name + "」暂不支持，请另存为 .docx 或转成文本", "bad");
-            return;
-          }
-          var limit = isPdf || isDocx ? AI_MAX_DOC_BYTES : AI_MAX_FILE_BYTES;
+          var name = String(file.name || "");
+          var isPdf = /\.pdf$/i.test(name);
+          var isDocx = /\.docx$/i.test(name);
+          var isImage = /^image\//i.test(file.type || "") || /\.(png|jpe?g|gif|webp|bmp|svg|avif|heic)$/i.test(name);
+          var limit = isPdf || isDocx ? AI_MAX_DOC_BYTES : isImage ? AI_MAX_IMAGE_BYTES : AI_MAX_FILE_BYTES;
           if (file.size > limit) {
             toast(
               "「" +
-                file.name +
+                name +
                 "」超过 " +
                 Math.round(limit / 1024 / 1024) +
-                " MB，请拆分后再试",
+                " MB，已跳过",
               "bad"
             );
             return;
           }
-          if (isPdf || isDocx) setAiStatus("正在解析「" + file.name + "」…");
-          return extractAiFileText(file)
-            .then(function (text) {
-              var clean = String(text || "").trim();
+          setAiStatus("正在读取「" + aiFileLabel(file) + "」…");
+          return analyzeAiFile(file)
+            .then(function (result) {
+              var path = aiFileLabel(file);
+              var clean = String(result.text || "").trim();
+              if (result.kind === "image") {
+                var imageCount = ui.aiFiles.filter(function (item) { return item.kind === "image"; }).length;
+                if (imageCount >= AI_MAX_IMAGES) {
+                  toast("最多 " + AI_MAX_IMAGES + " 张图片，已跳过「" + name + "」", "bad");
+                  return;
+                }
+                ui.aiFiles.push({
+                  name: name,
+                  path: path,
+                  kind: "image",
+                  text: "",
+                  dataUrl: result.dataUrl,
+                  mime: file.type || "",
+                  size: file.size
+                });
+                renderAiFiles();
+                setAiStatus("已添加图片「" + path + "」，将作为视觉输入", "ok");
+                return;
+              }
+              if (result.kind === "binary") {
+                ui.aiFiles.push({
+                  name: name,
+                  path: path,
+                  kind: "binary",
+                  text: "",
+                  warning: result.warning || "二进制文件，仅记录元数据",
+                  mime: file.type || "",
+                  size: file.size
+                });
+                renderAiFiles();
+                toast("「" + path + "」" + (result.warning || "仅记录文件名，内容不会发送"), "bad");
+                setAiStatus("已添加「" + path + "」（仅元数据）", "ok");
+                return;
+              }
               if (!clean) {
-                toast("「" + file.name + "」是空文件");
+                toast("「" + path + "」没有可提取文本");
                 return;
               }
               var total = ui.aiFiles.reduce(function (sum, item) {
-                return sum + item.text.length;
+                return sum + String(item.text || "").length;
               }, 0);
               if (total + clean.length > AI_MAX_SOURCE_CHARS) {
-                toast("资料总长度超过 " + AI_MAX_SOURCE_CHARS + " 字，请删减文件或分段生成", "bad");
+                toast("资料总长度超过 " + AI_MAX_SOURCE_CHARS + " 字，请删减文件或分批生成", "bad");
                 return;
               }
-              ui.aiFiles.push({ name: file.name, text: clean });
+              ui.aiFiles.push({
+                name: name,
+                path: path,
+                kind: "text",
+                text: clean,
+                mime: file.type || "",
+                size: file.size
+              });
               renderAiFiles();
-              setAiStatus("已解析「" + file.name + "」，共 " + clean.length + " 字", "ok");
+              setAiStatus("已解析「" + path + "」，共 " + clean.length + " 字", "ok");
             })
             .catch(function (error) {
               toast(
-                "「" + file.name + "」解析失败：" + (error && error.message ? error.message : "未知错误"),
+                "「" + name + "」读取失败：" + (error && error.message ? error.message : "未知错误"),
                 "bad"
               );
             });
         });
       }, Promise.resolve())
       .then(function () {
-        var input = $("#aiFileInput");
-        if (input) input.value = "";
+        ["#aiFileInput", "#aiFolderInput"].forEach(function (selector) {
+          var input = $(selector);
+          if (input) input.value = "";
+        });
       });
   }
 
@@ -12383,13 +12591,20 @@ window.DEMO_BANKS = [
     var text = ($("#aiSource") && $("#aiSource").value.trim()) || "";
     var fileText = ui.aiFiles
       .map(function (file) {
-        return "--- 文件：" + file.name + " ---\n" + file.text;
+        var label = file.path || file.name;
+        if (file.kind === "image") {
+          return "--- 图片：" + label + "（作为视觉输入附在消息中） ---";
+        }
+        if (file.kind === "binary") {
+          return "--- 文件：" + label + "（" + (file.warning || "二进制文件") + "；内容未发送） ---";
+        }
+        return "--- 文件：" + label + " ---\n" + file.text;
       })
       .join("\n\n");
     return [text, fileText].filter(Boolean).join("\n\n");
   }
 
-  function buildAiMessages(source, batch) {
+  function buildAiMessages(source, batch, images) {
     var kit = window.QBF_KIT && window.QBF_KIT.text;
     if (!kit) throw new Error("QBF 规则包没有加载");
     var countInstruction;
@@ -12420,9 +12635,20 @@ window.DEMO_BANKS = [
       "\n\n资料开始：\n" +
       source +
       "\n资料结束。\n只输出 JSON。";
+    var userContent = user;
+    if (Array.isArray(images) && images.length) {
+      userContent = [{ type: "text", text: user }].concat(
+        images.map(function (image) {
+          return {
+            type: "image_url",
+            image_url: { url: image.dataUrl, detail: "auto" }
+          };
+        })
+      );
+    }
     return [
       { role: "system", content: system },
-      { role: "user", content: user }
+      { role: "user", content: userContent }
     ];
   }
 
@@ -12550,9 +12776,10 @@ window.DEMO_BANKS = [
     config.apiKey = ($("#aiKey") && $("#aiKey").value.trim()) || "";
     var source = currentAiSource();
     if (!source) {
-      setAiStatus("请粘贴资料或添加文本文件", "error");
+      setAiStatus("请粘贴资料或添加任意文件/文件夹", "error");
       return;
     }
+    var images = ui.aiFiles.filter(function (file) { return file.kind === "image"; }).slice(0, AI_MAX_IMAGES);
     if (source.length > AI_MAX_SOURCE_CHARS) source = source.slice(0, AI_MAX_SOURCE_CHARS);
     var detected = C.detectQuestionCount(source);
     var autoImport = Boolean($("#aiAutoImport") && $("#aiAutoImport").checked);
@@ -12597,7 +12824,7 @@ window.DEMO_BANKS = [
               " 题）…"
           );
         }
-        var messages = buildAiMessages(source, batch);
+        var messages = buildAiMessages(source, batch, images);
         return requestAiBank(config, messages).then(function (result) {
           results.push(result);
         });
@@ -13970,8 +14197,8 @@ window.DEMO_BANKS = [
         "</ul>" +
         "<h3>资料与生成</h3>" +
         "<ul>" +
-        "<li>可粘贴文本，或添加 txt / md / csv / json / PDF / Word（docx）。</li>" +
-        "<li>PDF / Word 在浏览器本地提取文字，扫描版 PDF 需要先 OCR。</li>" +
+        "<li>可粘贴文本，或添加任意文件 / 文件夹。</li>" +
+        "<li>文本直接读取；PDF / Word / PPT / Excel / EPUB / ZIP 尽力提取文字；图片作为视觉输入；音视频等二进制仅记录元数据。</li>" +
         "<li>题量完全自动判断；题目多时自动分批请求并合并，不设上限。</li>" +
         "<li>生成结果会做 QBF 校验；失败会自动请求修复一次。</li>" +
         "<li>默认「生成后直接导入」，有警告或同名题库时会先预览。</li>" +
@@ -14152,7 +14379,7 @@ window.DEMO_BANKS = [
       "<h3>Setup</h3><ol><li>Create an API key in your model provider console.</li><li>Find an OpenAI-compatible Base URL and model name.</li><li>Open Import bank → Generate with API.</li></ol>" +
       "<div class='tutorial-actions'><button class='btn btn-sm btn-primary' type='button' data-act='help' data-topic='ai-key'>How to create an API key</button></div>" +
       "<h3>Fill in</h3><ul><li><b>Provider</b>: choose a preset, then edit Base URL or model if needed.</li><li><b>Base URL</b>: usually ends with /v1; QRH appends /chat/completions.</li><li><b>Model</b>: e.g. deepseek-chat, gpt-4o-mini, qwen-plus.</li><li><b>API key</b>: paste it; only check Remember to store it locally.</li></ul>" +
-      "<h3>Material and generation</h3><ul><li>Paste text or add txt / md / csv / json / PDF / Word (docx).</li><li>PDF and Word are parsed locally; scanned PDFs need OCR first.</li><li>Question count is detected automatically and large banks are generated in batches with no fixed cap.</li><li>Results are validated as QBF, repaired once if needed, then imported.</li></ul>" +
+      "<h3>Material and generation</h3><ul><li>Paste text or add any files / folders.</li><li>Text is read directly; PDF / Word / PPT / Excel / EPUB / ZIP are parsed best-effort; images are sent as vision input; audio/video and unknown binaries only contribute metadata.</li><li>Question count is detected automatically and large banks are generated in batches with no fixed cap.</li><li>Results are validated as QBF, repaired once if needed, then imported.</li></ul>" +
       "<div class='tutorial-callout'>The API key is sent only to the Base URL you enter. Browser CORS may block some providers; use a compatible endpoint or proxy in that case.</div>",
     "ai-key":
       "<h3>General steps</h3><ol><li>Sign in to the provider console.</li><li>Open API keys / API 密钥.</li><li>Create a key and copy it; many keys are shown once.</li><li>Paste it into QRH and choose the matching Base URL and model.</li></ol>" +
@@ -14405,6 +14632,10 @@ window.DEMO_BANKS = [
     },
     "ai-pick-files": function () {
       var input = $("#aiFileInput");
+      if (input) input.click();
+    },
+    "ai-pick-folder": function () {
+      var input = $("#aiFolderInput");
       if (input) input.click();
     },
     "ai-remove-file": function (el) {
@@ -14994,6 +15225,12 @@ window.DEMO_BANKS = [
         handleAiFiles(aiFileInput.files);
       });
     }
+    var aiFolderInput = $("#aiFolderInput");
+    if (aiFolderInput) {
+      aiFolderInput.addEventListener("change", function () {
+        handleAiFiles(aiFolderInput.files);
+      });
+    }
 
     var editorDialog = $("#dlgEditor");
     if (editorDialog) {
@@ -15090,6 +15327,9 @@ window.DEMO_BANKS = [
       if (!event.dataTransfer || Array.prototype.indexOf.call(event.dataTransfer.types || [], "Files") < 0) return;
       event.preventDefault();
       dragDepth += 1;
+      var dropText = document.querySelector("#dropOverlay div");
+      var aiDialog = $("#dlgAi");
+      if (dropText) dropText.textContent = aiDialog && aiDialog.open ? "松开添加资料" : "松开鼠标，导入题库";
       document.body.classList.add("is-dragging");
     });
     document.addEventListener("dragover", function (event) {
@@ -15111,6 +15351,13 @@ window.DEMO_BANKS = [
       event.preventDefault();
       dragDepth = 0;
       document.body.classList.remove("is-dragging");
+      var aiDialog = $("#dlgAi");
+      if (aiDialog && aiDialog.open) {
+        collectAiDropFiles(event.dataTransfer).then(function (files) {
+          handleAiFiles(files);
+        });
+        return;
+      }
       if (event.dataTransfer.files && event.dataTransfer.files.length) handleFiles(event.dataTransfer.files);
     });
 

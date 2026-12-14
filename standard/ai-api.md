@@ -46,15 +46,23 @@ https://api.example.com
 支持：
 
 - 直接粘贴文本
-- 添加 `.txt` / `.md` / `.markdown` / `.csv` / `.json` / `.log`
-- 添加 `.pdf`（可提取文字的 PDF）和 `.docx`（Word）
-- 最多 10 个文件
-- 单个文本文件不超过 2 MB；PDF / Word 不超过 20 MB
-- 资料总长度上限约 120,000 字
+- **任意扩展名的文件**，可多选
+- **整个文件夹**（`webkitdirectory`，保留相对路径）
+- 拖入文件或文件夹
+- 最多 300 个文件；单个文件不超过 25 MB，PDF / Word 不超过 50 MB
+- 图片最多 8 张，每张不超过 8 MB
+- 可提取文本总长度约 200,000 字
 
-扫描版 PDF 没有文字层，需要先 OCR；旧版 `.doc`、PPT、Excel 不直接解析，请另存为 docx / 文本。纯文本题库文件（QBF JSON、旧版 JSON、CSV）可以直接上传。
+处理方式：
 
-PDF 使用 PDF.js 提取文字，Word 使用 fflate 解压 docx 后读取 `word/document.xml`。两者都在浏览器本地解析，文件不会上传到 QRH 服务器。
+- 文本 / 代码 / JSON / CSV / Markdown：直接按文本读取，兼容 UTF-8 / GBK
+- PDF：PDF.js 提取文字；扫描版 PDF 没有文字层时仍需要 OCR
+- DOCX：读取 `word/document.xml`
+- PPTX / XLSX / ODT / EPUB / ZIP：解压后从 XML / HTML / 文本条目中提取文字
+- 图片：作为 OpenAI 兼容的视觉输入（`image_url` data URL）随请求发送
+- 音频 / 视频 / 未知二进制：允许加入，但当前通用文本接口不能直接理解其内容，只发送文件名和元数据，并给出提示
+
+所有解析都在浏览器本地完成；文件内容只会随你点击「调用 API 生成」发送到你配置的接口。
 
 ## 4. LaTeX 公式
 

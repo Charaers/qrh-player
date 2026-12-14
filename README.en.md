@@ -46,7 +46,7 @@ Requires JDK 17/21 and Android SDK (`platforms;android-34`, `build-tools;34.0.0`
 
 ## PWA
 
-The deployable PWA is in `dist/pwa-3.0/`; the zip is [`dist/QRH-3.0-PWA.zip`](dist/QRH-3.0-PWA.zip) (approx. 648 KB, includes PDF.js / KaTeX):
+The deployable PWA is in `dist/pwa-3.0/`; the zip is [`dist/QRH-3.0-PWA.zip`](dist/QRH-3.0-PWA.zip) (approx. 650 KB, includes PDF.js / KaTeX):
 
 - **Deploy**: upload `dist/pwa-3.0` to any HTTPS static host (Netlify Drop, GitHub Pages, Vercel, Cloudflare Pages).
 - **Preview locally**: `node tools/serve.js 8080 --dir dist/pwa-3.0` (Service Workers only work on `localhost`, not LAN HTTP).
@@ -60,7 +60,7 @@ Open **Import bank** and use the AI section:
 
 - **Download the QBF kit**: [题库规则一键包.md](题库规则一键包.md) (one file; upload it to a model)
 - **Open DeepSeek**: pre-fills a strict JSON prompt and copies it to the clipboard; the kit and material still need manual upload because of browser security
-- **Generate with API**: choose a provider, Base URL, model and API key, add txt / md / csv / json / PDF / Word (docx) material; QRH detects the count, generates QBF, validates, repairs and imports. Supports DeepSeek, OpenAI, Qwen, Moonshot, OpenRouter and Ollama-compatible endpoints
+- **Generate with API**: choose a provider, Base URL, model and API key, add any files or whole folders (text, PDF, Word, PPT, Excel, EPUB, ZIP, images, etc.); QRH detects the count, generates QBF, validates, repairs and imports. Supports DeepSeek, OpenAI, Qwen, Moonshot, OpenRouter and Ollama-compatible endpoints
 - **Copy the kit**: copies the full Markdown for pasting into any model
 
 The API key is optional to remember and is stored only in the local browser; it is never written into the bank or backups. Full configuration and troubleshooting: [standard/ai-api.md](standard/ai-api.md).
@@ -194,7 +194,7 @@ node tools/qbf-cli.js convert bank.qbf.json --to legacy -o legacy.json
 - **Three-level tags**: type (automatic) → topic (`chapter` + `tags`) → important (`important`)
 - **Sub-banks**: automatic by chapter or custom via `meta.groups`; multi-select sub-banks and chapters
 - **Import**: QBF 2.1, legacy JSON, CSV / TSV (Excel paste), drag and drop, multiple files, API / URL; UTF-8 and GBK
-- **AI generation**: QBF kit, DeepSeek shortcut, or any OpenAI-compatible API; txt / md / csv / json / PDF / Word input; auto count, batched generation, validation, repair and import
+- **AI generation**: QBF kit, DeepSeek shortcut, or any OpenAI-compatible API; any file or folder input; auto count, batched generation, validation, repair and import
 - **Seven modes**: smart, in order, random, wrong answers, due today, bookmarks, new only; chapter / topic / mastery filters and per-round count
 - **Review schedule**: 1 day → 3 days → ease-based intervals (simplified SM-2); wrong answers return the same day and enter the wrong book; two correct in a row removes them
 - **Stats**: accuracy overall and by chapter, weak topics, mastery breakdown, daily practice, streak

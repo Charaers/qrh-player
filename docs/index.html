@@ -258,15 +258,11 @@
           <textarea id="aiSource" class="text-area" spellcheck="false" placeholder="把教材、笔记、试卷文字粘贴到这里，或从下方添加文本文件……"></textarea>
         </label>
         <div class="ai-file-row">
-          <button class="btn btn-sm" type="button" data-act="ai-pick-files">添加文本文件</button>
-          <input
-            id="aiFileInput"
-            type="file"
-            accept=".txt,.md,.markdown,.csv,.json,.qbf.json,.log,.pdf,.docx"
-            multiple
-            hidden
-          />
-          <span class="hint">支持 txt / md / csv / json / PDF / Word（docx）；扫描版 PDF 需先 OCR</span>
+          <button class="btn btn-sm" type="button" data-act="ai-pick-files">添加文件</button>
+          <button class="btn btn-sm" type="button" data-act="ai-pick-folder">添加文件夹</button>
+          <input id="aiFileInput" type="file" multiple hidden />
+          <input id="aiFolderInput" type="file" webkitdirectory directory multiple hidden />
+          <span class="hint">任意文件 / 文件夹；文本自动提取，PDF/Word/PPT/Excel/EPUB/ZIP 尽力解析，图片作为视觉输入；音视频和未知二进制仅记录元数据</span>
         </div>
         <div id="aiFileList" class="ai-file-list"></div>
 
