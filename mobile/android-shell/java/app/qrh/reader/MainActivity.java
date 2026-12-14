@@ -16,6 +16,7 @@ import android.webkit.WebViewClient;
 public class MainActivity extends Activity {
     private WebView webView;
     private FileChooserClient fileChooserClient;
+    private FolderPicker folderPicker;
 
     @SuppressLint("SetJavaScriptEnabled")
     @Override
@@ -35,9 +36,10 @@ public class MainActivity extends Activity {
         settings.setMixedContentMode(WebSettings.MIXED_CONTENT_ALWAYS_ALLOW);
 
         fileChooserClient = new FileChooserClient(this);
+        folderPicker = new FolderPicker(this, webView);
         webView.setWebViewClient(new WebViewClient());
         webView.setWebChromeClient(fileChooserClient);
-        webView.addJavascriptInterface(new WebBridge(this, webView), "QRHAndroid");
+        webView.addJavascriptInterface(new WebBridge(this, webView, folderPicker), "QRHAndroid");
 
         webView.loadUrl("file:///android_asset/index.html");
         setContentView(webView);
@@ -45,6 +47,9 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        if (folderPicker != null && folderPicker.handleActivityResult(requestCode, resultCode, data)) {
+            return;
+        }
         if (fileChooserClient != null && fileChooserClient.handleActivityResult(requestCode, resultCode, data)) {
             return;
         }

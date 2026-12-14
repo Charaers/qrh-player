@@ -176,3 +176,5 @@ npx cap sync
 ## API 网络
 
 Android 版使用原生 HTTP 桥调用用户在设置中配置的 API，避开 WebView CORS；Manifest 已声明 INTERNET 权限并允许 http/https。APK 内不包含任何 API Key。
+
+Android 版「添加文件夹」使用系统目录选择器（ACTION_OPEN_DOCUMENT_TREE），递归读取多层目录并逐个转成 JS File 对象；单个文件夹最多 300 个文件、单文件 20 MB、总计 40 MB，超出会提示截断。文件选择器使用 `*/*`，不再限制扩展名。

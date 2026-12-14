@@ -8646,6 +8646,46 @@ window.DEMO_BANKS = [
     });
   }
 
+  var nativeFolderFiles = [];
+  window.QRHAndroidFolder = window.QRHAndroidFolder || {
+    file: function (item) {
+      try {
+        var binary = atob(String(item && item.data ? item.data : ""));
+        var bytes = new Uint8Array(binary.length);
+        for (var i = 0; i < binary.length; i += 1) bytes[i] = binary.charCodeAt(i);
+        var file = new File([bytes], (item && item.name) || "未命名", {
+          type: (item && item.mime) || "application/octet-stream"
+        });
+        try {
+          file.__qrhPath = (item && item.path) || file.name;
+        } catch (ignored) {
+          /* File may be non-extensible in some WebViews. */
+        }
+        nativeFolderFiles.push(file);
+        setAiStatus("正在读取文件夹：" + nativeFolderFiles.length + " 个文件…");
+      } catch (error) {
+        /* Ignore one malformed native item. */
+      }
+    },
+    done: function (info) {
+      var files = nativeFolderFiles;
+      nativeFolderFiles = [];
+      info = info || {};
+      if (info.error) {
+        toast("文件夹读取失败：" + info.error, "bad");
+      }
+      if (!files.length) {
+        if (!info.cancelled) toast("文件夹里没有可读取的文件", "bad");
+        setAiStatus("", "");
+        return;
+      }
+      if (info.truncated) toast("文件夹过大，已读取前 " + files.length + " 个文件", "bad");
+      handleAiFiles(files).then(function () {
+        setAiStatus("已读取文件夹：" + files.length + " 个文件", "ok");
+      });
+    }
+  };
+
   function httpFetch(url, options) {
     var native = nativeFetch(url, options);
     return native || fetch(url, options);
@@ -15153,6 +15193,11 @@ window.DEMO_BANKS = [
       if (input) input.click();
     },
     "ai-pick-folder": function () {
+      if (window.QRHAndroid && typeof window.QRHAndroid.pickFolder === "function") {
+        setAiStatus("请选择要读取的文件夹…");
+        window.QRHAndroid.pickFolder();
+        return;
+      }
       var input = $("#aiFolderInput");
       if (input) input.click();
     },

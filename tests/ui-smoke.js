@@ -1327,6 +1327,14 @@ function connect(ws) {
       "图片进入视觉输入",
       (await evaluate("document.querySelector('#aiFileList').textContent")).indexOf("视觉输入") >= 0
     );
+    await evaluate(
+      "(function(){window.QRHAndroidFolder.file({name:'deep.txt',path:'my-folder/deep.txt',mime:'text/plain',data:btoa('folder text')});window.QRHAndroidFolder.done({cancelled:false,count:1,truncated:false,error:''});})()"
+    );
+    await sleep(500);
+    check(
+      "文件夹文件可进入资料列表",
+      (await evaluate("document.querySelector('#aiFileList').textContent")).indexOf("my-folder/deep.txt") >= 0
+    );
     await screenshot("ai-dialog");
     await click('[data-act="ai-generate"]');
     await waitFor(async function () {

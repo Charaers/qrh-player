@@ -46,7 +46,7 @@ Requires JDK 17/21 and Android SDK (`platforms;android-34`, `build-tools;34.0.0`
 
 ## PWA
 
-The deployable PWA is in `dist/pwa/` (3.1 Beta); the zip is [`dist/QRH-3.1-beta-PWA.zip`](dist/QRH-3.1-beta-PWA.zip) (approx. 655 KB, includes PDF.js / KaTeX). The stable 3.0 PWA is in `dist/pwa-3.0/`:
+The deployable PWA is in `dist/pwa/` (3.1 Beta); the zip is [`dist/QRH-3.1-beta-PWA.zip`](dist/QRH-3.1-beta-PWA.zip) (approx. 656 KB, includes PDF.js / KaTeX). The stable 3.0 PWA is in `dist/pwa-3.0/`:
 
 - **Deploy**: upload `dist/pwa` to any HTTPS static host (use `dist/pwa-3.0` for stable) (Netlify Drop, GitHub Pages, Vercel, Cloudflare Pages).
 - **Preview locally**: `node tools/serve.js 8080 --dir dist/pwa` (use `dist/pwa-3.0` for stable) (Service Workers only work on `localhost`, not LAN HTTP).
@@ -56,7 +56,7 @@ The deployable PWA is in `dist/pwa/` (3.1 Beta); the zip is [`dist/QRH-3.1-beta-
 
 ## AI-generated banks (DeepSeek / any OpenAI-compatible API)
 
-On Android, QRH uses a native HTTP bridge for the configured API, avoiding WebView CORS; both https and http are supported (only use cleartext http on a trusted network).
+On Android, QRH uses a native HTTP bridge for the configured API, avoiding WebView CORS; both https and http are supported (only use cleartext http on a trusted network). Android's file picker accepts any type, and Add folder uses the system document-tree picker recursively.
 
 Open **Import bank** and use the AI section:
 

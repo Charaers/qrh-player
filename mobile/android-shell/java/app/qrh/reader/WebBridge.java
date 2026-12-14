@@ -10,10 +10,12 @@ import android.webkit.WebView;
 public class WebBridge {
     private final android.app.Activity activity;
     private final WebView webView;
+    private final FolderPicker folderPicker;
 
-    public WebBridge(android.app.Activity activity, WebView webView) {
+    public WebBridge(android.app.Activity activity, WebView webView, FolderPicker folderPicker) {
         this.activity = activity;
         this.webView = webView;
+        this.folderPicker = folderPicker;
     }
 
     @JavascriptInterface
@@ -29,6 +31,11 @@ public class WebBridge {
         } catch (Exception ignored) {
             /* No browser or the link could not be opened. */
         }
+    }
+
+    @JavascriptInterface
+    public void pickFolder() {
+        if (folderPicker != null) folderPicker.pick();
     }
 
     @JavascriptInterface

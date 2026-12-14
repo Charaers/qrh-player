@@ -29,7 +29,12 @@ public class FileChooserClient extends WebChromeClient {
         }
         callback = filePathCallback;
         try {
-            activity.startActivityForResult(params.createIntent(), REQUEST_FILE_CHOOSER);
+            Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+            intent.addCategory(Intent.CATEGORY_OPENABLE);
+            intent.setType("*/*");
+            intent.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
+            intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            activity.startActivityForResult(intent, REQUEST_FILE_CHOOSER);
             return true;
         } catch (ActivityNotFoundException error) {
             callback = null;

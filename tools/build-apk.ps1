@@ -116,7 +116,7 @@ Write-Host "==> 对齐与签名"
 & (Join-Path $BuildTools "zipalign.exe") -f 4 $apk (Join-Path $Work "aligned.apk")
 if ($LASTEXITCODE -ne 0) { throw "zipalign 失败" }
 
-$keystore = Join-Path $Root ".toolchain\debug.keystore"
+$keystore = Join-Path $Root "mobile\debug.keystore"
 New-Item -ItemType Directory -Force -Path (Split-Path $keystore) | Out-Null
 if (-not (Test-Path $keystore)) {
   & (Join-Path $Jdk "bin\keytool.exe") -genkeypair -v `
