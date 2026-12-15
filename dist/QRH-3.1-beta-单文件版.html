@@ -145,6 +145,17 @@ a {
   padding: 0 20px 56px;
 }
 
+.shell.view-enter {
+  animation: viewIn 0.26s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+@keyframes viewIn {
+  from {
+    opacity: 0;
+    transform: translateY(7px);
+  }
+}
+
 /* ------------------------------- 顶栏 ------------------------------- */
 
 .topbar {
@@ -2301,12 +2312,46 @@ kbd {
   background: var(--surface);
   color: var(--text);
   box-shadow: var(--shadow-lg);
+  opacity: 0;
+  transform: translateY(10px) scale(0.985);
+  transition:
+    opacity 0.16s ease,
+    transform 0.16s cubic-bezier(0.2, 0.8, 0.2, 1),
+    overlay 0.16s allow-discrete,
+    display 0.16s allow-discrete;
+}
+
+.dialog[open] {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+}
+
+@starting-style {
+  .dialog[open] {
+    opacity: 0;
+    transform: translateY(10px) scale(0.985);
+  }
 }
 
 .dialog::backdrop {
   background: rgba(14, 16, 24, 0.48);
   -webkit-backdrop-filter: blur(3px);
   backdrop-filter: blur(3px);
+  opacity: 0;
+  transition:
+    opacity 0.16s ease,
+    overlay 0.16s allow-discrete,
+    display 0.16s allow-discrete;
+}
+
+.dialog[open]::backdrop {
+  opacity: 1;
+}
+
+@starting-style {
+  .dialog[open]::backdrop {
+    opacity: 0;
+  }
 }
 
 .dialog-wide {
@@ -4265,6 +4310,23 @@ body.is-dragging .drop-overlay {
   }
 }
 
+button,
+.mode-card,
+.chapter-chip,
+.type-chip {
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+
+.btn:active:not(:disabled),
+.icon-btn:active,
+.mode-card:active,
+.chapter-chip:active,
+.type-chip:active,
+.choice:active {
+  transform: scale(0.985);
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
@@ -4568,7 +4630,7 @@ body.is-dragging .drop-overlay {
           </label>
           <label class="form-field">
             <span>模型</span>
-            <input id="aiModel" type="text" autocomplete="off" spellcheck="false" placeholder="deepseek-chat" />
+            <input id="aiModel" type="text" autocomplete="off" spellcheck="false" placeholder="deepseek-flash" />
           </label>
           <label class="form-field">
             <span>API Key <button class="help-inline" type="button" data-act="help" data-topic="ai-key">怎么获取？</button></span>
@@ -4609,6 +4671,13 @@ body.is-dragging .drop-overlay {
             <select id="aiMode">
               <option value="files">按文件逐个读取（推荐；多文件时显示剩余文件数）</option>
               <option value="all">一次性发送全部（DeepSeek 大上下文）</option>
+            </select>
+          </label>
+          <label class="check-line">
+            <span>章节模式</span>
+            <select id="aiChapterMode">
+              <option value="ai">AI 智能分配</option>
+              <option value="strict">严格按源文件</option>
             </select>
           </label>
         </div>
@@ -8660,10 +8729,12 @@ window.DEMO_BANKS = [
   var AI_MAX_ARCHIVE_BYTES = 100 * 1024 * 1024;
   var AI_MAX_VIDEO_BYTES = 200 * 1024 * 1024;
   var AI_BATCH_SIZE = 8;
-  var ADVANCED_AI_CONSENT_VERSION = "3.1.0-beta";
-  var APP_CHANNEL = window.__QRH_CHANNEL__ === "stable" ? "stable" : "beta";
+  var rawAppChannel = window.__QRH_CHANNEL__ || "beta";
+  var APP_CHANNEL = rawAppChannel === "stable" ? "stable" : rawAppChannel === "3.2-test" ? "test32" : "beta";
   var IS_BETA = APP_CHANNEL !== "stable";
-  var APP_VERSION = IS_BETA ? "3.1.0-beta" : "3.0";
+  var IS_TEST32 = APP_CHANNEL === "test32";
+  var APP_VERSION = IS_TEST32 ? "3.2-test" : IS_BETA ? "3.1.0-beta" : "3.0";
+  var ADVANCED_AI_CONSENT_VERSION = IS_TEST32 ? "3.2-test" : "3.1.0-beta";
 
   var nativeRequestSeq = 0;
   var nativePending = {};
@@ -9211,7 +9282,8 @@ window.DEMO_BANKS = [
       preset: "deepseek",
       baseUrl: AI_PRESETS.deepseek.baseUrl,
       model: AI_PRESETS.deepseek.model,
-      rememberKey: false
+      rememberKey: false,
+      chapterMode: "ai"
     },
     state.settings.ai || {}
   );
@@ -9249,6 +9321,8 @@ window.DEMO_BANKS = [
   var ui = {
     view: "home",
     session: null,
+    transitionKey: "",
+    lastPracticeKey: "",
     selfFor: null,
     advancedOpen: false,
     qmapFilter: "all",
@@ -9363,6 +9437,17 @@ window.DEMO_BANKS = [
 
   /* ------------------------------ 筛选 ------------------------------ */
 
+  function chapterSortRank(name) {
+    var text = String(name || "");
+    if (/^(绪论|导论|总论|前言|引言)/.test(text)) return 0;
+    var key = chapterKeyForText(text);
+    if (key.indexOf("chap:") === 0) return 100 + (Number(key.slice("chap:".length)) || 0);
+    if (key.indexOf("part:") === 0) return 200 + (Number(key.slice("part:".length)) || 0);
+    if (text === "综合") return 900;
+    if (text === "未分章") return 901;
+    return 500;
+  }
+
   function chapterList(bank) {
     var seen = new Set();
     var out = [];
@@ -9373,6 +9458,15 @@ window.DEMO_BANKS = [
         out.push(name);
       }
     });
+    var hasStructuredOrder = out.some(function (name) {
+      return /^(绪论|导论|总论|前言|引言)/.test(name) || chapterKeyForText(name);
+    });
+    if (hasStructuredOrder) {
+      out.sort(function (a, b) {
+        var rank = chapterSortRank(a) - chapterSortRank(b);
+        return rank || String(a).localeCompare(String(b), "zh-CN");
+      });
+    }
     return out;
   }
 
@@ -10644,6 +10738,9 @@ window.DEMO_BANKS = [
       renderSummary();
       return;
     }
+    var practiceKey = bank.id + "|" + q.id;
+    var questionChanged = Boolean(ui.lastPracticeKey) && ui.lastPracticeKey !== practiceKey;
+    ui.lastPracticeKey = practiceKey;
 
     var qs = stateOf(bank, q);
     var qGroups = groupsForQuestion(bank, q);
@@ -10986,7 +11083,7 @@ window.DEMO_BANKS = [
       pctDone +
       '%"></span></div>' +
       '<div class="practice-grid">' +
-      '<article class="q-card">' +
+      '<article class="q-card' + (questionChanged ? " question-enter" : "") + '">' +
       '<div class="q-head">' +
       '<div class="q-tags">' +
       '<span class="tag-set"><span class="tag-key">题型</span><span class="badge badge-brand">' +
@@ -11179,10 +11276,15 @@ window.DEMO_BANKS = [
     return "PWA / Web";
   }
 
+  function versionLabel() {
+    if (IS_TEST32) return currentLang() === "en" ? "QRH 3.2 Test" : "QRH 3.2 Test";
+    return IS_BETA ? "QRH 3.1 Beta" : "QRH 3.0";
+  }
+
   function updateFooterVersion() {
     var el = $("#footerVersion");
     if (!el) return;
-    el.textContent = (IS_BETA ? "QRH 3.1 Beta" : "QRH 3.0") + " · " + appEdition();
+    el.textContent = versionLabel() + " · " + appEdition();
   }
 
   function renderSettings() {
@@ -11209,7 +11311,7 @@ window.DEMO_BANKS = [
       }
     }
     var version = $("#settingsVersion");
-    if (version) version.textContent = (IS_BETA ? "QRH 3.1 Beta" : "QRH 3.0") + " · " + appEdition();
+    if (version) version.textContent = versionLabel() + " · " + appEdition();
     updateFooterVersion();
   }
 
@@ -11241,13 +11343,31 @@ window.DEMO_BANKS = [
     }
   }
 
+  function animateViewChange(animate) {
+    if (!animate) return;
+    var appEl = $("#app");
+    if (!appEl) return;
+    appEl.classList.remove("view-enter");
+    void appEl.offsetWidth;
+    appEl.classList.add("view-enter");
+  }
+
   function render() {
     if (!state.banks[state.activeId]) state.activeId = state.order[0] || null;
+    var nextTransitionKey =
+      ui.view +
+      "|" +
+      (state.activeId || "") +
+      "|" +
+      (ui.view === "practice" && ui.session ? ui.session.startedAt || "" : "");
+    var shouldAnimateView = Boolean(ui.transitionKey) && ui.transitionKey !== nextTransitionKey;
+    ui.transitionKey = nextTransitionKey;
     renderChrome();
     if (!state.order.length) {
       renderEmpty();
       renderSettings();
       applyI18n(document.body);
+      animateViewChange(shouldAnimateView);
       return;
     }
     if (ui.view === "practice" && ui.session) renderPractice();
@@ -11255,6 +11375,7 @@ window.DEMO_BANKS = [
     applyI18n(document.body);
     syncLangButton();
     renderSettings();
+    animateViewChange(shouldAnimateView);
   }
 
   /* ------------------------------ 导入 / 导出 ------------------------------ */
@@ -12860,20 +12981,23 @@ window.DEMO_BANKS = [
     var key = $("#aiKey");
     var remember = $("#aiRemember");
     var mode = $("#aiMode");
+    var chapterMode = $("#aiChapterMode");
     if (!baseUrl || !model) return null;
     var config = {
       preset: preset ? preset.value : "custom",
       baseUrl: baseUrl.value.trim(),
       model: model.value.trim(),
       rememberKey: Boolean(remember && remember.checked),
-      oneShot: Boolean(mode && mode.value === "all")
+      oneShot: Boolean(mode && mode.value === "all"),
+      chapterMode: chapterMode && chapterMode.value === "strict" ? "strict" : "ai"
     };
     state.settings.ai = {
       preset: config.preset,
       baseUrl: config.baseUrl,
       model: config.model,
       rememberKey: config.rememberKey,
-      oneShot: config.oneShot
+      oneShot: config.oneShot,
+      chapterMode: config.chapterMode
     };
     save();
     try {
@@ -13386,6 +13510,7 @@ window.DEMO_BANKS = [
       .reduce(function (chain, file) {
         return chain.then(function () {
           var name = String(file.name || "");
+          if (/^~\$/.test(name)) return;
           var isPdf = /\.pdf$/i.test(name);
           var isDocx = /\.docx$/i.test(name);
           var isImage = /^image\//i.test(file.type || "") || /\.(png|jpe?g|gif|webp|bmp|svg|avif|heic)$/i.test(name);
@@ -13803,6 +13928,225 @@ window.DEMO_BANKS = [
     return true;
   }
 
+  function chapterFromFilePath(path) {
+    var parts = String(path || "").replace(/\\/g, "/").split("/").filter(Boolean);
+    parts.pop();
+    for (var i = parts.length - 1; i >= 0; i -= 1) {
+      var folder = parts[i];
+      if (chapterKeyForText(folder) || /^(绪论|导论|总论|结语|前言)$/.test(folder)) return folder;
+    }
+    return "";
+  }
+
+  function fileStem(path) {
+    var parts = String(path || "").replace(/\\/g, "/").split("/").filter(Boolean);
+    var name = parts.length ? parts[parts.length - 1] : "";
+    return name.replace(/\.[^.]+$/, "") || "未分章";
+  }
+
+  function countSourceQuestions(source) {
+    var text = String(source || "");
+    var numbered = 0;
+    var answers = 0;
+    var inline = 0;
+    text.split(/\r?\n/).forEach(function (line) {
+      if (/^\s*\d{1,3}\s*(?:[.、．)）]|\s)\s*\S/.test(line)) numbered += 1;
+      if (/答案\s*[：:]/.test(line)) answers += 1;
+      var inlineMatches = line.match(/[（(]\s*(?:正确|错误|对|错)\s*[）)]/g);
+      if (inlineMatches) inline += inlineMatches.length;
+    });
+    var detected = 0;
+    try { detected = C.detectQuestionCount(text); } catch (error) { /* 忽略 */ }
+    return Math.max(numbered, answers + inline, detected);
+  }
+
+  function reconcileStrictCount(result, expected, label) {
+    if (!expected) return;
+    var seen = Object.create(null);
+    var unique = [];
+    result.bank.questions.forEach(function (question) {
+      var key = String(question.stem || "").trim().toLowerCase() + "|" + JSON.stringify(question.options || []) + "|" + JSON.stringify(question.answer || []);
+      if (seen[key]) return;
+      seen[key] = true;
+      unique.push(question);
+    });
+    if (unique.length > expected) unique = unique.slice(0, expected);
+    result.bank.questions = unique;
+    if (unique.length < expected) {
+      throw new Error("严格按源文件模式：" + label + " 源文件约 " + expected + " 题，实际生成 " + unique.length + " 题；已中止导入，请重试。");
+    }
+  }
+
+  function classifyChaptersWithAi(result, config, fileList) {
+    var questions = (result.bank && result.bank.questions) || [];
+    if (!questions.length || !fileList || !fileList.length) return Promise.resolve(false);
+    var fileByPath = Object.create(null);
+    ui.aiFiles.forEach(function (file) {
+      fileByPath[file.path || file.name] = file;
+    });
+    var fileDetails = fileList.map(function (filePath) {
+      var file = fileByPath[filePath] || { name: filePath, kind: "text", text: "" };
+      var index = chapterIndexForSource(aiFileSource(file));
+      return {
+        file: filePath,
+        folder: chapterFromFilePath(filePath),
+        kind: file.kind || "",
+        characters: String(file.text || "").length,
+        chapters: index.order.map(function (key) { return index.byKey[key].title; })
+      };
+    });
+    var folders = [];
+    fileList.forEach(function (file) {
+      var normalized = String(file || "").replace(/\\/g, "/");
+      var parts = normalized.split("/").filter(Boolean);
+      parts.pop();
+      var folder = parts.join("/");
+      if (folder && folders.indexOf(folder) < 0) folders.push(folder);
+    });
+    var payload = questions.map(function (question) {
+      return {
+        id: question.id,
+        stem: String(question.stem || "").slice(0, 320),
+        type: question.type,
+        sourceFile: question.__sourceFile || "",
+        sourceFolder: question.__sourceFolder || "",
+        sourceChapter: question.__sourceChapter || ""
+      };
+    });
+    var system =
+      "你是题库章节分类器。你只输出一个 JSON 对象，不要解释、不要 Markdown 代码块。";
+    var user =
+      "请根据文件树、文件中的显式章节大纲、题目的来源文件和题干，为所有题目指定章节。\n" +
+      "规则：\n" +
+      "1. 文件夹中的章节信息优先。同一章节文件夹（如“第一章”“第二章”“绪论”）下的所有文件、所有题目必须归为同一章节，章节名直接使用文件夹名，不要改写或交换章节标题。\n" +
+      "2. fileDetails 中的 chapters 是文件内显式章节标题；如果题目带有 sourceChapter，必须原样使用 sourceChapter 作为章节，不得改写或拆分。\n" +
+      "3. 没有 sourceFolder/sourceChapter 的顶层文件（例如“主观题.docx”），根据文件名和题干内容归入最合适的已有章节；归入已有章节时必须使用已有章节的原始名称，不要另造带后缀的同名章节；实在无法归类时才创建新章节。\n" +
+      "4. 禁止把“一、简答题”“二、论述题”“单选”“多选”“判断”“填空”等题型标题作为章节名。\n" +
+      "5. 章节名保持简洁稳定；有显式章节结构时保持其顶级章节数量，无显式结构时通常分为 3–12 章，不要把章节内的小节单独拆成章节。\n" +
+      "6. 必须为每一道题返回一条 assignment，id 原样返回；不要遗漏任何 id。\n" +
+      "7. 只输出 JSON：{\"chapters\":[...],\"assignments\":[{\"id\":\"q001\",\"chapter\":\"第一章 ...\"}]}。\n\n" +
+      "文件详情：\n" +
+      JSON.stringify(fileDetails) +
+      "\n\n文件夹列表：\n" +
+      JSON.stringify(folders) +
+      "\n\n题目：\n" +
+      JSON.stringify(payload);
+    var classifyConfig = Object.assign({}, config, {
+      maxTokens: isDeepSeekConfig(config) ? 65536 : 32768,
+      timeoutMs: 600000
+    });
+    function parseClassification(content) {
+      var parsed = C.parseJsonLoose(String(content || ""));
+      if (!parsed || !parsed.value || typeof parsed.value !== "object") {
+        throw new Error("章节分类没有返回 JSON");
+      }
+      var assignments = Array.isArray(parsed.value.assignments) ? parsed.value.assignments : [];
+      var byId = Object.create(null);
+      assignments.forEach(function (item) {
+        if (item && item.id && item.chapter) byId[String(item.id)] = String(item.chapter).trim();
+      });
+      if (!assignments.length) throw new Error("章节分类没有返回 assignments");
+      var missing = questions.filter(function (question) { return !byId[question.id]; }).length;
+      return { byId: byId, missing: missing };
+    }
+    var lastContent = "";
+    function runClassification(attempt, requestMessages) {
+      return callAiApi(classifyConfig, requestMessages)
+        .then(function (content) {
+          lastContent = content;
+          var parsed = parseClassification(content);
+          if (parsed.missing && attempt === 0) {
+            throw new Error("章节分类遗漏了 " + parsed.missing + " 道题");
+          }
+          return parsed;
+        })
+        .catch(function (error) {
+          if (attempt === 0) {
+            return runClassification(
+              1,
+              requestMessages.concat([
+                { role: "assistant", content: String(lastContent || "").slice(0, 60000) },
+                {
+                  role: "user",
+                  content:
+                    "上一次章节分类输出不是完整、合法的 JSON，或漏掉了部分题目。请重新输出完整 JSON；必须覆盖所有题目 id，且只输出 JSON。\n" +
+                    String(error && error.message ? error.message : error)
+                }
+              ])
+            );
+          }
+          throw error;
+        });
+    }
+    return runClassification(0, [
+      { role: "system", content: system },
+      { role: "user", content: user }
+    ])
+      .then(function (parsed) {
+        var applied = 0;
+        questions.forEach(function (question) {
+          if (parsed.byId[question.id]) {
+            question.chapter = parsed.byId[question.id];
+            applied += 1;
+          }
+        });
+        var groups = Object.create(null);
+        questions.forEach(function (question) {
+          var key = "";
+          if (question.__sourceChapter) key = "chapter:" + question.__sourceChapter;
+          else if (question.__sourceFolder) key = "folder:" + question.__sourceFolder;
+          if (!key) return;
+          if (!groups[key]) groups[key] = [];
+          groups[key].push(question);
+        });
+        Object.keys(groups).forEach(function (key) {
+          var group = groups[key];
+          var counts = Object.create(null);
+          var best = "";
+          var bestCount = 0;
+          group.forEach(function (question) {
+            var chapter = String(question.chapter || "").trim();
+            if (!chapter) return;
+            counts[chapter] = (counts[chapter] || 0) + 1;
+            if (counts[chapter] > bestCount) {
+              best = chapter;
+              bestCount = counts[chapter];
+            }
+          });
+          if (!best) return;
+          if (key.indexOf("chapter:") === 0) {
+            best = key.slice("chapter:".length);
+          } else {
+            var folder = key.slice("folder:".length);
+            if (chapterKeyForText(folder) || /^(绪论|导论|总论|结语|前言)$/.test(folder)) {
+              best = folder;
+            }
+          }
+          group.forEach(function (question) {
+            question.chapter = best;
+          });
+        });
+        questions.forEach(function (question) {
+          if (/^(?:[一二三四五六七八九十百零〇]+[、.．])?(?:简答|论述|单选|多选|判断|填空|名词解释)$/.test(String(question.chapter || "").trim())) {
+            question.chapter = "综合";
+          }
+        });
+        return applied > 0;
+      })
+      .catch(function (error) {
+        console.warn("[QRH] AI 章节分类失败，使用备用规则", error);
+        return false;
+      })
+      .then(function (classified) {
+        questions.forEach(function (question) {
+          delete question.__sourceFile;
+          delete question.__sourceFolder;
+          delete question.__sourceChapter;
+        });
+        return classified;
+      });
+  }
+
   function chapterPlanForSource(source, detected) {
     if (!detected) return { chapters: [], unique: [] };
     var questionPattern = /^(?:\s*(?:第\s*)?[0-9０-９]{1,3}\s*[.、．)）:：]\s*\S|\s*[（(]\s*[0-9０-９]{1,3}\s*[）)]\s*\S|\s*(?:Q|Question)\s*[0-9０-９]{1,3}\b|\s*第\s*[0-9０-９]{1,3}\s*题\b)/i;
@@ -14036,6 +14380,8 @@ window.DEMO_BANKS = [
     if (remember) remember.checked = Boolean(config.rememberKey);
     var mode = $("#aiMode");
     if (mode) mode.value = config.oneShot ? "all" : "files";
+    var chapterMode = $("#aiChapterMode");
+    if (chapterMode) chapterMode.value = config.chapterMode === "strict" ? "strict" : "ai";
     var source = $("#aiSource");
     if (source) source.value = "";
     var auto = $("#aiAutoImport");
@@ -14361,12 +14707,21 @@ window.DEMO_BANKS = [
     var autoImport = Boolean($("#aiAutoImport") && $("#aiAutoImport").checked);
     var strictType = true;
     var aiMode = ($("#aiMode") && $("#aiMode").value) || "files";
+    var chapterMode = ($("#aiChapterMode") && $("#aiChapterMode").value) || "ai";
+    if (chapterMode === "strict" && !ui.aiFiles.length) {
+      setAiStatus("严格按源文件模式需要添加文件或文件夹，不能只用粘贴文本。", "error");
+      return;
+    }
+    if (chapterMode === "strict" && ui.aiFiles.length) {
+      aiMode = "files";
+      if ($("#aiMode")) $("#aiMode").value = "files";
+    }
     var chapterPlan = chapterPlanForSource(source, detected);
     var chapterIndex = chapterIndexForSource(source);
 
     function finishAiResult(result, skipChapterCleanup) {
+      var questions = result.bank.questions || [];
       if (strictType) {
-        var questions = result.bank.questions || [];
         var allShort = questions.length > 0 && questions.every(function (question) { return question.type === "short"; });
         var sourceHasChoice =
           /(?:^|\n)\s*[A-DＡ-Ｄ]\s*[.、．)）:：]\s*\S/m.test(source);
@@ -14383,31 +14738,43 @@ window.DEMO_BANKS = [
           }
         });
       }
-      if (!skipChapterCleanup) {
-        if (chapterPlan.chapters.length === detected && result.bank.questions.length === detected) {
-          result.bank.questions.forEach(function (question, index) {
-            if (chapterPlan.chapters[index]) question.chapter = chapterPlan.chapters[index];
-          });
+      var fileList = ui.aiFiles.map(function (file) { return file.path || file.name; });
+      var classify =
+        chapterMode === "strict" || !fileList.length
+          ? Promise.resolve(false)
+          : (setAiStatus("正在结合文件名、文件夹结构和题干整理章节…"), classifyChaptersWithAi(result, config, fileList));
+      return classify.then(function (classified) {
+        if (!classified && !skipChapterCleanup) {
+          if (chapterPlan.chapters.length === detected && result.bank.questions.length === detected) {
+            result.bank.questions.forEach(function (question, index) {
+              if (chapterPlan.chapters[index]) question.chapter = chapterPlan.chapters[index];
+            });
+          }
+          normalizeQuestionChapters(result.bank.questions, chapterIndex);
         }
-        normalizeQuestionChapters(result.bank.questions, chapterIndex);
-      }
-      result.shortfall = detected > 0 ? Math.max(0, detected - result.bank.questions.length) : 0;
-      setAiBusy(false);
-      result.fromAI = true;
-      ui.aiSkipOneShot = false;
-      setAiStatus(
-        "生成成功：有效 " +
-          result.bank.questions.length +
-          " 题" +
-          (result.shortfall ? "（资料检测到 " + detected + " 题，部分未生成；请检查后重试）" : ""),
-        result.shortfall ? "bad" : "ok"
-      );
-      closeDialog("#dlgAi");
-      if (autoImport && !(result.warnings && result.warnings.length)) {
-        finishImport(result);
-      } else {
-        previewImport(result);
-      }
+        result.shortfall = detected > 0 ? Math.max(0, detected - result.bank.questions.length) : 0;
+        setAiBusy(false);
+        result.fromAI = true;
+        ui.aiSkipOneShot = false;
+        setAiStatus(
+          "生成成功：有效 " +
+            result.bank.questions.length +
+            " 题" +
+            (result.shortfall ? "（资料检测到 " + detected + " 题，部分未生成；请检查后重试）" : ""),
+          result.shortfall ? "bad" : "ok"
+        );
+        result.bank.questions.forEach(function (question) {
+          delete question.__sourceFile;
+          delete question.__sourceFolder;
+          delete question.__sourceChapter;
+        });
+        closeDialog("#dlgAi");
+        if (autoImport && !(result.warnings && result.warnings.length)) {
+          finishImport(result);
+        } else {
+          previewImport(result);
+        }
+      });
     }
 
     var useOneShot =
@@ -14432,7 +14799,7 @@ window.DEMO_BANKS = [
       };
       requestAiBank(oneShotConfig, buildAiMessages(source, oneShotBatch, images, chapterPlan, strictType))
         .then(function (result) {
-          finishAiResult(result);
+          return finishAiResult(result);
         })
         .catch(function (error) {
           ui.aiSkipOneShot = false;
@@ -14487,8 +14854,33 @@ window.DEMO_BANKS = [
           var unitDetected = C.detectQuestionCount(unit.source);
           var unitChapterPlan = chapterPlanForSource(unit.source, unitDetected);
           var unitChapterIndex = chapterIndexForSource(unit.source);
+          var folderChapter = chapterFromFilePath(unit.label);
+          var strictExpected = chapterMode === "strict" ? countSourceQuestions(unit.source) : 0;
           return requestAiBank(unitConfig, buildAiMessages(unit.source, unitBatch, unit.images, unitChapterPlan, strictType)).then(function (result) {
-            if (unitChapterPlan.chapters.length === unitDetected && result.bank.questions.length === unitDetected) {
+            if (chapterMode === "strict") {
+              reconcileStrictCount(result, strictExpected, unit.label);
+              if (folderChapter) {
+                result.bank.questions.forEach(function (question) {
+                  question.chapter = folderChapter;
+                });
+              } else if (unitChapterPlan.chapters.length === unitDetected && result.bank.questions.length === unitDetected) {
+                result.bank.questions.forEach(function (question, questionIndex) {
+                  if (unitChapterPlan.chapters[questionIndex]) {
+                    question.chapter = unitChapterPlan.chapters[questionIndex];
+                  }
+                });
+              } else if (unitChapterIndex.order.length === 1) {
+                var strictChapterTitle = unitChapterIndex.byKey[unitChapterIndex.order[0]].title;
+                result.bank.questions.forEach(function (question) {
+                  question.chapter = strictChapterTitle;
+                });
+              } else {
+                var sourceFileChapter = fileStem(unit.label);
+                result.bank.questions.forEach(function (question) {
+                  question.chapter = sourceFileChapter;
+                });
+              }
+            } else if (unitChapterPlan.chapters.length === unitDetected && result.bank.questions.length === unitDetected) {
               result.bank.questions.forEach(function (question, questionIndex) {
                 if (unitChapterPlan.chapters[questionIndex]) {
                   question.chapter = unitChapterPlan.chapters[questionIndex];
@@ -14501,14 +14893,25 @@ window.DEMO_BANKS = [
               });
             } else if (unitChapterIndex.order.length > 1) {
               normalizeQuestionChapters(result.bank.questions, unitChapterIndex);
+            } else if (folderChapter) {
+              result.bank.questions.forEach(function (question) {
+                question.chapter = folderChapter;
+              });
             }
+            result.bank.questions.forEach(function (question) {
+              var chapterKey = chapterKeyForText(question.chapter);
+              var explicit = chapterKey && unitChapterIndex.byKey[chapterKey];
+              question.__sourceFile = unit.label;
+              question.__sourceFolder = folderChapter;
+              question.__sourceChapter = explicit ? explicit.title : "";
+            });
             fileResults.push(result);
           });
         });
       });
       fileChain
         .then(function () {
-          finishAiResult(mergeAiBatches(fileResults, { dedup: false }), true);
+          return finishAiResult(mergeAiBatches(fileResults, { dedup: false }), true);
         })
         .catch(function (error) {
           ui.aiSkipOneShot = false;
@@ -14588,7 +14991,7 @@ window.DEMO_BANKS = [
 
     chain
       .then(function () {
-        finishAiResult(mergeAiBatches(results, { dedup: false }));
+        return finishAiResult(mergeAiBatches(results, { dedup: false }));
       })
       .catch(function (error) {
         ui.aiSkipOneShot = false;
@@ -15946,7 +16349,7 @@ window.DEMO_BANKS = [
         "<ul>" +
         "<li>可粘贴文本，或添加任意文件 / 文件夹。</li>" +
         "<li>文本直接读取；PDF / Word / PPT / Excel / EPUB / ZIP 尽力提取文字；图片作为视觉输入；音视频等二进制仅记录元数据。</li>" +
-        "<li>题量完全自动判断；多文件默认按文件逐个读取并显示剩余文件数；可切换为 DeepSeek「一次性发送全部文件」。严格保留原题型为固定规则。</li>" +
+        "<li>题量完全自动判断；多文件默认按文件逐个读取并显示剩余文件数；可切换为 DeepSeek「一次性发送全部文件」。可切换「AI 智能分配」或「严格按源文件」章节模式；严格保留原题型为固定规则。</li>" +
         "<li>生成结果会做 QBF 校验；失败会自动请求修复一次。</li>" +
         "<li>默认「生成后直接导入」，有警告或同名题库时会先预览。</li>" +
         "</ul>" +
@@ -16066,7 +16469,7 @@ window.DEMO_BANKS = [
         "<h3>数据</h3>" +
         "<p>备份全部数据会导出题库、练习记录、笔记和设置；恢复备份会合并同名题库。</p>" +
         "<h3>高级智能</h3>" +
-        "<p>3.1 Beta 中可在设置里开启高级智能；3.0 稳定版不提供。开启前必须阅读授权页。</p>" +
+        "<p>3.1 Beta / 3.2 Test 中可在设置里开启高级智能；3.0 稳定版不提供。开启前必须阅读授权页。</p>" +
         "<h3>关于</h3>" +
         "<p>设置底部显示当前版本和题库标准；页脚也会显示版本与运行形态。</p>"
     },
@@ -16126,7 +16529,7 @@ window.DEMO_BANKS = [
       "<h3>Setup</h3><ol><li>Create an API key in your model provider console.</li><li>Find an OpenAI-compatible Base URL and model name.</li><li>Open Import bank → Generate with API.</li></ol>" +
       "<div class='tutorial-actions'><button class='btn btn-sm btn-primary' type='button' data-act='help' data-topic='ai-key'>How to create an API key</button></div>" +
       "<h3>Fill in</h3><ul><li><b>Provider</b>: choose a preset, then edit Base URL or model if needed.</li><li><b>Base URL</b>: usually ends with /v1; QRH appends /chat/completions.</li><li><b>Model</b>: e.g. deepseek-flash, gpt-4o-mini, qwen-plus.</li><li><b>API key</b>: paste it; only check Remember to store it locally.</li></ul>" +
-      "<h3>Material and generation</h3><ul><li>Paste text or add any files / folders.</li><li>Text is read directly; PDF / Word / PPT / Excel / EPUB / ZIP are parsed best-effort; images are sent as vision input; audio/video and unknown binaries only contribute metadata.</li><li>Question count is detected automatically; multi-file folders are processed file by file with remaining-file progress by default; you can switch to DeepSeek one-shot sending of all files. Strict source-type preservation is always on.</li><li>Results are validated as QBF, repaired once if needed, then imported.</li></ul>" +
+      "<h3>Material and generation</h3><ul><li>Paste text or add any files / folders.</li><li>Text is read directly; PDF / Word / PPT / Excel / EPUB / ZIP are parsed best-effort; images are sent as vision input; audio/video and unknown binaries only contribute metadata.</li><li>Question count is detected automatically; multi-file folders are processed file by file with remaining-file progress by default; you can switch to DeepSeek one-shot sending of all files. Chapter mode can be AI assignment or strict source-file preservation. Strict source-type preservation is always on.</li><li>Results are validated as QBF, repaired once if needed, then imported.</li></ul>" +
       "<div class='tutorial-callout'>The API key is sent only to the Base URL you enter. Browser CORS may block some providers; use a compatible endpoint or proxy in that case.</div>",
     "ai-key":
       "<h3>General steps</h3><ol><li>Sign in to the provider console.</li><li>Open API keys / API 密钥.</li><li>Create a key and copy it; many keys are shown once.</li><li>Paste it into QRH and choose the matching Base URL and model.</li></ol>" +
@@ -16159,7 +16562,7 @@ window.DEMO_BANKS = [
     "settings":
       "<h3>General</h3><p>Open Settings with the ⚙ button. Switch Chinese/English, make Learning overview follow filters, show the practice timer, and auto-advance after a correct single-choice answer.</p>" +
       "<h3>Data</h3><p>Back up all data exports banks, progress, notes and settings; restore merges same-name banks.</p>" +
-      "<h3>Advanced Intelligence</h3><p>Available in 3.1 Beta and off by default; consent is required. Not included in 3.0 stable.</p>" +
+      "<h3>Advanced Intelligence</h3><p>Available in 3.1 Beta / 3.2 Test and off by default; consent is required. Not included in 3.0 stable.</p>" +
       "<h3>About</h3><p>The settings footer and page footer show the current version and edition.</p>",
     "advanced-ai":
       "<h3>What it is</h3><p>Advanced Intelligence (Beta) uses your API to analyze recent practice and produce a diagnosis and study plan. Ask AI can also discuss one answered question. It never changes grading, mastery, the wrong book or bank content, and it never starts practice automatically.</p>" +
@@ -16833,6 +17236,13 @@ window.DEMO_BANKS = [
     }
     if (el.id === "aiPreset") {
       applyAiPreset(el.value);
+      return;
+    }
+    if (el.id === "aiChapterMode") {
+      if (el.value === "strict") {
+        var generateMode = $("#aiMode");
+        if (generateMode) generateMode.value = "files";
+      }
       return;
     }
     if (el.id === "bankSelect") {

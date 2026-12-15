@@ -235,7 +235,7 @@
           </label>
           <label class="form-field">
             <span>模型</span>
-            <input id="aiModel" type="text" autocomplete="off" spellcheck="false" placeholder="deepseek-chat" />
+            <input id="aiModel" type="text" autocomplete="off" spellcheck="false" placeholder="deepseek-flash" />
           </label>
           <label class="form-field">
             <span>API Key <button class="help-inline" type="button" data-act="help" data-topic="ai-key">怎么获取？</button></span>
@@ -276,6 +276,13 @@
             <select id="aiMode">
               <option value="files">按文件逐个读取（推荐；多文件时显示剩余文件数）</option>
               <option value="all">一次性发送全部（DeepSeek 大上下文）</option>
+            </select>
+          </label>
+          <label class="check-line">
+            <span>章节模式</span>
+            <select id="aiChapterMode">
+              <option value="ai">AI 智能分配</option>
+              <option value="strict">严格按源文件</option>
             </select>
           </label>
         </div>

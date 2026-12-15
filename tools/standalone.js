@@ -37,7 +37,7 @@ function inlineCss(code) {
  */
 function build(options) {
   const opts = options || {};
-  const channel = opts.channel === "stable" ? "stable" : "beta";
+  const channel = opts.channel === "stable" ? "stable" : opts.channel === "3.2-test" ? "3.2-test" : "beta";
   let bank = opts.bank || null;
   if (!bank && opts.bankFile) {
     bank = JSON.parse(fs.readFileSync(opts.bankFile, "utf8"));

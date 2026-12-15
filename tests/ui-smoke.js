@@ -162,6 +162,19 @@ function connect(ws) {
               items: [{ questionId: "q001", reason: "最近错过同类计算题。" }]
             }
           };
+        } else if (body.indexOf("章节分类器") >= 0) {
+          var assignmentIds = [];
+          var idPattern = /\\"id\\":\\"(q\d+)\\"/g;
+          var idMatch;
+          while ((idMatch = idPattern.exec(body))) {
+            if (assignmentIds.indexOf(idMatch[1]) < 0) assignmentIds.push(idMatch[1]);
+          }
+          payload = {
+            chapters: ["AI 整理章节"],
+            assignments: assignmentIds.map(function (id) {
+              return { id: id, chapter: "AI 整理章节" };
+            })
+          };
         } else {
           var rangeMatch = body.match(/只生成第 (\d+)–(\d+) 题/);
           var batchStart = rangeMatch ? Number(rangeMatch[1]) : 1;
@@ -952,6 +965,19 @@ function connect(ws) {
     await click('[data-act="settings-open"]');
     check("3.0 隐藏高级智能", (await evaluate("document.querySelector('#settingsAdvanced').hidden")) === true);
     await click('[data-act="settings-close"]');
+    const testStandaloneFile = Standalone.build({
+      bankFile: path.join(root, "standard", "examples", "networking.qbf.json"),
+      outFile: path.join(os.tmpdir(), "qf-standalone-test32-" + Date.now() + ".html"),
+      channel: "3.2-test"
+    });
+    await go("file:///" + testStandaloneFile.replace(/\\/g, "/"));
+    check(
+      "3.2 Test 单文件页脚版本",
+      (await evaluate("document.querySelector('#footerVersion').textContent")).indexOf("QRH 3.2 Test · 单文件版") >= 0
+    );
+    await click('[data-act="settings-open"]');
+    check("3.2 Test 显示高级智能", (await evaluate("document.querySelector('#settingsAdvanced').hidden")) === false);
+    await click('[data-act="settings-close"]');
     await go("file:///" + standaloneFile.replace(/\\/g, "/"));
     const standaloneUrl = await evaluate("location.href");
     await click(".brand");
@@ -1005,6 +1031,13 @@ function connect(ws) {
       (await evaluate("document.querySelector('#footerVersion').textContent")).indexOf("QRH 3.0 · PWA / Web") >= 0
     );
     check("3.0 PWA 隐藏高级智能", (await evaluate("document.querySelector('#settingsAdvanced').hidden")) === true);
+    await go("http://127.0.0.1:" + httpPort + "/dist/pwa-3.2-test/index.html?demo=1");
+    await sleep(220);
+    check(
+      "3.2 Test PWA 页脚版本",
+      (await evaluate("document.querySelector('#footerVersion').textContent")).indexOf("QRH 3.2 Test · PWA / Web") >= 0
+    );
+    check("3.2 Test PWA 显示高级智能", (await evaluate("document.querySelector('#settingsAdvanced').hidden")) === false);
 
     console.log("\nUX 2.0：筛选 / 统计 / 计时 / 答题卡 / 编辑器");
     await go(url);
@@ -1305,6 +1338,10 @@ function connect(ws) {
       "默认按文件逐个读取模式",
       (await evaluate("document.querySelector('#aiMode').value")) === "files"
     );
+    check(
+      "默认 AI 章节分配",
+      (await evaluate("document.querySelector('#aiChapterMode').value")) === "ai"
+    );
     await evaluate(
       "(function(){var p=document.querySelector('#aiPreset');p.value='custom';" +
         "var b=document.querySelector('#aiBaseUrl');b.value=" +
@@ -1394,13 +1431,19 @@ function connect(ws) {
       "AI API 生成并自动导入",
       (await evaluate("document.querySelector('.hero h1').textContent")).indexOf("AI 生成测试") >= 0
     );
-    check("多文件按文件逐个生成", aiRequests === 7, "requests=" + aiRequests);
+    check("多文件按文件逐个生成", aiRequests === 8, "requests=" + aiRequests);
     check("图片作为视觉输入发送", aiSawImage === true);
     check(
       "按文件结果全部合并",
       (await evaluate(
         "(function(){var s=JSON.parse(localStorage.getItem('qrh.state.v1'));var b=s.banks[s.activeId];return b.questions.length;})()"
       )) === 7
+    );
+    check(
+      "AI 章节分类结果回写",
+      (await evaluate(
+        "(function(){var s=JSON.parse(localStorage.getItem('qrh.state.v1'));var b=s.banks[s.activeId];return b.questions.every(function(q){return q.chapter==='AI 整理章节';});})()"
+      )) === true
     );
     check("AI 生成后关闭弹窗", (await evaluate('document.querySelector("#dlgAi").open')) === false);
     check(
@@ -1723,6 +1766,117 @@ function connect(ws) {
       "中文首页文案",
       (await evaluate("document.body.textContent")).indexOf("学习概览") >= 0
     );
+
+    if (process.env.QRH_REAL_SAMPLE === "1") {
+      const sampleDir = process.env.QRH_SAMPLE_DIR;
+      const apiKey = process.env.QRH_TEST_KEY;
+      if (!sampleDir || !apiKey) throw new Error("缺少 QRH_SAMPLE_DIR 或 QRH_TEST_KEY");
+      const sampleFiles = [];
+      const walk = (dir, rel) => {
+        fs.readdirSync(dir, { withFileTypes: true }).forEach((entry) => {
+          if (entry.name.startsWith("~$")) return;
+          const full = path.join(dir, entry.name);
+          const relPath = (rel ? rel + "/" : "") + entry.name;
+          if (entry.isDirectory()) walk(full, relPath);
+          else if (/\.docx$/i.test(entry.name)) sampleFiles.push({ path: relPath, name: entry.name, data: fs.readFileSync(full).toString("base64") });
+        });
+      };
+      walk(sampleDir, "");
+      const proxyServer = http.createServer((req, res) => {
+        if (req.method === "OPTIONS") {
+          res.writeHead(204, { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "Content-Type, Authorization", "Access-Control-Allow-Methods": "POST, OPTIONS" });
+          res.end();
+          return;
+        }
+        let body = "";
+        req.on("data", (chunk) => { body += chunk; });
+        req.on("end", async () => {
+          try {
+            const upstream = await fetch("https://api.deepseek.com" + req.url, {
+              method: req.method,
+              headers: { Authorization: req.headers.authorization || "", "Content-Type": "application/json" },
+              body: req.method === "POST" ? body : undefined,
+              signal: AbortSignal.timeout(600000)
+            });
+            const text = await upstream.text();
+            res.writeHead(upstream.status, { "Content-Type": "application/json; charset=utf-8", "Access-Control-Allow-Origin": "*" });
+            res.end(text);
+          } catch (error) {
+            res.writeHead(502, { "Content-Type": "application/json; charset=utf-8", "Access-Control-Allow-Origin": "*" });
+            res.end(JSON.stringify({ error: { message: String(error && error.message ? error.message : error) } }));
+          }
+        });
+      });
+      await new Promise((resolve) => proxyServer.listen(0, "127.0.0.1", resolve));
+      const proxyPort = proxyServer.address().port;
+      try {
+        await evaluate("localStorage.clear(); location.reload(); true");
+        await sleep(1500);
+        await waitFor(async () => (await evaluate("Boolean(document.querySelector('.hero h1'))")), "真实测试页面重载", 15000);
+        await click('[data-act="import-open"]');
+        await click('[data-act="ai-open"]');
+        await evaluate(
+          "(function(files){var dt=new DataTransfer();files.forEach(function(f){var raw=atob(f.data);var bytes=new Uint8Array(raw.length);for(var i=0;i<raw.length;i++)bytes[i]=raw.charCodeAt(i);var file=new File([bytes],f.name,{type:'application/vnd.openxmlformats-officedocument.wordprocessingml.document'});file.__qrhPath=f.path;dt.items.add(file);});var input=document.querySelector('#aiFileInput');input.files=dt.files;input.dispatchEvent(new Event('change',{bubbles:true}));return files.length;})(" +
+            JSON.stringify(sampleFiles) +
+            ")"
+        );
+        await waitFor(async function () {
+          return (await evaluate("document.querySelectorAll('#aiFileList [data-act=\"ai-remove-file\"]').length")) === sampleFiles.length;
+        }, "真实题库文件读取", 120000);
+        await evaluate(
+          "(function(){var p=document.querySelector('#aiPreset');p.value='deepseek';p.dispatchEvent(new Event('change',{bubbles:true}));document.querySelector('#aiBaseUrl').value='http://127.0.0.1:" +
+            proxyPort +
+            "/v1';document.querySelector('#aiModel').value='deepseek-flash';document.querySelector('#aiKey').value=" +
+            JSON.stringify(apiKey) +
+            ";var s=document.querySelector('#aiSource');s.value='';s.dispatchEvent(new Event('input',{bubbles:true}));document.querySelector('#aiAutoImport').checked=true;document.querySelector('#aiMode').value='files';document.querySelector('#aiChapterMode').value=" + JSON.stringify(process.env.QRH_REAL_STRICT === "1" ? "strict" : "ai") + ";})()"
+        );
+        await click('[data-act="ai-generate"]');
+        const deadline = Date.now() + 20 * 60 * 1000;
+        let lastStatus = "";
+        while (Date.now() < deadline) {
+          const state = JSON.parse(
+            await evaluate("JSON.stringify({status:(document.querySelector('#aiStatus')||{}).textContent||'',open:Boolean((document.querySelector('#dlgAi')||{}).open)})")
+          );
+          if (state.status !== lastStatus) {
+            lastStatus = state.status;
+            console.log("  real  " + state.status);
+          }
+          if (!state.open && state.status.indexOf("生成成功") === 0) break;
+          if (!state.open && /失败|错误|阻止/.test(state.status)) break;
+          await sleep(3000);
+        }
+        await waitFor(async function () {
+          var info = JSON.parse(
+            await evaluate(
+              "(function(){var s=JSON.parse(localStorage.getItem('qrh.state.v1'));var b=s.banks[s.activeId];return JSON.stringify({title:b.meta.title,count:b.questions.length});})()"
+            )
+          );
+          return info.count > 300;
+        }, "真实样例题库导入完成", 60000);
+        const realResult = JSON.parse(
+          await evaluate(
+            "(function(){var s=JSON.parse(localStorage.getItem('qrh.state.v1'));var b=s.banks[s.activeId];var chapters=[];var types={};var byChapter={};var shortByChapter={};b.questions.forEach(function(q){if(chapters.indexOf(q.chapter)<0)chapters.push(q.chapter);types[q.type]=(types[q.type]||0)+1;byChapter[q.chapter]=(byChapter[q.chapter]||0)+1;if(q.type==='short')shortByChapter[q.chapter]=(shortByChapter[q.chapter]||0)+1;});return JSON.stringify({title:b.meta.title,count:b.questions.length,chapters:chapters,types:types,byChapter:byChapter,shortByChapter:shortByChapter});})()"
+          )
+        );
+        console.log("  real  " + JSON.stringify(realResult));
+        check("真实样例题量", realResult.count >= 400, JSON.stringify(realResult));
+        check(
+          "真实样例章节合理",
+          realResult.chapters.length <= 12 &&
+            realResult.chapters.some((chapter) => /^第一章/.test(chapter)) &&
+            !realResult.chapters.some((chapter) => /^(一|二)、/.test(chapter)),
+          JSON.stringify(realResult.chapters)
+        );
+        check(
+          "真实样例存在客观题型",
+          (realResult.types.single || 0) + (realResult.types.multiple || 0) + (realResult.types.judge || 0) > 0,
+          JSON.stringify(realResult.types)
+        );
+        await screenshot("real-sample");
+      } finally {
+        await new Promise((resolve) => proxyServer.close(resolve));
+      }
+    }
 
     check("页面无脚本异常 / console.error", consoleErrors.length === 0, consoleErrors.join("\n       "));
 
