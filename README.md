@@ -278,13 +278,6 @@ powershell -ExecutionPolicy Bypass -File tools/build-apk.ps1
 - 只改根目录的播放器文件；`mobile/www` 由 `tools/build-mobile.js` 生成，不要手改。
 - APK 由 `mobile/android-shell` 的原生 WebView 壳 + `dist/*-单文件版.html` 组装；可改 `AndroidManifest.xml` 里的包名、版本号和图标。
 
-## 已知限制 / 继续做
-
-- 已支持多空填空、LaTeX 公式和安全 Markdown 富文本；暂不支持原始 HTML、公式编辑器可视化拖拽。
-- 高级智能 Beta 只做错因诊断和学习计划，不自动生成变式题；需要联网和第三方 API，离线不可用。
-- 无账号与云同步；PWA 需要 HTTPS 才能安装到手机桌面。
-- 未内置模拟考试（计时 / 组卷 / 交卷统计），可作为下一个功能。
-- 可以继续接：大模型自动出题与解析、OCR 导入、Word / Excel 直接导入、班级 / 家长报告、Filesystem 自动备份。
 
 ## 题库与内容版权
 
