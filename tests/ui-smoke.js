@@ -135,6 +135,16 @@ function connect(ws) {
       res.end();
       return;
     }
+    if (req.method === "POST" && (req.url === "/files" || req.url === "/v1/files")) {
+      let uploadBody = "";
+      req.on("data", function (chunk) { uploadBody += chunk; });
+      req.on("end", function () {
+        aiCloudUploads += 1;
+        res.writeHead(200, { "Content-Type": "application/json; charset=utf-8", "Access-Control-Allow-Origin": "*", "Cache-Control": "no-store" });
+        res.end(JSON.stringify({ id: "file-api-mock-" + aiCloudUploads, object: "file", filename: "mock", purpose: "user_data" }));
+      });
+      return;
+    }
     if (req.method === "POST" && req.url === "/v1/chat/completions") {
       let body = "";
       req.on("data", function (chunk) {
@@ -143,6 +153,7 @@ function connect(ws) {
       req.on("end", function () {
         aiRequests += 1;
         if (body.indexOf("image_url") >= 0) aiSawImage = true;
+        if (body.indexOf('\\"type\\":\\"file\\"') >= 0 || body.indexOf('"type":"file"') >= 0) aiSawFile = true;
         let payload;
         let tutorContent = "";
         if (body.indexOf("ai_tutor") >= 0) {
@@ -1478,6 +1489,24 @@ function connect(ws) {
       )) === true
     );
     await screenshot("chapters-generated");
+    await click('[data-act="import-open"]');
+    await click('[data-act="ai-open"]');
+    check("默认启用云端解析", (await evaluate("document.querySelector('#aiCloudFiles').checked")) === true);
+    await evaluate(
+      "(function(){var qs=[];for(var i=1;i<=450;i++){qs.push({id:'q'+i,type:'judge',stem:'超大 JSON 云端测试第 '+i+' 题 '+'题'.repeat(500),answer:true});}var data=JSON.stringify({format:'qbf',version:'1.0',id:'bank.big.json',meta:{title:'Big JSON'},questions:qs});var dt=new DataTransfer();dt.items.add(new File([data],'big.json',{type:'application/json'}));var input=document.querySelector('#aiFileInput');input.files=dt.files;input.dispatchEvent(new Event('change',{bubbles:true}));return data.length;})()"
+    );
+    await waitFor(async function () {
+      var list = await evaluate("document.querySelector('#aiFileList').textContent");
+      var status = await evaluate("document.querySelector('#aiStatus').textContent");
+      return list.indexOf('big.json') >= 0 && status.indexOf('已解析') >= 0;
+    }, "超大 JSON 云端文件添加", 30000);
+    check(
+      "超大 JSON 不再卡在读取中",
+      (await evaluate("document.querySelector('#aiStatus').textContent")).indexOf("正在读取") < 0 &&
+        (await evaluate("document.querySelector('#aiFileList').textContent")).indexOf("big.json") >= 0
+    );
+    await click('[data-act="ai-close"]');
+    await click('[data-act="close-import"]');
 
     const docxBase64 =
       "UEsDBBQAAAAIAMphjl2d41zIzAAAAAoBAAARAAAAd29yZC9kb2N1bWVudC54bWyzsa/IzVEoSy0qzszPs1Uy1DNQUkjNS85PycxLt1UKDXHTtVBSKC5JzEtJzMnPS7VVqkwtVrK3sym3SslPLs1NzStRABqQV2xVbquUUVJSYKWvX5yckZqbWKyXX5CaB5RLyy/KTSwBcovS9cvzi1IKivKTU4uLgebn5ugbGRiY6ecmZuYpgYxMyk+pBNEFIKIIRJTYhQO1KDyb1v5s4eJnW7tfrJ9qow8SBpFFYLIAXcfzNWue7Op5tm6rgkpFnJEKFvX6MKv0Ed6wAwBQSwECFAAUAAAACADKYY5dneNcyMwAAAAKAQAAEQAAAAAAAAAAAAAAgAEAAAAAd29yZC9kb2N1bWVudC54bWxQSwUGAAAAAAEAAQA/AAAA+wAAAAAA";
@@ -1788,13 +1817,17 @@ function connect(ws) {
           res.end();
           return;
         }
-        let body = "";
-        req.on("data", (chunk) => { body += chunk; });
+        const chunks = [];
+        req.on("data", (chunk) => { chunks.push(Buffer.from(chunk)); });
         req.on("end", async () => {
+          const body = Buffer.concat(chunks);
           try {
             const upstream = await fetch("https://api.deepseek.com" + req.url, {
               method: req.method,
-              headers: { Authorization: req.headers.authorization || "", "Content-Type": "application/json" },
+              headers: {
+                Authorization: req.headers.authorization || "",
+                "Content-Type": req.headers["content-type"] || "application/json"
+              },
               body: req.method === "POST" ? body : undefined,
               signal: AbortSignal.timeout(600000)
             });
@@ -1828,7 +1861,7 @@ function connect(ws) {
             proxyPort +
             "/v1';document.querySelector('#aiModel').value='deepseek-flash';document.querySelector('#aiKey').value=" +
             JSON.stringify(apiKey) +
-            ";var s=document.querySelector('#aiSource');s.value='';s.dispatchEvent(new Event('input',{bubbles:true}));document.querySelector('#aiAutoImport').checked=true;document.querySelector('#aiMode').value='files';document.querySelector('#aiChapterMode').value=" + JSON.stringify(process.env.QRH_REAL_STRICT === "1" ? "strict" : "ai") + ";})()"
+            ";var s=document.querySelector('#aiSource');s.value='';s.dispatchEvent(new Event('input',{bubbles:true}));document.querySelector('#aiAutoImport').checked=true;document.querySelector('#aiMode').value='files';document.querySelector('#aiChapterMode').value=" + JSON.stringify(process.env.QRH_REAL_STRICT === "1" ? "strict" : "ai") + ";document.querySelector('#aiCloudFiles').checked=true;})()"
         );
         await click('[data-act="ai-generate"]');
         const deadline = Date.now() + 20 * 60 * 1000;

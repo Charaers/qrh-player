@@ -4680,6 +4680,10 @@ button,
               <option value="strict">严格按源文件</option>
             </select>
           </label>
+          <label class="check-line">
+            <input id="aiCloudFiles" type="checkbox" checked />
+            <span>云端解析（DeepSeek Files API；JSON/PDF/Word/PPT/Excel/文本直接交给 AI）</span>
+          </label>
         </div>
         <p id="aiStatus" class="ai-status" aria-live="polite"></p>
       </div>
@@ -9283,7 +9287,8 @@ window.DEMO_BANKS = [
       baseUrl: AI_PRESETS.deepseek.baseUrl,
       model: AI_PRESETS.deepseek.model,
       rememberKey: false,
-      chapterMode: "ai"
+      chapterMode: "ai",
+      cloudFiles: true
     },
     state.settings.ai || {}
   );
@@ -12982,6 +12987,7 @@ window.DEMO_BANKS = [
     var remember = $("#aiRemember");
     var mode = $("#aiMode");
     var chapterMode = $("#aiChapterMode");
+    var cloudFiles = $("#aiCloudFiles");
     if (!baseUrl || !model) return null;
     var config = {
       preset: preset ? preset.value : "custom",
@@ -12989,7 +12995,8 @@ window.DEMO_BANKS = [
       model: model.value.trim(),
       rememberKey: Boolean(remember && remember.checked),
       oneShot: Boolean(mode && mode.value === "all"),
-      chapterMode: chapterMode && chapterMode.value === "strict" ? "strict" : "ai"
+      chapterMode: chapterMode && chapterMode.value === "strict" ? "strict" : "ai",
+      cloudFiles: Boolean(cloudFiles && cloudFiles.checked)
     };
     state.settings.ai = {
       preset: config.preset,
@@ -12997,7 +13004,8 @@ window.DEMO_BANKS = [
       model: config.model,
       rememberKey: config.rememberKey,
       oneShot: config.oneShot,
-      chapterMode: config.chapterMode
+      chapterMode: config.chapterMode,
+      cloudFiles: config.cloudFiles
     };
     save();
     try {
@@ -13028,7 +13036,11 @@ window.DEMO_BANKS = [
       .map(function (file, index) {
         var label = file.path || file.name;
         var meta =
-          file.kind === "image"
+          file.__cloudFileId
+            ? "云端附件 · 已上传"
+            : file.kind === "binary" && file.rawFile && cloudPurposeFor(file)
+              ? "云端待解析"
+              : file.kind === "image"
             ? "图片 · 视觉输入"
             : file.kind === "audio"
               ? file.text
@@ -13547,6 +13559,7 @@ window.DEMO_BANKS = [
                 );
               });
           }
+          var cloudInput = Boolean($("#aiCloudFiles") && $("#aiCloudFiles").checked);
           setAiStatus("正在读取「" + aiFileLabel(file) + "」…");
           return analyzeAiFile(file)
             .then(function (result) {
@@ -13561,6 +13574,7 @@ window.DEMO_BANKS = [
                 ui.aiFiles.push({
                   name: name,
                   path: path,
+                  rawFile: file,
                   kind: "image",
                   text: "",
                   dataUrl: result.dataUrl,
@@ -13575,6 +13589,7 @@ window.DEMO_BANKS = [
                 ui.aiFiles.push({
                   name: name,
                   path: path,
+                  rawFile: file,
                   kind: "audio",
                   text: "",
                   dataUrl: result.dataUrl,
@@ -13589,6 +13604,7 @@ window.DEMO_BANKS = [
                 ui.aiFiles.push({
                   name: name,
                   path: path,
+                  rawFile: file,
                   kind: "video",
                   text: "",
                   dataUrl: result.dataUrl,
@@ -13607,6 +13623,7 @@ window.DEMO_BANKS = [
                 ui.aiFiles.push({
                   name: name,
                   path: path,
+                  rawFile: file,
                   kind: "binary",
                   text: "",
                   warning: result.warning || "二进制文件，仅记录元数据",
@@ -13625,13 +13642,15 @@ window.DEMO_BANKS = [
               var total = ui.aiFiles.reduce(function (sum, item) {
                 return sum + String(item.text || "").length;
               }, 0);
-              if (total + clean.length > AI_MAX_SOURCE_CHARS) {
-                toast("资料总长度超过 " + AI_MAX_SOURCE_CHARS + " 字，请删减文件或分批生成", "bad");
+              if (!cloudInput && total + clean.length > AI_MAX_SOURCE_CHARS) {
+                toast("资料总长度超过 " + AI_MAX_SOURCE_CHARS + " 字，请删减文件或开启云端处理", "bad");
+                setAiStatus("「" + path + "」未添加：资料总长度超过本地处理上限", "error");
                 return;
               }
               ui.aiFiles.push({
                 name: name,
                 path: path,
+                rawFile: file,
                 kind: "text",
                 text: clean,
                 mime: file.type || "",
@@ -13641,6 +13660,21 @@ window.DEMO_BANKS = [
               setAiStatus("已解析「" + path + "」，共 " + clean.length + " 字", "ok");
             })
             .catch(function (error) {
+              if (cloudInput && cloudPurposeFor(file)) {
+                ui.aiFiles.push({
+                  name: name,
+                  path: aiFileLabel(file),
+                  rawFile: file,
+                  kind: "binary",
+                  text: "",
+                  warning: "本地解析失败，已加入云端待解析",
+                  mime: file.type || "",
+                  size: file.size
+                });
+                renderAiFiles();
+                setAiStatus("已加入云端待解析：" + aiFileLabel(file), "ok");
+                return;
+              }
               toast(
                 "「" + name + "」读取失败：" + (error && error.message ? error.message : "未知错误"),
                 "bad"
@@ -14204,7 +14238,7 @@ window.DEMO_BANKS = [
     return source.length > AI_MAX_SOURCE_CHARS ? source.slice(0, AI_MAX_SOURCE_CHARS) : source;
   }
 
-  function buildAiMessages(source, batch, images, chapterPlan, strictType) {
+  function buildAiMessages(source, batch, images, chapterPlan, strictType, cloudFiles) {
     var kit = window.QBF_KIT && window.QBF_KIT.text;
     if (!kit) throw new Error("QBF 规则包没有加载");
     var countInstruction;
@@ -14254,6 +14288,16 @@ window.DEMO_BANKS = [
       countInstruction +=
         "\n资料中没有可识别的显式章节标题。请根据题目内容自动划分清晰、数量合理的章节（通常 3–8 章），使用简短主题名，不要把「一、简答题」「二、论述题」等题型标题当作章节名。";
     }
+    var cloudAttachments = Array.isArray(cloudFiles)
+      ? cloudFiles.filter(function (item) { return item && item.id; })
+      : [];
+    if (cloudAttachments.length) {
+      countInstruction +=
+        "\n以下文件已上传云端并作为附件提供，请直接读取附件中的完整资料：" +
+        cloudAttachments
+          .map(function (item) { return item.name || item.id; })
+          .join("；");
+    }
     var batchSource = batch.oneShot ? source : sourceForBatch(source, batch);
     var user =
       countInstruction +
@@ -14262,15 +14306,19 @@ window.DEMO_BANKS = [
       batchSource +
       "\n资料结束。\n只输出 JSON。";
     var userContent = user;
-    if (Array.isArray(images) && images.length) {
-      userContent = [{ type: "text", text: user }].concat(
-        images.map(function (image) {
-          return {
+    if ((Array.isArray(images) && images.length) || cloudAttachments.length) {
+      userContent = [{ type: "text", text: user }];
+      cloudAttachments.forEach(function (item) {
+        userContent.push({ type: "file", file_id: item.id });
+      });
+      if (Array.isArray(images)) {
+        images.forEach(function (image) {
+          userContent.push({
             type: "image_url",
             image_url: { url: image.dataUrl, detail: "auto" }
-          };
-        })
-      );
+          });
+        });
+      }
     }
     return [
       { role: "system", content: system },
@@ -14382,6 +14430,8 @@ window.DEMO_BANKS = [
     if (mode) mode.value = config.oneShot ? "all" : "files";
     var chapterMode = $("#aiChapterMode");
     if (chapterMode) chapterMode.value = config.chapterMode === "strict" ? "strict" : "ai";
+    var cloudFiles = $("#aiCloudFiles");
+    if (cloudFiles) cloudFiles.checked = config.cloudFiles !== false;
     var source = $("#aiSource");
     if (source) source.value = "";
     var auto = $("#aiAutoImport");
@@ -14406,6 +14456,133 @@ window.DEMO_BANKS = [
     if (/\/v1$/i.test(base)) return base + "/tools/asr";
     if (/^https?:\/\/api\.deepseek\.com$/i.test(base)) return base + "/v1/tools/asr";
     return base + "/tools/asr";
+  }
+
+  function deepSeekFilesEndpoint(baseUrl) {
+    var base = String(baseUrl || "").trim().replace(/\/+$/, "");
+    if (/\/files$/i.test(base)) return base;
+    if (/\/chat\/completions$/i.test(base)) base = base.replace(/\/chat\/completions$/i, "");
+    if (/\/v1$/i.test(base)) base = base.replace(/\/v1$/i, "");
+    return base + "/files";
+  }
+
+  function cloudPurposeFor(file) {
+    var name = String((file && (file.name || file.path)) || "").toLowerCase();
+    if (/\.(zip|rar|7z)$/i.test(name)) return "";
+    if (/\.pdf$/i.test(name)) return "rich_layout_recognition";
+    if (/\.(docx?|docm|pptx?|pptm)$/i.test(name)) return "text_recognition";
+    if (/\.(xlsx?|epub|mobi|txt|md|markdown|csv|json|js|jsx|ts|tsx|py|java|c|cpp|cs|go|rs|php|html?|css|xml|ya?ml|sql)$/i.test(name)) {
+      return "user_data";
+    }
+    if (file && file.kind === "text") return "user_data";
+    return "";
+  }
+
+  function cloudMimeFor(file) {
+    if (file && file.mime) return file.mime;
+    var name = String((file && (file.name || file.path)) || "").toLowerCase();
+    if (/\.json$/i.test(name)) return "application/json";
+    if (/\.(txt|md|markdown|csv|log)$/i.test(name)) return "text/plain";
+    if (/\.pdf$/i.test(name)) return "application/pdf";
+    if (/\.docx$/i.test(name)) return "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+    if (/\.doc$/i.test(name)) return "application/msword";
+    if (/\.pptx$/i.test(name)) return "application/vnd.openxmlformats-officedocument.presentationml.presentation";
+    if (/\.ppt$/i.test(name)) return "application/vnd.ms-powerpoint";
+    if (/\.xlsx$/i.test(name)) return "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+    if (/\.xls$/i.test(name)) return "application/vnd.ms-excel";
+    if (/\.epub$/i.test(name)) return "application/epub+zip";
+    return "application/octet-stream";
+  }
+
+  function fileBytesForCloud(file) {
+    if (file && file.rawFile && typeof file.rawFile.arrayBuffer === "function") {
+      return file.rawFile.arrayBuffer().then(function (buffer) { return new Uint8Array(buffer); });
+    }
+    if (file && file.dataUrl) {
+      try { return Promise.resolve(dataUrlToBytes(file.dataUrl)); } catch (error) { return Promise.reject(error); }
+    }
+    if (file && file.text) {
+      return Promise.resolve(new TextEncoder().encode(String(file.text)));
+    }
+    return Promise.reject(new Error("缺少原始文件数据，无法上传云端"));
+  }
+
+  function buildDeepSeekFileBody(purpose, bytes, filename, mime) {
+    var encoder = new TextEncoder();
+    var boundary = "----QRHDeepSeekFile" + Date.now() + Math.floor(Math.random() * 10000);
+    var safeName = String(filename || "file").replace(/[\r\n"]/g, "_");
+    var head = encoder.encode(
+      "--" + boundary + "\r\n" +
+      'Content-Disposition: form-data; name="purpose"\r\n\r\n' +
+      purpose +
+      "\r\n--" + boundary + "\r\n" +
+      'Content-Disposition: form-data; name="expires_after[anchor]"\r\n\r\ncreated_at' +
+      "\r\n--" + boundary + "\r\n" +
+      'Content-Disposition: form-data; name="expires_after[seconds]"\r\n\r\n3600' +
+      "\r\n--" + boundary + "\r\n" +
+      'Content-Disposition: form-data; name="file"; filename="' + safeName + '"\r\n' +
+      "Content-Type: " + (mime || "application/octet-stream") + "\r\n\r\n"
+    );
+    var tail = encoder.encode("\r\n--" + boundary + "--\r\n");
+    return {
+      body: concatBytes([head, bytes, tail]),
+      contentType: "multipart/form-data; boundary=" + boundary
+    };
+  }
+
+  function uploadCloudFile(config, file) {
+    var purpose = cloudPurposeFor(file);
+    if (!purpose) return Promise.reject(new Error("该文件类型不支持云端解析"));
+    return fileBytesForCloud(file).then(function (bytes) {
+      var filename = String((file && (file.name || file.path)) || "file");
+      var multipart = buildDeepSeekFileBody(purpose, bytes, filename, cloudMimeFor(file));
+      return httpFetch(deepSeekFilesEndpoint(config.baseUrl), {
+        method: "POST",
+        headers: {
+          Authorization: "Bearer " + (config.apiKey || ""),
+          "Content-Type": multipart.contentType
+        },
+        bodyBase64: bytesToBase64(multipart.body),
+        bodyBytes: multipart.body
+      }).then(function (response) {
+        return response.text().then(function (text) {
+          var data = null;
+          try { data = JSON.parse(text); } catch (error) { /* fallback */ }
+          if (!response.ok) {
+            var detail = data && data.error && data.error.message ? data.error.message : "HTTP " + response.status;
+            throw new Error("云端上传失败：" + detail);
+          }
+          if (!data || !data.id) throw new Error("云端上传没有返回 file_id");
+          return data.id;
+        });
+      });
+    });
+  }
+
+  function uploadAiFilesToCloud(files, config, onProgress) {
+    var list = (files || []).filter(function (file) {
+      return cloudPurposeFor(file) && file.rawFile && !file.__cloudFileId && !file.__cloudFailed;
+    });
+    var chain = Promise.resolve();
+    list.forEach(function (file, index) {
+      chain = chain.then(function () {
+        if (onProgress) onProgress(index, list.length, file);
+        return uploadCloudFile(config, file).then(function (id) {
+          file.__cloudFileId = id;
+          file.__cloudError = "";
+        }).catch(function (error) {
+          file.__cloudFailed = true;
+          file.__cloudError = error && error.message ? error.message : "云端上传失败";
+        });
+      });
+    });
+    return chain.then(function () {
+      return {
+        total: list.length,
+        uploaded: list.filter(function (file) { return Boolean(file.__cloudFileId); }).length,
+        failed: list.filter(function (file) { return file.__cloudFailed; }).length
+      };
+    });
   }
 
   function dataUrlToBytes(dataUrl) {
@@ -14777,6 +14954,51 @@ window.DEMO_BANKS = [
       });
     }
 
+    var cloudMode =
+      Boolean($("#aiCloudFiles") && $("#aiCloudFiles").checked) &&
+      isDeepSeekConfig(config);
+    if (cloudMode && config.apiKey) {
+      var pendingCloudFiles = ui.aiFiles.filter(function (file) {
+        return (
+          cloudPurposeFor(file) &&
+          file.rawFile &&
+          !file.__cloudFileId &&
+          !file.__cloudFailed
+        );
+      });
+      if (pendingCloudFiles.length) {
+        setAiBusy(true);
+        setAiStatus("正在上传资料到云端 0/" + pendingCloudFiles.length + "…");
+        uploadAiFilesToCloud(pendingCloudFiles, config, function (index, total, file) {
+          setAiStatus(
+            "正在上传资料到云端 " +
+              (index + 1) +
+              "/" +
+              total +
+              "：" +
+              (file.path || file.name)
+          );
+        })
+          .then(function (stats) {
+            setAiBusy(false);
+            if (stats.failed) {
+              toast("有 " + stats.failed + " 个文件云端上传失败，将使用本地解析", "bad");
+            }
+            generateAiBank();
+          })
+          .catch(function (error) {
+            setAiBusy(false);
+            pendingCloudFiles.forEach(function (file) {
+              file.__cloudFailed = true;
+              file.__cloudError = error && error.message ? error.message : "云端上传失败";
+            });
+            setAiStatus("云端上传失败，改用本地解析…", "error");
+            generateAiBank();
+          });
+        return;
+      }
+    }
+
     var useOneShot =
       aiMode === "all" &&
       isDeepSeekConfig(config) &&
@@ -14797,7 +15019,15 @@ window.DEMO_BANKS = [
         total: detected,
         count: 1
       };
-      requestAiBank(oneShotConfig, buildAiMessages(source, oneShotBatch, images, chapterPlan, strictType))
+      var cloudOneShotFiles = cloudMode
+        ? ui.aiFiles
+            .filter(function (file) { return Boolean(file.__cloudFileId); })
+            .map(function (file) { return { id: file.__cloudFileId, name: file.path || file.name }; })
+        : [];
+      requestAiBank(
+        oneShotConfig,
+        buildAiMessages(source, oneShotBatch, images, chapterPlan, strictType, cloudOneShotFiles)
+      )
         .then(function (result) {
           return finishAiResult(result);
         })
@@ -14814,13 +15044,16 @@ window.DEMO_BANKS = [
     var fileUnits = [];
     if (aiMode !== "all" && ui.aiFiles.length > 0) {
       var pasted = ($("#aiSource") && $("#aiSource").value.trim()) || "";
-      if (pasted) fileUnits.push({ label: "粘贴文本", source: pasted, images: [] });
+      if (pasted) fileUnits.push({ label: "粘贴文本", source: pasted, images: [], cloudFiles: [] });
       ui.aiFiles.forEach(function (file) {
-        if (file.kind === "binary") return;
+        if (file.kind === "binary" && !file.__cloudFileId) return;
         fileUnits.push({
           label: file.path || file.name,
           source: aiFileSource(file),
-          images: aiFileImages(file)
+          images: aiFileImages(file),
+          cloudFiles: file.__cloudFileId
+            ? [{ id: file.__cloudFileId, name: file.path || file.name }]
+            : []
         });
       });
     }
@@ -14856,7 +15089,10 @@ window.DEMO_BANKS = [
           var unitChapterIndex = chapterIndexForSource(unit.source);
           var folderChapter = chapterFromFilePath(unit.label);
           var strictExpected = chapterMode === "strict" ? countSourceQuestions(unit.source) : 0;
-          return requestAiBank(unitConfig, buildAiMessages(unit.source, unitBatch, unit.images, unitChapterPlan, strictType)).then(function (result) {
+          return requestAiBank(
+            unitConfig,
+            buildAiMessages(unit.source, unitBatch, unit.images, unitChapterPlan, strictType, unit.cloudFiles)
+          ).then(function (result) {
             if (chapterMode === "strict") {
               reconcileStrictCount(result, strictExpected, unit.label);
               if (folderChapter) {
@@ -16348,7 +16584,8 @@ window.DEMO_BANKS = [
         "<h3>资料与生成</h3>" +
         "<ul>" +
         "<li>可粘贴文本，或添加任意文件 / 文件夹。</li>" +
-        "<li>文本直接读取；PDF / Word / PPT / Excel / EPUB / ZIP 尽力提取文字；图片作为视觉输入；音视频等二进制仅记录元数据。</li>" +
+        "<li>默认开启「云端解析」：JSON、PDF、Word、PPT、Excel、EPUB、纯文本等会通过 DeepSeek Files API 上传，直接作为附件交给 AI；图片继续作为视觉输入，音视频继续转写/抽帧，压缩包继续本地解压。</li>" +
+        "<li>关闭云端解析后使用本地读取；本地模式有总字数上限，云端模式不受该上限限制。</li>" +
         "<li>题量完全自动判断；多文件默认按文件逐个读取并显示剩余文件数；可切换为 DeepSeek「一次性发送全部文件」。可切换「AI 智能分配」或「严格按源文件」章节模式；严格保留原题型为固定规则。</li>" +
         "<li>生成结果会做 QBF 校验；失败会自动请求修复一次。</li>" +
         "<li>默认「生成后直接导入」，有警告或同名题库时会先预览。</li>" +
@@ -16529,7 +16766,7 @@ window.DEMO_BANKS = [
       "<h3>Setup</h3><ol><li>Create an API key in your model provider console.</li><li>Find an OpenAI-compatible Base URL and model name.</li><li>Open Import bank → Generate with API.</li></ol>" +
       "<div class='tutorial-actions'><button class='btn btn-sm btn-primary' type='button' data-act='help' data-topic='ai-key'>How to create an API key</button></div>" +
       "<h3>Fill in</h3><ul><li><b>Provider</b>: choose a preset, then edit Base URL or model if needed.</li><li><b>Base URL</b>: usually ends with /v1; QRH appends /chat/completions.</li><li><b>Model</b>: e.g. deepseek-flash, gpt-4o-mini, qwen-plus.</li><li><b>API key</b>: paste it; only check Remember to store it locally.</li></ul>" +
-      "<h3>Material and generation</h3><ul><li>Paste text or add any files / folders.</li><li>Text is read directly; PDF / Word / PPT / Excel / EPUB / ZIP are parsed best-effort; images are sent as vision input; audio/video and unknown binaries only contribute metadata.</li><li>Question count is detected automatically; multi-file folders are processed file by file with remaining-file progress by default; you can switch to DeepSeek one-shot sending of all files. Chapter mode can be AI assignment or strict source-file preservation. Strict source-type preservation is always on.</li><li>Results are validated as QBF, repaired once if needed, then imported.</li></ul>" +
+      "<h3>Material and generation</h3><ul><li>Paste text or add any files / folders.</li><li>Cloud parsing is on by default: JSON, PDF, Word, PPT, Excel, EPUB and plain text are uploaded through the DeepSeek Files API and attached directly for the AI; images remain vision input, audio/video use ASR/frames, and archives are extracted locally.</li><li>Turn cloud parsing off to use local parsing, which has a total text limit; cloud mode does not.</li><li>Question count is detected automatically; multi-file folders are processed file by file with remaining-file progress by default; you can switch to DeepSeek one-shot sending of all files. Chapter mode can be AI assignment or strict source-file preservation. Strict source-type preservation is always on.</li><li>Results are validated as QBF, repaired once if needed, then imported.</li></ul>" +
       "<div class='tutorial-callout'>The API key is sent only to the Base URL you enter. Browser CORS may block some providers; use a compatible endpoint or proxy in that case.</div>",
     "ai-key":
       "<h3>General steps</h3><ol><li>Sign in to the provider console.</li><li>Open API keys / API 密钥.</li><li>Create a key and copy it; many keys are shown once.</li><li>Paste it into QRH and choose the matching Base URL and model.</li></ol>" +
