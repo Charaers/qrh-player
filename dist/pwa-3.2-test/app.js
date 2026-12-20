@@ -5686,6 +5686,82 @@
     ];
   }
 
+  function directStructuredBank(text) {
+    var trimmed = String(text || "").replace(/^\uFEFF/, "").trim();
+    if (!trimmed || (trimmed.charAt(0) !== "{" && trimmed.charAt(0) !== "[")) return null;
+    var parsed;
+    try {
+      parsed = C.parseJsonLoose(trimmed);
+    } catch (error) {
+      return null;
+    }
+    var data = parsed && parsed.value;
+    if (!data || typeof data !== "object") return null;
+    if (data.bank && typeof data.bank === "object") data = data.bank;
+    try {
+      if (window.QBF && window.QBF.detect(data)) {
+        var checked = window.QBF.validate(data);
+        if (!checked.ok) return null;
+        return {
+          bank: window.QBF.toBank(data),
+          warnings: (checked.warnings || []).map(function (item) {
+            return item.path + " " + item.message;
+          })
+        };
+      }
+      var normalized = C.normalizeBank(data, { title: data.course || data.title || data.name || "导入题库" });
+      return { bank: normalized.bank, warnings: normalized.warnings || [] };
+    } catch (error) {
+      return null;
+    }
+  }
+
+  function directAiResult(source) {
+    if (!ui.aiFiles.every(function (file) { return file.kind === "text" || file.kind === "binary"; })) return null;
+    var candidates = [];
+    var pasted = ($("#aiSource") && $("#aiSource").value.trim()) || "";
+    if (pasted) candidates.push(pasted);
+    ui.aiFiles.forEach(function (file) {
+      if (file.kind === "text" && String(file.text || "").trim()) candidates.push(String(file.text).trim());
+    });
+    if (!candidates.length && String(source || "").trim()) candidates.push(String(source).trim());
+    if (!candidates.length) return null;
+    var direct = candidates.map(directStructuredBank);
+    if (direct.some(function (item) { return !item; })) return null;
+    if (direct.length === 1) {
+      direct[0].direct = true;
+      return direct[0];
+    }
+    var questions = [];
+    var warnings = [];
+    var used = Object.create(null);
+    direct.forEach(function (item) {
+      (item.warnings || []).forEach(function (warning) {
+        if (warnings.indexOf(warning) < 0) warnings.push(warning);
+      });
+      item.bank.questions.forEach(function (question) {
+        var copy = JSON.parse(JSON.stringify(question));
+        var base = copy.id || "q";
+        var id = base;
+        var n = 2;
+        while (used[id]) id = base + "-" + n++;
+        used[id] = true;
+        copy.id = id;
+        questions.push(copy);
+      });
+    });
+    if (!questions.length) return null;
+    return {
+      bank: {
+        id: direct[0].bank.id,
+        meta: JSON.parse(JSON.stringify(direct[0].bank.meta || {})),
+        questions: questions
+      },
+      warnings: warnings,
+      direct: true
+    };
+  }
+
   function parseAiContent(content) {
     var parsed = C.parseJsonLoose(String(content || ""));
     if (!parsed || !parsed.value || typeof parsed.value !== "object") {
@@ -6258,7 +6334,7 @@
 
     function finishAiResult(result, skipChapterCleanup) {
       var questions = result.bank.questions || [];
-      if (strictType) {
+      if (strictType && !result.direct) {
         var allShort = questions.length > 0 && questions.every(function (question) { return question.type === "short"; });
         var sourceHasChoice =
           /(?:^|\n)\s*[A-DＡ-Ｄ]\s*[.、．)）:：]\s*\S/m.test(source);
@@ -6277,7 +6353,7 @@
       }
       var fileList = ui.aiFiles.map(function (file) { return file.path || file.name; });
       var classify =
-        chapterMode === "strict" || !fileList.length
+        chapterMode === "strict" || !fileList.length || result.direct
           ? Promise.resolve(false)
           : (setAiStatus("正在结合文件名、文件夹结构和题干整理章节…"), classifyChaptersWithAi(result, config, fileList));
       return classify.then(function (classified) {
@@ -6312,6 +6388,15 @@
           previewImport(result);
         }
       });
+    }
+
+    var direct = directAiResult(source);
+    if (direct) {
+      setAiStatus(
+        "检测到结构化题库，直接导入全部 " + direct.bank.questions.length + " 题（跳过 AI 重写，避免输出截断）",
+        "ok"
+      );
+      return finishAiResult(direct, true);
     }
 
     var cloudMode =
@@ -7944,7 +8029,7 @@
         "<h3>资料与生成</h3>" +
         "<ul>" +
         "<li>可粘贴文本，或添加任意文件 / 文件夹。</li>" +
-        "<li>默认开启「云端解析」：JSON、PDF、Word、PPT、Excel、EPUB、纯文本等会通过 DeepSeek Files API 上传，直接作为附件交给 AI；图片继续作为视觉输入，音视频继续转写/抽帧，压缩包继续本地解压。</li>" +
+        "<li>结构化 JSON 题库会直接全量转换导入，不再交给 AI 重写，避免大量题目被输出长度截断。</li><li>默认开启「云端解析」：JSON、PDF、Word、PPT、Excel、EPUB、纯文本等会通过 DeepSeek Files API 上传，直接作为附件交给 AI；图片继续作为视觉输入，音视频继续转写/抽帧，压缩包继续本地解压。</li>" +
         "<li>关闭云端解析后使用本地读取；本地模式有总字数上限，云端模式不受该上限限制。</li>" +
         "<li>题量完全自动判断；多文件默认按文件逐个读取并显示剩余文件数；可切换为 DeepSeek「一次性发送全部文件」。可切换「AI 智能分配」或「严格按源文件」章节模式；严格保留原题型为固定规则。</li>" +
         "<li>生成结果会做 QBF 校验；失败会自动请求修复一次。</li>" +
@@ -8118,7 +8203,7 @@
       "<h3>Counts</h3><p>Wrong book, bookmarks, due today and not practiced are buttons. Open them to view questions or practice only that list.</p>" +
       "<div class='tutorial-callout'>Due today follows the review schedule and includes overdue items. It is different from the wrong book.</div>",
     import:
-      "<h3>Three ways to import</h3><ol><li><b>Files</b>: drop .qbf.json / .json / .csv; multiple files are allowed.</li><li><b>Paste</b>: paste model JSON or CSV copied from Excel.</li><li><b>API / URL</b>: enter an endpoint that returns a bank; it must allow CORS.</li></ol>" +
+      "<h3>Three ways to import</h3><ol><li><b>Files</b>: drop .qbf.json / .json / .csv; multiple files are allowed; compact banks with a q array are supported.</li><li><b>Paste</b>: paste model JSON or CSV copied from Excel.</li><li><b>API / URL</b>: enter an endpoint that returns a bank; it must allow CORS.</li></ol>" +
       "<h3>Format</h3><p>QBF 2.1 is recommended. Legacy JSON and CSV are also supported. See Format for fields.</p>" +
       "<h3>Preview</h3><ul><li>Invalid questions trigger a preview; you can import only valid questions.</li><li>A same-name bank shows a diff instead of overwriting silently.</li><li>After import the new bank becomes active.</li></ul>" +
       "<div class='tutorial-callout'>No bank yet? Use Generate with API and let a model build QBF from your material.</div>",

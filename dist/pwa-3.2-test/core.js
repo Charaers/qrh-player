@@ -377,6 +377,75 @@
    * 把各种 JSON 结构归一化成 { bank, warnings }。
    * 支持：[题目数组] / { questions: [...] } / { data: [...] }，meta 可省略。
    */
+
+  /** 兼容紧凑题库：{ course, count, q:[{qid,t,o:[{k,v}],a,chapter}] } */
+  function compactQuestionList(data) {
+    if (!data || !Array.isArray(data.q)) return null;
+    function optionKey(option) {
+      if (!option || typeof option !== "object") return "";
+      var key = option.k !== undefined ? option.k : option.key !== undefined ? option.key : option.id;
+      return String(key === undefined || key === null ? "" : key);
+    }
+    function optionValue(option) {
+      if (option === undefined || option === null) return "";
+      if (typeof option !== "object") return String(option);
+      var value = option.v !== undefined ? option.v : option.value !== undefined ? option.value : option.text !== undefined ? option.text : option.label;
+      return String(value === undefined || value === null ? "" : value);
+    }
+    return data.q.map(function (item) {
+      item = item || {};
+      var stem = String(pick(item, ["t", "stem", "question", "content", "title", "题干", "题目"]) || "").trim();
+      var typeTag = (stem.match(/[（(\[]\s*(单选题|多选题|判断题|填空题|简答题)\s*[）)\]]/) || [])[1] || "";
+      var type = normalizeType(typeTag) || normalizeType(pick(item, ["type", "qtype", "questionType", "kind", "题型"]));
+      var rawOptions = item.o !== undefined ? item.o : pick(item, ["options", "choices", "选项"]);
+      var options = [];
+      if (Array.isArray(rawOptions)) {
+        if (rawOptions.some(function (option) { return option && typeof option === "object" && (option.k !== undefined || option.key !== undefined || option.id !== undefined); })) {
+          options = rawOptions.slice().sort(function (a, b) {
+            return optionKey(a).localeCompare(optionKey(b), "en", { numeric: true });
+          }).map(optionValue).filter(Boolean);
+        } else {
+          options = rawOptions.map(function (option) { return String(option === undefined || option === null ? "" : option).trim(); }).filter(Boolean);
+        }
+      } else if (rawOptions && typeof rawOptions === "object") {
+        options = Object.keys(rawOptions).sort(function (a, b) {
+          return String(a).localeCompare(String(b), "en", { numeric: true });
+        }).map(function (key) { return String(rawOptions[key] === undefined || rawOptions[key] === null ? "" : rawOptions[key]).trim(); }).filter(Boolean);
+      } else if (typeof rawOptions === "string" && rawOptions.trim()) {
+        options = rawOptions.split(/\s*(?:\r?\n|\|)\s*/).map(function (option) { return option.trim(); }).filter(Boolean);
+      }
+      var answer = pick(item, ["a", "answer", "answers", "correct", "key", "答案"]);
+      var judgeOptions = Array.isArray(rawOptions) && rawOptions.length === 2 && rawOptions.every(function (option) {
+        var key = optionKey(option).toLowerCase();
+        return key === "true" || key === "false";
+      });
+      if (type === "judge" || judgeOptions) {
+        type = "judge";
+        options = ["正确", "错误"];
+      } else if (!type) {
+        type = inferType(stem, options.length >= 2 ? options : null, answer);
+      }
+      var chapterRaw = pick(item, ["chapter", "section", "章节", "知识点"]);
+      var chapter = "";
+      if (chapterRaw !== undefined && chapterRaw !== null && String(chapterRaw).trim()) {
+        var rawChapter = String(chapterRaw).trim();
+        chapter = /^\d+$/.test(rawChapter) ? "第" + Number(rawChapter) + "章" : rawChapter;
+      }
+      var cleanStem = stem
+        .replace(/^\s*\d+\s*[.、．)）:：]\s*/, "")
+        .replace(/^\s*[（(\[]\s*(?:单选题|多选题|判断题|填空题|简答题)\s*[）)\]]\s*/, "")
+        .trim();
+      return {
+        id: item.qid !== undefined ? item.qid : item.id,
+        type: type || undefined,
+        stem: cleanStem || stem,
+        options: type === "fill" || type === "short" ? undefined : options.length ? options : undefined,
+        answer: answer,
+        chapter: chapter || undefined
+      };
+    });
+  }
+
   function normalizeBank(input, opts) {
     opts = opts || {};
     var data = input;
@@ -390,6 +459,9 @@
     } else if (Array.isArray(data.questions)) {
       list = data.questions;
       meta = data.meta || data.info || {};
+    } else if (Array.isArray(data.q)) {
+      list = compactQuestionList(data).filter(function (question) { return question && question.stem; });
+      meta = { title: data.course || data.title || data.name || "导入题库" };
     } else if (Array.isArray(data.data)) {
       list = data.data;
       meta = data.meta || {};
@@ -904,6 +976,9 @@
         if (value.bank && typeof value.bank === "object") value = value.bank;
         if (value.data && typeof value.data === "object") value = value.data;
         if (Array.isArray(value.questions)) return value.questions.length;
+        if (Array.isArray(value.q)) return value.q.length;
+        if (Array.isArray(value.data)) return value.data.length;
+        if (Array.isArray(value.list)) return value.list.length;
       }
     } catch (error) {
       /* 不是 JSON，继续按文本数 */

@@ -1911,6 +1911,32 @@ function connect(ws) {
       }
     }
 
+    await click('[data-act="import-open"]');
+    await click('[data-act="ai-open"]');
+    await evaluate(
+      "(function(){var qs=[];for(var i=1;i<=1600;i++){var c=(i%3===0)?'判断题':((i%3===1)?'单选题':'多选题');var o=c==='判断题'?[{k:'true',v:'对'},{k:'false',v:'错'}]:[{k:'A',v:'甲'},{k:'B',v:'乙'},{k:'C',v:'丙'},{k:'D',v:'丁'}];var a=c==='判断题'?(i%2?'true':'false'):(c==='多选题'?'AB':'B');qs.push({qid:'cq'+i,t:i+'. ('+c+') 结构化题库测试第 '+i+' 题 '+'题'.repeat(80),o:o,a:a,chapter:i%3+1});}var data=JSON.stringify({course:'结构化测试',count:1600,q:qs});var dt=new DataTransfer();dt.items.add(new File([data],'compact1600.json',{type:'application/json'}));var input=document.querySelector('#aiFileInput');input.files=dt.files;input.dispatchEvent(new Event('change',{bubbles:true}));return true;})()"
+    );
+    await waitFor(async function () {
+      var list = await evaluate("document.querySelector('#aiFileList').textContent");
+      return list.indexOf('compact1600.json') >= 0;
+    }, "紧凑 JSON 文件添加", 30000);
+    const directBefore = aiRequests;
+    await click('[data-act="ai-generate"]');
+    await waitFor(async function () {
+      var info = await evaluate(
+        "(function(){var s=JSON.parse(localStorage.getItem('qrh.state.v1'));var b=s.banks[s.activeId];return JSON.stringify({count:b.questions.length,title:b.meta.title});})()"
+      );
+      return JSON.parse(info).count === 1600;
+    }, "结构化 JSON 全量导入", 30000);
+    const directInfo = JSON.parse(
+      await evaluate(
+        "(function(){var s=JSON.parse(localStorage.getItem('qrh.state.v1'));var b=s.banks[s.activeId];var c={};b.questions.forEach(function(q){c[q.type]=(c[q.type]||0)+1;});return JSON.stringify({count:b.questions.length,title:b.meta.title,types:c});})()"
+      )
+    );
+    check("结构化 JSON 1600 题全部导入", directInfo.count === 1600 && directInfo.title === "结构化测试", JSON.stringify(directInfo));
+    check("结构化 JSON 保留原题型", (directInfo.types.judge || 0) > 0 && (directInfo.types.single || 0) > 0 && (directInfo.types.multiple || 0) > 0, JSON.stringify(directInfo.types));
+    check("结构化 JSON 不请求 AI", aiRequests === directBefore, String(aiRequests - directBefore));
+
     check("页面无脚本异常 / console.error", consoleErrors.length === 0, consoleErrors.join("\n       "));
 
     ws.close();

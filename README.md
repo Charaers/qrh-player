@@ -46,7 +46,7 @@ powershell -ExecutionPolicy Bypass -File tools/build-apk.ps1
 
 ## PWA（手机安装到桌面）
 
-PWA 资源已生成在 `dist/pwa/`（3.1 Beta），压缩包为 [`dist/QRH-3.1-beta-PWA.zip`](dist/QRH-3.1-beta-PWA.zip)（约 2216 KB，含 PDF.js / KaTeX）；3.0 稳定版 PWA 在 `dist/pwa-3.0/`：
+PWA 资源已生成在 `dist/pwa/`（3.1 Beta），压缩包为 [`dist/QRH-3.1-beta-PWA.zip`](dist/QRH-3.1-beta-PWA.zip)（约 2217 KB，含 PDF.js / KaTeX）；3.0 稳定版 PWA 在 `dist/pwa-3.0/`：
 
 - **部署**：把 `dist/pwa` 整个目录上传到任意 HTTPS 静态托管即可，例如 Netlify Drop（直接拖文件夹）、GitHub Pages、Vercel、Cloudflare Pages；稳定版用 `dist/pwa-3.0`。
 - **本地预览**：`node tools/serve.js 8080 --dir dist/pwa`（只有 `localhost` 能注册 Service Worker；局域网 http 不行）；稳定版用 `dist/pwa-3.0`。
@@ -63,6 +63,7 @@ Android 版会通过原生 HTTP 桥调用你配置的 API，避开 WebView CORS�
 - **下载题库规则一键包**：[题库规则一键包.md](题库规则一键包.md)（约 24 KB，单文件，直接上传给大模型）
 - **去 DeepSeek 生成**：自动打开 `https://chat.deepseek.com/?q=...` 并预填生成指令，同时把指令复制到剪贴板兜底；受浏览器安全限制，一键包与资料仍需手动上传
 - **云端解析（默认）**：JSON、PDF、Word、PPT、Excel、EPUB、纯文本等通过 DeepSeek Files API 直接上传，作为云端附件交给 AI；图片作为视觉输入，音视频转写/抽帧，压缩包本地解压。云端模式不受本地 20 万字上限限制。
+- **结构化 JSON 直读**：遇到 QBF、旧版 `questions` JSON，或紧凑 `{course,count,q:[{qid,t,o:[{k,v}],a,chapter}]}` JSON 时，自动全部转换导入，跳过 AI 重写，避免 1600+ 题被单次输出上限截断。
 - **用 API 生成**：在 QRH 内填写服务商、Base URL、模型和 API Key，上传任意文件 / 整个文件夹资料（支持 RAR / 7z 解压、视频帧与音频转写；大批量按题号分批，避免截断）（文本、PDF、Word、PPT、Excel、EPUB、ZIP、图片、音频等；选择 DeepSeek 时音频自动调用 ASR 转写），自动检测题量、生成 QBF、校验、修复并导入；支持 DeepSeek、OpenAI、通义千问、Moonshot、OpenRouter、Ollama 等 OpenAI 兼容接口
 - **复制规则包**：把完整 Markdown 复制到剪贴板，适合直接粘贴到任意模型
 
