@@ -46,7 +46,7 @@ Requires JDK 17/21 and Android SDK (`platforms;android-34`, `build-tools;34.0.0`
 
 ## PWA
 
-The deployable PWA is in `dist/pwa/` (3.1 Beta); the zip is [`dist/QRH-3.1-beta-PWA.zip`](dist/QRH-3.1-beta-PWA.zip) (approx. 2217 KB, includes PDF.js / KaTeX). The stable 3.0 PWA is in `dist/pwa-3.0/`:
+The deployable PWA is in `dist/pwa/` (3.1 Beta); the zip is [`dist/QRH-3.1-beta-PWA.zip`](dist/QRH-3.1-beta-PWA.zip) (approx. 2223 KB, includes PDF.js / KaTeX). The stable 3.0 PWA is in `dist/pwa-3.0/`:
 
 - **Deploy**: upload `dist/pwa` to any HTTPS static host (use `dist/pwa-3.0` for stable) (Netlify Drop, GitHub Pages, Vercel, Cloudflare Pages).
 - **Preview locally**: `node tools/serve.js 8080 --dir dist/pwa` (use `dist/pwa-3.0` for stable) (Service Workers only work on `localhost`, not LAN HTTP).
@@ -62,6 +62,7 @@ Open **Import bank** and use the AI section:
 
 - **Download the QBF kit**: [题库规则一键包.md](题库规则一键包.md) (one file; upload it to a model)
 - **Open DeepSeek**: pre-fills a strict JSON prompt and copies it to the clipboard; the kit and material still need manual upload because of browser security
+- **Material adaptation skill**: built-in rules for question banks, exams, textbooks, notes, slides, tables, JSON/CSV, PDFs, scans, images, audio/video transcripts, archives and mixed materials, including answer-key alignment, type preservation/mapping, sub-question splitting, stem/option normalization, chapter sources and full coverage.
 - **Structured JSON direct read**: QBF, legacy questions, and compact {course,count,q:[...]} banks are converted and imported in full, without AI rewriting, preventing 1600+ question truncation.
 - **Generate with API**: choose a provider, Base URL, model and API key, add any files or whole folders (RAR / 7z archives, video frames and audio transcription) (text, PDF, Word, PPT, Excel, EPUB, ZIP, images, audio, etc.; with DeepSeek, audio is transcribed through its ASR endpoint); QRH detects the count, generates QBF, validates, repairs and imports. Supports DeepSeek, OpenAI, Qwen, Moonshot, OpenRouter and Ollama-compatible endpoints
 - **Copy the kit**: copies the full Markdown for pasting into any model

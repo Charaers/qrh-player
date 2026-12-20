@@ -240,11 +240,12 @@
 
   /** DeepSeek 支持 ?q= 预填；这里放一段足够模型理解任务的短指令 */
   var DEEPSEEK_PROMPT =
-    "请先阅读我上传的《题库规则一键包.md》，严格按其中 QBF 2.1 规则工作。" +
-    "我随后会上传老师发布的题库、教材、笔记或试卷，请把它们转换成一份可导入的 QBF JSON。" +
-    "只输出一个 JSON 对象：第一个字符必须是 {，最后一个字符必须是 }。" +
-    "禁止输出解释、开场白、结束语、Markdown 代码块、标题、列表、表格、注释、多个 JSON、省略号或占位符；" +
-    "无法确定答案的题跳过，不要用文字说明；" +
+    "请先阅读我上传的《题库规则一键包.md》，严格按其中 QBF 2.1 规则和「资料适配技能」工作。" +
+    "我会上传任何类型的资料：题库、试卷、教材、讲义、笔记、PPT、表格、CSV、JSON、PDF、扫描/手写图片、音频或视频转写、压缩包或混合资料；请把它们转换成一份可导入的 QBF JSON。" +
+    "先清点所有文件/章节/题号/答案键；答案键在卷末或单独文件时按章节+题型+题号回填，不能错位；资料要求全部题目时覆盖全部，不得只生成前 100 题或抽样；不确定答案的题才跳过，不能编造。" +
+    "保留原题型：单选 single、多选/不定项 multiple、判断 judge、填空/完形 fill；只有简答/论述/名词解释/辨析/材料分析/案例/计算/证明/编程/连线/匹配/排序/阅读问答才用 short；不得把单选/多选/判断/填空改成 short。" +
+    "材料题/阅读题/题组的每个子问题单独成题并带必要材料；题干去掉外层题号和题型标签，选项按原顺序并去掉 A. 前缀，章节使用资料/文件夹结构而不是题型标题。" +
+    "只输出一个 JSON 对象：第一个字符必须是 {，最后一个字符必须是 }；禁止输出解释、开场白、结束语、Markdown 代码块、标题、列表、表格、注释、多个 JSON、省略号或占位符；无法确定答案的题跳过，不要用文字说明；" +
     '老师标注的重点题用 "important": true 标记。';
 
   var TEMPLATE_CSV =
@@ -5200,6 +5201,48 @@
     return images;
   }
 
+  function aiFileTypeLabel(file) {
+    var name = String((file && (file.path || file.name)) || "").toLowerCase();
+    if (!file) return "资料";
+    if (file.kind === "image") return "图片（视觉输入）";
+    if (file.kind === "audio") return "音频（ASR 转写）";
+    if (file.kind === "video") return "视频（抽帧 + ASR）";
+    if (file.kind === "binary") return "二进制（仅元数据）";
+    var cloud = file.__cloudFileId ? "，云端附件" : "";
+    if (/\.json$/i.test(name)) return "JSON 文本" + cloud;
+    if (/\.pdf$/i.test(name)) return "PDF" + cloud;
+    if (/\.(docx?|docm)$/i.test(name)) return "Word" + cloud;
+    if (/\.(pptx?|pptm)$/i.test(name)) return "PowerPoint" + cloud;
+    if (/\.(xlsx?|epub|mobi)$/i.test(name)) return "表格/电子书" + cloud;
+    if (/\.(txt|md|markdown|csv)$/i.test(name)) return "文本/CSV" + cloud;
+    if (file.__cloudFileId) return "云端附件";
+    return "文本";
+  }
+
+  function aiMaterialManifest() {
+    var lines = [];
+    var pasted = ($("#aiSource") && $("#aiSource").value.trim()) || "";
+    if (pasted) lines.push("粘贴文本");
+    ui.aiFiles.forEach(function (file) {
+      lines.push(String(file.path || file.name || "资料") + "（" + aiFileTypeLabel(file) + "）");
+    });
+    if (!lines.length) return "";
+    return "\n资料清单（按顺序，先全部清点再生成）：\n- " + lines.join("\n- ") + "\n";
+  }
+
+  function aiMaterialSkillInstruction() {
+    return (
+      "\n【资料适配技能（所有题型与格式，必须遵守）】\n" +
+      "1. 先清点所有文件、章节、题号和答案键；把答案键按「章节 + 题型 + 题号」回填；题号在每章/每节重新开始时不能只看全局题号错配。\n" +
+      "2. 题型保真：原文单选 single、多选/不定项 multiple、判断 judge、填空/完形 fill；只有简答、论述、名词解释、辨析、材料分析、案例、计算、证明、编程、连线、匹配、排序、阅读问答才用 short；禁止把单选/多选/判断/填空改成 short。\n" +
+      "3. 材料题/阅读题/题组/案例题：每个子问题单独成题，题干补足共享材料；不要只生成第一问，也不要把多个子题合并。\n" +
+      "4. 有答案键时以答案键为准；没有答案键时只有资料足以确定才作答，不确定的题跳过，不能编造。教材/笔记按原文事实出题；计算/证明给关键步骤；编程保留语言和代码；公式用 LaTeX。\n" +
+      "5. 清除页眉、页脚、水印、页码；题干去掉外层题号和题型标签但保留必要材料；选项按原顺序并去掉 A. 前缀；答案字母必须与 options 顺序一致。\n" +
+      "6. 按资料清单逐文件/逐章节覆盖全部题目，不得抽样或只生成前 100 题；精确去重，但材料题的不同子题必须保留；图片/媒体 URL 只使用资料中已有的，不能发明 URL。\n" +
+      "7. 章节优先级：资料显式章节/单元 > 文件夹/文件名 > 页面标题 > 按主题自动划分；不要把「一、简答题」「二、多选题」等题型标题当章节；外语资料保留原语言。\n"
+    );
+  }
+
   function currentAiSource() {
     var text = ($("#aiSource") && $("#aiSource").value.trim()) || "";
     var fileText = ui.aiFiles.map(aiFileSource).join("\n\n");
@@ -5661,6 +5704,8 @@
     var batchSource = batch.oneShot ? source : sourceForBatch(source, batch);
     var user =
       countInstruction +
+      aiMaterialSkillInstruction() +
+      aiMaterialManifest() +
       "输出一份完整、可导入的 QBF 2.1 JSON。题目要覆盖资料中的不同知识点；无法确定答案的内容不要编造。" +
       "\n\n资料开始：\n" +
       batchSource +
