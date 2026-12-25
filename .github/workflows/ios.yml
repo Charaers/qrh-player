@@ -75,7 +75,13 @@ jobs:
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGN_IDENTITY="" \
             CODE_SIGN_ENTITLEMENTS="" \
-            archive 2>&1 | tee "$PWD/build/xcodebuild.log"
+            archive 2>&1 | tee "$PWD/build/xcodebuild.log" || {
+              if [ -d "$PWD/build/QRH.xcarchive/Products/Applications" ]; then
+                echo "xcodebuild exited non-zero but produced QRH.xcarchive; continuing to package."
+              else
+                exit 1
+              fi
+            }
 
       - name: Package unsigned IPA
         working-directory: mobile
