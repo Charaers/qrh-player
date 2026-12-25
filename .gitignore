@@ -14,3 +14,5 @@ data/
 *.key
 api-keys.*
 *.log
+mobile/ios/
+mobile/build/

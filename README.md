@@ -32,7 +32,7 @@ QRH 同时提供 **QBF 2.1（Question Bank Format）** 开放题库标准：题�
 | PWA | 部署到 HTTPS 静态托管 → 手机「添加到主屏幕」 | ✅ |
 | Android APK | 直接安装 [`dist/QRH-3.0.apk`](dist/QRH-3.0.apk)（最新稳定版，含 QBF 2.1 媒体、设置页、中英文） | ✅ 稳定 |
 | 3.1 Beta | [v3.1-beta Release](https://github.com/Charaers/qrh-player/releases/tag/v3.1-beta)（pre-release，含高级智能） | 🧪 Pre-release |
-| iOS IPA | 需要 macOS + Xcode + Apple 签名 | ⛔ 暂无，见 [mobile/README.md](mobile/README.md) |
+| iOS IPA | GitHub Actions 可生成未签名 IPA；可安装 IPA 仍需 Apple 签名 | 🟡 未签名可用，签名需开发者账号 |
 
 APK 是 **debug 签名**，可直接侧载自用；重新构建：
 
@@ -42,7 +42,7 @@ powershell -ExecutionPolicy Bypass -File tools/build-apk.ps1
 
 需要 JDK 17/21 和 Android SDK（`platforms;android-34`、`build-tools;34.0.0`），脚本会调用 `aapt2 / javac / d8 / zipalign / apksigner`，不依赖 Gradle 或 Android Studio。
 
-**iOS 说明**：IPA 必须用 Apple 的 iOS SDK 编译并由开发者证书 + Provisioning Profile 签名，Windows 环境无法构建可安装的 IPA。iPhone 上可以先用 PWA（Safari「添加到主屏幕」）；有 Mac 时按 [mobile/README.md](mobile/README.md) 的 Xcode 步骤即可导出 IPA。
+**iOS 说明**：本机 Windows 无法直接构建 IPA；仓库已提供 `.github/workflows/ios.yml`，可在 GitHub Actions 的 macOS runner 上生成**未签名 IPA**。真正可安装的 IPA 仍需要 Apple 开发者证书 / Provisioning Profile 签名；未签名 IPA 可用 AltStore / Sideloadly 等工具重签，或仅用于具备相应安装条件的设备。iPhone 上也可以先用 PWA（Safari「添加到主屏幕」）。
 
 ## PWA（手机安装到桌面）
 

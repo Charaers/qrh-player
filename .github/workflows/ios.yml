@@ -1,0 +1,107 @@
+name: Build iOS IPA
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ios-ipa-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-ios-ipa:
+    name: Build unsigned iOS IPA
+    runs-on: macos-15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Prepare Capacitor web assets
+        run: node tools/build-mobile.js
+
+      - name: Install mobile dependencies
+        working-directory: mobile
+        run: npm install --no-audit --no-fund
+
+      - name: Add iOS platform
+        working-directory: mobile
+        run: npx cap add ios
+
+      - name: Ensure CocoaPods dependencies
+        working-directory: mobile/ios/App
+        run: |
+          if [ -f Podfile ]; then
+            if ! command -v pod >/dev/null 2>&1; then
+              sudo gem install cocoapods --no-document
+            fi
+            pod install
+          fi
+
+      - name: Set iOS version
+        working-directory: mobile
+        run: |
+          PLIST="ios/App/App/Info.plist"
+          if /usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" "$PLIST" >/dev/null 2>&1; then
+            /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString 3.1.0" "$PLIST"
+            /usr/libexec/PlistBuddy -c "Set :CFBundleVersion 24" "$PLIST"
+          else
+            /usr/libexec/PlistBuddy -c "Add :CFBundleShortVersionString string 3.1.0" "$PLIST"
+            /usr/libexec/PlistBuddy -c "Add :CFBundleVersion string 24" "$PLIST"
+          fi
+          /usr/bin/plutil -lint "$PLIST"
+
+      - name: Build unsigned archive
+        working-directory: mobile
+        run: |
+          set -o pipefail
+          xcodebuild \
+            -workspace ios/App/App.xcworkspace \
+            -scheme App \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination "generic/platform=iOS" \
+            -archivePath "$PWD/build/QRH.xcarchive" \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGN_ENTITLEMENTS="" \
+            archive 2>&1 | tee "$PWD/build/xcodebuild.log"
+
+      - name: Package unsigned IPA
+        working-directory: mobile
+        run: |
+          set -euo pipefail
+          APP=$(find build/QRH.xcarchive/Products/Applications -maxdepth 1 -name "*.app" -print -quit)
+          test -n "$APP"
+          rm -rf build/ipa
+          mkdir -p build/ipa/Payload
+          cp -R "$APP" build/ipa/Payload/
+          (cd build/ipa && zip -qry "$GITHUB_WORKSPACE/QRH-3.1-beta-unsigned.ipa" Payload)
+          unzip -l "$GITHUB_WORKSPACE/QRH-3.1-beta-unsigned.ipa" | head -20
+          shasum -a 256 "$GITHUB_WORKSPACE/QRH-3.1-beta-unsigned.ipa" | tee "$GITHUB_WORKSPACE/QRH-3.1-beta-unsigned.ipa.sha256"
+
+      - name: Upload IPA artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: QRH-3.1-beta-unsigned-ipa
+          path: |
+            QRH-3.1-beta-unsigned.ipa
+            QRH-3.1-beta-unsigned.ipa.sha256
+          retention-days: 30
+
+      - name: Attach IPA to release (tags only)
+        if: startsWith(github.ref, 'refs/tags/')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release upload "${GITHUB_REF_NAME}" QRH-3.1-beta-unsigned.ipa QRH-3.1-beta-unsigned.ipa.sha256 --clobber
