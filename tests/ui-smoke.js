@@ -157,7 +157,11 @@ function connect(ws) {
         let payload;
         let tutorContent = "";
         if (body.indexOf("ai_tutor") >= 0) {
-          tutorContent = "这道题的关键是先看题干条件，再逐步代入验证。你的思路方向是对的。";
+          tutorContent =
+            "这道题的关键是先看题干条件，再逐步代入验证。你的思路方向是对的。\n\n" +
+            Array.from({ length: 80 }, function (_, i) {
+              return "补充说明 " + (i + 1) + "：先看题干条件，再逐步代入验证，最后检查结果。";
+            }).join("\n");
           payload = null;
         } else if (body.indexOf("ai_coach") >= 0) {
           payload = {
@@ -322,6 +326,31 @@ function connect(ws) {
     check("设置页语言按钮", (await evaluate("document.querySelector('#setLangZh').classList.contains('active')")) === true);
     check("设置页包含高级智能", (await evaluate("document.querySelector('#settingsAdvanced').hidden")) === false);
     check("设置页有单选自动下一题开关", (await evaluate("!!document.querySelector('#setAutoNext')")) === true);
+    check("设置页有多选自动下一题开关", (await evaluate("!!document.querySelector('#setAutoNextMultiple')")) === true);
+    check("设置页有判断题自动提交跳转开关", (await evaluate("!!document.querySelector('#setAutoNextJudge')")) === true);
+    check("判断题自动提交默认开启", (await evaluate("document.querySelector('#setAutoNextJudge').checked")) === true);
+    await evaluate(
+      "(function(){var c=document.querySelector('#setAutoNextMultiple');c.checked=true;c.dispatchEvent(new Event('change',{bubbles:true}));})()"
+    );
+    await sleep(200);
+    check(
+      "多选自动跳转开关已保存",
+      (await evaluate("localStorage.getItem('qrh.state.v1') || ''")).indexOf('"autoNextMultiple":true') >= 0
+    );
+    await evaluate(
+      "(function(){var c=document.querySelector('#setAutoNextMultiple');c.checked=false;c.dispatchEvent(new Event('change',{bubbles:true}));})()"
+    );
+    await evaluate(
+      "(function(){var c=document.querySelector('#setAutoNextJudge');c.checked=false;c.dispatchEvent(new Event('change',{bubbles:true}));})()"
+    );
+    await sleep(200);
+    check(
+      "判断自动跳转开关已保存",
+      (await evaluate("localStorage.getItem('qrh.state.v1') || ''")).indexOf('"autoNextJudge":false') >= 0
+    );
+    await evaluate(
+      "(function(){var c=document.querySelector('#setAutoNextJudge');c.checked=true;c.dispatchEvent(new Event('change',{bubbles:true}));})()"
+    );
     await evaluate(
       "(function(){var c=document.querySelector('#setAutoNext');c.checked=true;c.dispatchEvent(new Event('change',{bubbles:true}));})()"
     );
@@ -599,6 +628,19 @@ function connect(ws) {
       (await evaluate("!!document.querySelector('[data-act=\"submit\"]')")) === true
     );
 
+    await backHome();
+    await click('[data-act="mode"][data-mode="wrong"]');
+    await sleep(150);
+    await backHome();
+    check(
+      "顺序练习卡片显示继续",
+      (await evaluate("document.querySelector('[data-act=\"mode\"][data-mode=\"all\"]').textContent")).indexOf("继续顺序练习") >= 0
+    );
+    await click('[data-act="mode"][data-mode="all"]');
+    check(
+      "顺序练习记忆保留",
+      (await evaluate("document.querySelector('.practice-title span').textContent")).indexOf("4 / 27") >= 0
+    );
     await backHome();
     check("错题本计数 1", (await evaluate("document.querySelectorAll('.mini-stat b')[0].textContent")) === "1");
     check(
@@ -1721,6 +1763,12 @@ function connect(ws) {
       return text.indexOf("关键是") >= 0;
     }, "AI 解答题目", 10000);
     check("问问 AI 回答显示", (await evaluate("document.querySelector('#askAiMessages').textContent")).indexOf("关键是") >= 0);
+    const answerScroll = JSON.parse(
+      await evaluate(
+        "(function(){var b=document.querySelector('#askAiMessages');return JSON.stringify({top:b.scrollTop,max:b.scrollHeight-b.clientHeight,height:b.scrollHeight,client:b.clientHeight});})()"
+      )
+    );
+    check("AI 回答从开头显示而非跳到底部", answerScroll.max > 40 && answerScroll.top < answerScroll.max - 20, JSON.stringify(answerScroll));
     await evaluate(
       "(function(){var dt=new DataTransfer();dt.items.add(new File(['附件里的补充说明'],'attach.txt',{type:'text/plain'}));var input=document.querySelector('#askAiFileInput');input.files=dt.files;input.dispatchEvent(new Event('change',{bubbles:true}));})()"
     );
@@ -1936,6 +1984,31 @@ function connect(ws) {
     check("结构化 JSON 1600 题全部导入", directInfo.count === 1600 && directInfo.title === "结构化测试", JSON.stringify(directInfo));
     check("结构化 JSON 保留原题型", (directInfo.types.judge || 0) > 0 && (directInfo.types.single || 0) > 0 && (directInfo.types.multiple || 0) > 0, JSON.stringify(directInfo.types));
     check("结构化 JSON 不请求 AI", aiRequests === directBefore, String(aiRequests - directBefore));
+
+    await click('[data-act="settings-open"]');
+    await evaluate(
+      "(function(){var c=document.querySelector('#setAutoNextMultiple');c.checked=true;c.dispatchEvent(new Event('change',{bubbles:true}));})()"
+    );
+    await click('[data-act="settings-close"]');
+    await click('[data-act="mode"][data-mode="all"]');
+    await waitFor(async function () {
+      return (await evaluate("document.querySelector('.practice-title span').textContent")).indexOf("1 / 1600") >= 0;
+    }, "多选自动跳转测试开始", 10000);
+    await click('[data-act="jump"][data-idx="1"]');
+    await click('.option[data-letter="A"]');
+    await click('.option[data-letter="B"]');
+    await click('[data-act="submit"]');
+    await sleep(1200);
+    check(
+      "多选题答对后自动进入下一题",
+      (await evaluate("document.querySelector('.practice-title span').textContent")).indexOf("3 / 1600") >= 0
+    );
+    await click('.option[data-letter="A"]');
+    await sleep(1200);
+    check(
+      "判断题选择后自动提交并进入下一题",
+      (await evaluate("document.querySelector('.practice-title span').textContent")).indexOf("4 / 1600") >= 0
+    );
 
     check("页面无脚本异常 / console.error", consoleErrors.length === 0, consoleErrors.join("\n       "));
 

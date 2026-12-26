@@ -576,6 +576,7 @@
       progress: {},
       daily: {},
       sessions: {},
+      sequential: {},
       notes: {},
       tagGroups: {},
       aiCoach: {
@@ -591,6 +592,8 @@
         statsFollowFilter: false,
         timerEnabled: false,
         autoNextSingle: false,
+        autoNextMultiple: false,
+        autoNextJudge: true,
         lang: "zh",
         advancedAi: {
           enabled: false,
@@ -637,8 +640,18 @@
   }
   if (!state.notes || typeof state.notes !== "object") state.notes = {};
   if (!state.tagGroups || typeof state.tagGroups !== "object") state.tagGroups = {};
+  if (!state.sequential || typeof state.sequential !== "object") state.sequential = {};
   state.settings = Object.assign(
-    { statsFollowFilter: false, timerEnabled: false, autoNextSingle: false, lang: "zh", recentBanks: [], lastBackupAt: null },
+    {
+      statsFollowFilter: false,
+      timerEnabled: false,
+      autoNextSingle: false,
+      autoNextMultiple: false,
+      autoNextJudge: true,
+      lang: "zh",
+      recentBanks: [],
+      lastBackupAt: null
+    },
     state.settings || {}
   );
   if (state.settings.lang !== "en") state.settings.lang = "zh";
@@ -1023,6 +1036,14 @@
     });
   }
 
+  function sameIdSequence(a, b) {
+    if (!Array.isArray(a) || !Array.isArray(b) || a.length !== b.length) return false;
+    for (var i = 0; i < a.length; i += 1) {
+      if (a[i] !== b[i]) return false;
+    }
+    return true;
+  }
+
   function countMode(mode, pool, bank) {
     if (mode === "all" || mode === "random") return pool.length;
     return pool.filter(function (q) {
@@ -1104,6 +1125,22 @@
       return;
     }
 
+    if (mode === "all" && !opts.fresh) {
+      var savedSequential = state.sequential && state.sequential[bank.id];
+      if (resumableSession(bank, savedSequential) && sameIdSequence(savedSequential.ids, ids)) {
+        ui.session = savedSequential;
+        state.sessions[bank.id] = savedSequential;
+        ui.selfFor = null;
+        ui.view = "practice";
+        ui.qmapFilter = "all";
+        pushPracticeHistory();
+        save();
+        render();
+        window.scrollTo(0, 0);
+        return;
+      }
+    }
+
     var session = {
       mode: mode,
       ids: ids,
@@ -1115,6 +1152,10 @@
     };
     ui.session = session;
     state.sessions[bank.id] = session;
+    if (mode === "all") {
+      if (!state.sequential || typeof state.sequential !== "object") state.sequential = {};
+      state.sequential[bank.id] = session;
+    }
     ui.view = "practice";
     ui.selfFor = null;
     ui.qmapFilter = "all";
@@ -1158,6 +1199,13 @@
     window.scrollTo(0, 0);
   }
 
+  function autoNextEnabled(type) {
+    if (type === "single") return Boolean(state.settings.autoNextSingle);
+    if (type === "multiple") return Boolean(state.settings.autoNextMultiple);
+    if (type === "judge") return state.settings.autoNextJudge !== false;
+    return false;
+  }
+
   function record(question, correct) {
     var bank = activeBank();
     var session = ui.session;
@@ -1191,14 +1239,13 @@
 
     if (
       correct &&
-      question.type === "single" &&
-      state.settings.autoNextSingle &&
+      autoNextEnabled(question.type) &&
       session.idx < session.ids.length - 1
     ) {
       if (ui.autoNextTimer) clearTimeout(ui.autoNextTimer);
       ui.autoNextTimer = setTimeout(function () {
         ui.autoNextTimer = null;
-        if (!state.settings.autoNextSingle) return;
+        if (!autoNextEnabled(question.type)) return;
         if (ui.session !== session || !session || session.done) return;
         if (session.results[question.id] !== "correct") return;
         var active = currentQuestion();
@@ -1229,7 +1276,7 @@
 
     draft.letters = [letter];
     /* 单选 / 判断：点击选项即视为提交，不再需要「提交答案」 */
-    if (q.type === "single" || q.type === "judge") {
+    if (q.type === "single" || (q.type === "judge" && state.settings.autoNextJudge !== false)) {
       var result = C.grade(q, draft);
       record(q, !!result.correct);
       return;
@@ -1574,6 +1621,13 @@
       })
       .join("");
 
+    var sequentialSaved = state.sequential && state.sequential[bank.id];
+    var sequentialIds = pool.map(function (q) { return q.id; });
+    var sequentialLimit = Number(ui.filters.limit) || 0;
+    if (sequentialLimit > 0 && sequentialIds.length > sequentialLimit) sequentialIds = sequentialIds.slice(0, sequentialLimit);
+    var sequentialResume =
+      resumableSession(bank, sequentialSaved) && sameIdSequence(sequentialSaved.ids, sequentialIds);
+
     var modes = [
       { mode: "all", glyph: "book", title: "顺序练习", desc: "按题库顺序从头过一遍" },
       { mode: "random", glyph: "shuffle", title: "随机练习", desc: "打乱顺序，检验真实水平" },
@@ -1586,6 +1640,15 @@
     var modeCards = modes
       .map(function (item) {
         var count = countMode(item.mode, pool, bank);
+        var isSequential = item.mode === "all" && sequentialResume;
+        var title = isSequential
+          ? currentLang() === "en" ? "Continue sequential practice" : "继续顺序练习"
+          : item.title;
+        var desc = isSequential
+          ? currentLang() === "en"
+            ? "Last at question " + (sequentialSaved.idx + 1) + "/" + sequentialSaved.ids.length
+            : "上次到第 " + (sequentialSaved.idx + 1) + "/" + sequentialSaved.ids.length + " 题"
+          : item.desc;
         return (
           '<button class="mode-card' +
           (count ? "" : " is-empty") +
@@ -1596,9 +1659,9 @@
           icon(item.glyph) +
           "</span>" +
           '<span class="mode-body"><b>' +
-          item.title +
+          title +
           "</b><small>" +
-          item.desc +
+          desc +
           "</small></span>" +
           '<span class="mode-count">' +
           count +
@@ -2131,7 +2194,8 @@
       var url = C.safeImageUrl(item && item.url);
       if (url) gallery.push({ url: url, alt: (item && item.alt) || q.imageAlt || "题目配图", caption: (item && item.caption) || "" });
     });
-    var autoSubmit = q.type === "single" || q.type === "judge";
+    var autoSubmit =
+      q.type === "single" || (q.type === "judge" && state.settings.autoNextJudge !== false);
     var mastery = C.masteryOf(qs);
     var masteryDetail = qs.attempts
       ? "答对 " +
@@ -2657,9 +2721,13 @@
     var stats = $("#setStatsFollow");
     var timer = $("#setTimer");
     var autoNext = $("#setAutoNext");
+    var autoNextMultiple = $("#setAutoNextMultiple");
+    var autoNextJudge = $("#setAutoNextJudge");
     if (stats) stats.checked = Boolean(state.settings.statsFollowFilter);
     if (timer) timer.checked = Boolean(state.settings.timerEnabled);
     if (autoNext) autoNext.checked = Boolean(state.settings.autoNextSingle);
+    if (autoNextMultiple) autoNextMultiple.checked = Boolean(state.settings.autoNextMultiple);
+    if (autoNextJudge) autoNextJudge.checked = state.settings.autoNextJudge !== false;
     var zh = $("#setLangZh");
     var en = $("#setLangEn");
     if (zh) zh.classList.toggle("active", currentLang() === "zh");
@@ -4003,11 +4071,12 @@
     });
   }
 
-  function renderAskAi() {
+  function renderAskAi(scrollMode) {
     var ask = ui.askAi;
     if (!ask) return;
     var contextBox = $("#askAiContext");
     var messagesBox = $("#askAiMessages");
+    var previousScrollTop = messagesBox ? messagesBox.scrollTop : 0;
     var status = $("#askAiStatus");
     var send = $("#askAiSend");
     if (contextBox) {
@@ -4076,7 +4145,22 @@
       if (ask.busy) html += '<div class="ask-ai-msg assistant"><div class="ask-ai-role">AI</div>正在思考…</div>';
       if (!html) html = '<p class="hint">可以问：为什么错了？这一步怎么想？还有更简单的方法吗？</p>';
       messagesBox.innerHTML = html;
-      messagesBox.scrollTop = messagesBox.scrollHeight;
+      if (scrollMode === "bottom") {
+        messagesBox.scrollTop = messagesBox.scrollHeight;
+      } else if (scrollMode === "assistant") {
+        messagesBox.scrollTop = previousScrollTop;
+        var answers = messagesBox.querySelectorAll(".ask-ai-msg.assistant");
+        var lastAnswer = answers[answers.length - 1];
+        if (lastAnswer) {
+          var boxTop = messagesBox.getBoundingClientRect().top;
+          var answerTop = lastAnswer.getBoundingClientRect().top;
+          messagesBox.scrollTop = Math.max(0, messagesBox.scrollTop + answerTop - boxTop - 4);
+        } else {
+          messagesBox.scrollTop = messagesBox.scrollHeight;
+        }
+      } else {
+        messagesBox.scrollTop = Math.min(previousScrollTop, messagesBox.scrollHeight);
+      }
     }
     if (send) send.disabled = Boolean(ask.busy);
     if (status && ask.error) {
@@ -4148,8 +4232,12 @@
       );
     } else {
       setTimeout(function () {
+        if (!ui.askAi) return;
+        renderAskAi("assistant");
         var input = $("#askAiInput");
-        if (input) input.focus();
+        if (input) {
+          try { input.focus({ preventScroll: true }); } catch (error) { input.focus(); }
+        }
       }, 30);
     }
   }
@@ -4176,14 +4264,16 @@
     ask.busy = true;
     ask.error = "";
     if (input) input.value = "";
-    renderAskAi();
+    renderAskAi("bottom");
     return callAiApi(config, askAiApiMessages(ask.context))
       .then(function (content) {
         ask.messages.push({ role: "assistant", content: String(content || "").trim() || "（AI 没有返回内容）" });
         ask.busy = false;
-        renderAskAi();
+        renderAskAi("assistant");
         var inputEl = $("#askAiInput");
-        if (inputEl) inputEl.focus();
+        if (inputEl) {
+          try { inputEl.focus({ preventScroll: true }); } catch (error) { inputEl.focus(); }
+        }
         return content;
       })
       .catch(function (error) {
@@ -7232,6 +7322,7 @@
       progress: state.progress[bank.id],
       daily: state.daily[bank.id],
       session: state.sessions[bank.id],
+      sequential: state.sequential[bank.id],
       notes: state.notes[bank.id],
       tagGroups: state.tagGroups[bank.id],
       activeId: state.activeId
@@ -7243,6 +7334,7 @@
     delete state.progress[bank.id];
     delete state.daily[bank.id];
     delete state.sessions[bank.id];
+    delete state.sequential[bank.id];
     delete state.notes[bank.id];
     delete state.tagGroups[bank.id];
     state.activeId = state.order[0] || null;
@@ -7258,6 +7350,7 @@
       if (snapshot.progress) state.progress[bank.id] = snapshot.progress;
       if (snapshot.daily) state.daily[bank.id] = snapshot.daily;
       if (snapshot.session) state.sessions[bank.id] = snapshot.session;
+      if (snapshot.sequential) state.sequential[bank.id] = snapshot.sequential;
       if (snapshot.notes) state.notes[bank.id] = snapshot.notes;
       if (snapshot.tagGroups) state.tagGroups[bank.id] = snapshot.tagGroups;
       state.activeId = snapshot.activeId || bank.id;
@@ -7273,11 +7366,13 @@
     var snapshot = {
       progress: state.progress[bank.id],
       daily: state.daily[bank.id],
-      session: state.sessions[bank.id]
+      session: state.sessions[bank.id],
+      sequential: state.sequential[bank.id]
     };
     state.progress[bank.id] = {};
     state.daily[bank.id] = {};
     delete state.sessions[bank.id];
+    delete state.sequential[bank.id];
     save();
     ui.session = null;
     ui.selfFor = null;
@@ -7287,6 +7382,7 @@
       state.progress[bank.id] = snapshot.progress || {};
       state.daily[bank.id] = snapshot.daily || {};
       if (snapshot.session) state.sessions[bank.id] = snapshot.session;
+      if (snapshot.sequential) state.sequential[bank.id] = snapshot.sequential;
       save();
       render();
       toast("练习记录已恢复", "ok");
@@ -8209,7 +8305,7 @@
       title: "设置教程",
       body:
         "<h3>通用</h3>" +
-        "<p>右上角 ⚙ 打开设置。可以切换中英文、让学习概览跟随筛选、开启练习计时，以及「单选题答对后自动进入下一题」。</p>" +
+        "<p>右上角 ⚙ 打开设置。可以切换中英文、让学习概览跟随筛选、开启练习计时，以及设置单选、多选、判断题答对后的自动跳转。</p>" +
         "<h3>数据</h3>" +
         "<p>备份全部数据会导出题库、练习记录、笔记和设置；恢复备份会合并同名题库。</p>" +
         "<h3>高级智能</h3>" +
@@ -9222,6 +9318,22 @@
     if (setAutoNext) {
       setAutoNext.addEventListener("change", function () {
         state.settings.autoNextSingle = setAutoNext.checked;
+        save();
+        render();
+      });
+    }
+    var setAutoNextMultiple = $("#setAutoNextMultiple");
+    if (setAutoNextMultiple) {
+      setAutoNextMultiple.addEventListener("change", function () {
+        state.settings.autoNextMultiple = setAutoNextMultiple.checked;
+        save();
+        render();
+      });
+    }
+    var setAutoNextJudge = $("#setAutoNextJudge");
+    if (setAutoNextJudge) {
+      setAutoNextJudge.addEventListener("change", function () {
+        state.settings.autoNextJudge = setAutoNextJudge.checked;
         save();
         render();
       });

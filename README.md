@@ -32,7 +32,7 @@ QRH 同时提供 **QBF 2.1（Question Bank Format）** 开放题库标准：题�
 | PWA | 部署到 HTTPS 静态托管 → 手机「添加到主屏幕」 | ✅ |
 | Android APK | 直接安装 [`dist/QRH-3.0.apk`](dist/QRH-3.0.apk)（最新稳定版，含 QBF 2.1 媒体、设置页、中英文） | ✅ 稳定 |
 | 3.1 Beta | [v3.1-beta Release](https://github.com/Charaers/qrh-player/releases/tag/v3.1-beta)（pre-release，含高级智能） | 🧪 Pre-release |
-| iOS IPA | GitHub Actions 可生成未签名 IPA；可安装 IPA 仍需 Apple 签名 | 🟡 未签名可用，签名需开发者账号 |
+| iOS IPA | 暂不提供 IPA 版本；iPhone 请使用 PWA | ⛔ 暂时停止 |
 
 APK 是 **debug 签名**，可直接侧载自用；重新构建：
 
@@ -42,11 +42,11 @@ powershell -ExecutionPolicy Bypass -File tools/build-apk.ps1
 
 需要 JDK 17/21 和 Android SDK（`platforms;android-34`、`build-tools;34.0.0`），脚本会调用 `aapt2 / javac / d8 / zipalign / apksigner`，不依赖 Gradle 或 Android Studio。
 
-**iOS 说明**：本机 Windows 无法直接构建 IPA；仓库已提供 `.github/workflows/ios.yml`，可在 GitHub Actions 的 macOS runner 上生成**未签名 IPA**。真正可安装的 IPA 仍需要 Apple 开发者证书 / Provisioning Profile 签名；未签名 IPA 可用 AltStore / Sideloadly 等工具重签，或仅用于具备相应安装条件的设备。iPhone 上也可以先用 PWA（Safari「添加到主屏幕」）。
+**iOS 说明**：暂时不提供 IPA 版本，也不提供 IPA 直装；iPhone 请使用 PWA（Safari → 分享 → 添加到主屏幕）。
 
 ## PWA（手机安装到桌面）
 
-PWA 资源已生成在 `dist/pwa/`（3.1 Beta），压缩包为 [`dist/QRH-3.1-beta-PWA.zip`](dist/QRH-3.1-beta-PWA.zip)（约 2223 KB，含 PDF.js / KaTeX）；3.0 稳定版 PWA 在 `dist/pwa-3.0/`：
+PWA 资源已生成在 `dist/pwa/`（3.1 Beta），压缩包为 [`dist/QRH-3.1-beta-PWA.zip`](dist/QRH-3.1-beta-PWA.zip)（约 2224 KB，含 PDF.js / KaTeX）；3.0 稳定版 PWA 在 `dist/pwa-3.0/`：
 
 - **部署**：把 `dist/pwa` 整个目录上传到任意 HTTPS 静态托管即可，例如 Netlify Drop（直接拖文件夹）、GitHub Pages、Vercel、Cloudflare Pages；稳定版用 `dist/pwa-3.0`。
 - **本地预览**：`node tools/serve.js 8080 --dir dist/pwa`（只有 `localhost` 能注册 Service Worker；局域网 http 不行）；稳定版用 `dist/pwa-3.0`。
@@ -202,6 +202,7 @@ node tools/qbf-cli.js convert bank.qbf.json --to legacy -o 旧格式.json
 - **掌握度标记**：生题 → 薄弱 / 学习中 → 熟题（答对 ≥2 次、正确率 ≥70%）→ 掌握（答对 ≥4 次、连续 ≥3 次、正确率 ≥80%，且不在错题本）；答错立刻回到薄弱，题目右上角实时显示，升降级有提示。
 - **三级标签**：一级题型（自动）→ 二级知识点（`chapter` + `tags`）→ 三级重点题（`important`，仅重点题显示）；首页支持「只看重点题」筛选。
 - **子题库**：默认按 `chapter` 自动分组，也可用 `meta.groups` 跨章节自定义；首页可切换「总题库 / 子题库」，子题库与章节都支持多选，练习范围取并集，至少保留一项。
+- **练习体验**：支持单选/多选/判断题自动跳转、顺序练习独立记忆、错题与收藏切换不丢失进度。
 - **导入**：QBF 2.1、旧版 JSON、CSV / TSV（Excel 复制粘贴）、拖拽、多选文件、API / URL 自动导入；兼容 UTF-8 与 GBK。
 - **AI 生成题库**：一键下载 QBF 规则包、复制规则包、跳转 DeepSeek 并预填严格 JSON 指令；也可在软件内配置任意 OpenAI 兼容 API，上传任意文件 / 整个文件夹资料（支持 RAR / 7z 解压、视频帧与音频转写；大批量按题号分批，避免截断）（文本、PDF、Word、PPT、Excel、EPUB、ZIP、图片、音频等；选择 DeepSeek 时音频自动调用 ASR 转写）后自动生成、校验、修复并导入。规则包强约束「首字符 `{`、末字符 `}`」，导入器可自动提取被文字/代码块包裹的 JSON。
 - **七种模式**：智能、顺序、随机、错题重练、今日复习、收藏题、只练新题；支持章节 / 知识点 / 掌握度筛选与每轮题量。

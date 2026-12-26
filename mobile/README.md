@@ -110,9 +110,7 @@ cd android
 
 ## 4. iOS：生成 IPA（必须在 macOS 上）
 
-> **Windows 本机无法生成 IPA**：iOS 应用必须用 Apple 的 iOS SDK 编译；本机 Windows 没有 Xcode。
->
-> 仓库提供 GitHub Actions macOS 构建：`.github/workflows/ios.yml` 会生成**未签名 IPA**（Actions → Build iOS IPA → Run workflow）。未签名 IPA 不能直接装到普通 iPhone，需要用 AltStore / Sideloadly 等重签，或配置 Apple 开发者证书做正式签名。iPhone 用户也可以先用 PWA（Safari → 分享 → 添加到主屏幕）。
+> **当前不提供 IPA 版本**：先暂时放弃 IPA 直装；iPhone 请使用 PWA（Safari → 分享 → 添加到主屏幕）。
 
 ```bash
 npx cap add ios
@@ -127,12 +125,7 @@ npx cap open ios
 3. **Product → Archive**；
 4. Organizer → **Distribute App** → Ad Hoc / App Store Connect，导出 `.ipa`。
 
-没有 Mac 时：
-
-- 使用本仓库 GitHub Actions：`Actions → Build iOS IPA → Run workflow`，下载 `QRH-3.1-beta-unsigned-ipa` artifact；
-- 需要可安装 IPA 时，必须在 CI 中提供 Apple 开发者证书 + Provisioning Profile（配置成 GitHub Secrets），或使用 AltStore / Sideloadly 对未签名 IPA 重签；
-- 先走 PWA：部署到 HTTPS 后「添加到主屏幕」；
-- 交给支持 WebView 壳的应用打包服务（仍需 Apple 签名才能装到 iPhone）。
+当前建议使用 PWA：部署到 HTTPS 后「添加到主屏幕」。将来若重新提供 iOS 版本，需要 macOS + Xcode + Apple 开发者签名。
 
 ## 5. 预置题库（可选）
 
